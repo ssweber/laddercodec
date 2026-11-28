@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from laddercodec import AddressError, FieldError, Reason, read_csv
+from laddercodec.codes import Code
 from laddercodec.csv import CSV_HEADER
 from laddercodec.instructions import from_tags_af, parse_af_blob
 from laddercodec.instructions.comparison import CompareContact
@@ -661,37 +662,75 @@ def test_text_copy_into_a_pointer_stores_no_end(tmp_path: Path, source: str) -> 
     assert parse_af_blob(copy.build_blob()) == copy
 
 
-# Text in a Fill holds printable ASCII only, as in Compare's left side. To fill with another
-# character, write its $hh code. A single Copy's text accepts any 16-bit character that CLICK
-# keeps, as Compare's right side and Search's text do.
-_NOT_PRINTABLE = ['"é"', '"é1"', '"\U0001f600"', '"A\tB"', '"\x7f"']
-_PRINTABLE_RULE = r"text holds printable ASCII only \(space to ~\)"
+# A Fill into TXT takes one character of the TXT byte table, other than NUL. The table is
+# Windows code page 1252, with the five bytes that the code page leaves out read as the
+# control characters of the same number. Compare's left side takes printable ASCII only. To
+# compare with another character there, write its $hh code. A single Copy's text accepts any
+# 16-bit character that CLICK keeps, as Compare's right side and Search's text do.
+_TXT_TABLE_RULE = r"text holds characters of Windows code page 1252 and no NUL"
+#: Characters that a Fill into TXT accepts: Latin-1, the characters of bytes 80h to 9Fh (€,
+#: Ÿ and the control character U+0081 that byte 81h maps to), a tab, other controls and DEL.
+_FILL_TXT_CHARS = ['"é"', '"ÿ"', '"€"', '"Ÿ"', '"\x81"', '"\x9d"', '"\t"', '"\x01"', '"\x7f"']
+#: Characters that a Fill into TXT refuses. The table holds none of them. U+0080 and U+0085
+#: are not in it, because bytes 80h and 85h map to € and …. NUL ends a stored string.
+_NOT_FILL_TXT_CHARS = ['"Ā"', '"٣"', '"\x80"', '"\x85"', '"中"', '"\U0001f600"', '"\x00"']
 _COPY_TEXT_RULE = r"text holds characters U\+0001 to U\+FFFF, no NUL and no surrogate"
 #: Texts that a single Copy refuses. NUL is refused because it ends a stored string. A
 #: surrogate and a character above U+FFFF are refused because neither is a 16-bit character.
 _NOT_COPY_TEXT = ['"\U0001f600"', '"\x00"', '"A\x00B"', '"\ud800"']
 
 
-@pytest.mark.parametrize("text", _NOT_PRINTABLE)
-def test_fill_text_is_printable_ascii(text: str) -> None:
-    if len(text) == 3:  # a Fill value takes one character
-        with pytest.raises(FieldError, match=rf"^Fill.value: .* {_PRINTABLE_RULE}"):
-            Fill(text, "TXT2", "TXT5")
+@pytest.mark.parametrize("text", _FILL_TXT_CHARS)
+def test_fill_into_txt_takes_a_character_of_the_txt_table(tmp_path: Path, text: str) -> None:
+    """``Fill``, ``read_csv`` and the blob parser accept the character, and the blob parser
+    reads the blob that the encoder writes as the same Fill, with no refusal."""
+    fill = Fill(text, "TXT2", "TXT5")
+    assert fill.value == text
+    assert _read_af(tmp_path, fill.to_csv()) == fill
+    back = parse_af_blob(fill.build_blob())
+    assert back == fill
+    assert not refusals(back)
+
+
+@pytest.mark.parametrize("text", _NOT_FILL_TXT_CHARS)
+def test_fill_into_txt_refuses_a_character_outside_the_txt_table(
+    tmp_path: Path, text: str
+) -> None:
+    """``Fill`` and ``read_csv`` refuse the character, and the blob parser keeps the refusal."""
+    with pytest.raises(FieldError, match=rf"^Fill.value: .* {_TXT_TABLE_RULE}") as caught:
+        Fill(text, "TXT2", "TXT5")
+    assert caught.value.code == Code.INVALID_TEXT_CONSTANT
+    with pytest.raises(FieldError, match=_TXT_TABLE_RULE):
+        _read_af(tmp_path, f"fill({text},TXT2..TXT5)")
+    tags = {0x6074: text, 0x6076: "TXT2", 0x6077: "TXT5", 0x2223: "2"}
+    assert kept(from_tags_af("Copy", 0x2721, tags), "Fill.value").value == text
+
+
+def test_fill_into_txt_refuses_nul_and_names_its_code() -> None:
+    with pytest.raises(FieldError) as caught:
+        Fill('"\x00"', "TXT2", "TXT5")
+    assert str(caught.value).endswith("Write NUL as $00.")
+    Fill("$00", "TXT2", "TXT5")
+
+
+@pytest.mark.parametrize("text", ['"AB"', '"éé"', '"€A"'])
+def test_fill_into_txt_refuses_two_characters(text: str) -> None:
+    with pytest.raises(FieldError, match="is 2 characters; Fill.value takes one character") as e:
+        Fill(text, "TXT2", "TXT5")
+    assert e.value.code == Code.CONSTANT_OUT_OF_RANGE
 
 
 @pytest.mark.parametrize(("text", "code"), [('"é"', "$E9"), ('"\x7f"', "$7F"), ('"\t"', "$09")])
 def test_printable_refusal_suggests_the_bare_code(text: str, code: str) -> None:
-    """The refusal of a character outside printable ASCII names its bare ``$hh`` code. A
-    Fill and Compare's Data A accept that code."""
+    """The refusal of a character outside printable ASCII in Compare's Data A names its bare
+    ``$hh`` code, and Data A accepts that code. A Fill into TXT accepts both forms."""
     then = f"Write it as its $hh code, such as {code}."
-    with pytest.raises(FieldError) as caught:
-        Fill(text, "TXT2", "TXT5")
-    assert str(caught.value).endswith(then)
-    Fill(code, "TXT2", "TXT5")
     with pytest.raises(FieldError) as caught:
         CompareContact("==", text, "TXT1")
     assert str(caught.value).endswith(then)
     CompareContact("==", code, "TXT1")
+    Fill(text, "TXT2", "TXT5")
+    Fill(code, "TXT2", "TXT5")
 
 
 _RULE_ONLY = "text holds printable ASCII only (space to ~)"
@@ -720,10 +759,16 @@ def test_printable_refusal_names_a_code_only_where_one_exists(text: str, ending:
     assert str(caught.value).endswith(ending)
 
 
-def test_printable_refusal_names_no_code_outside_txt() -> None:
-    """A Fill into a bank other than TXT takes no character code, so its refusal names none."""
+@pytest.mark.parametrize("text", ['"é"', '"\t"', '"A"'])
+def test_fill_into_ds_refuses_text(text: str) -> None:
+    """A Fill into a bank other than TXT refuses text, and takes no character code, so its
+    refusal names none."""
     with pytest.raises(FieldError) as caught:
-        Fill('"é"', "DS1", "DS2")
+        Fill(text, "DS1", "DS2")
+    assert (caught.value.field, caught.value.code) == (
+        "Fill.dest_start",
+        Code.COPY_BANK_INCOMPATIBLE,
+    )
     assert "$" not in str(caught.value)
 
 

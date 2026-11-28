@@ -2529,12 +2529,12 @@ class Fill(Instruction, AllowsRefusals):
                 )  # fmt: skip
                 if kind in ("number", "text"):
                     # A Fill takes a hex constant of 16 bits at most, in every bank. A Fill
-                    # into TXT takes one character of text, and only a Fill into TXT takes
-                    # a character code.
+                    # into TXT takes one character of text from the TXT byte table, and only
+                    # a Fill into TXT takes a character code.
                     txt = dest.bank == "TXT"
                     constants = replace(
                         _CONSTANTS, text_max=1 if txt else TEXT_MAX, hex_high=_HEX16_HIGH,
-                        char_code=txt,
+                        char_code=txt, printable=not txt, txt_table=txt,
                     )  # fmt: skip
                     const = check("value", check_constant, constants)
                     if const is not None and dest.bank == "TXT":
@@ -2590,7 +2590,11 @@ class Fill(Instruction, AllowsRefusals):
                 "0",  # [8] conversion_type
                 "0",  # [9] termination_flag
                 "0",  # [10] termination_char
-                "0",  # [11] text_flag (no recorded CLICK save shows a Fill with a text constant)
+                # [11] text_flag. CLICK v4 sets it in every Fill that it saves, whether the
+                # value is text or a number, and ignores it on load. The encoder writes 0 for
+                # every value, the form of a Fill from CLICK before v4. No capture from before
+                # v4 shows a Fill of text.
+                "0",
                 "",  # [12] terminator
             ],
         )

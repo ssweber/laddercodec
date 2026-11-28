@@ -253,10 +253,6 @@ FILL_TXT_REAL = (
     'kept: CLICK reads "HELLO" as a real and stores the real 0.0 for a Fill into TXT, not the '
     "text. laddercodec refuses it as text of more than one character"
 )
-FILL_TXT_CHAR = (
-    'kept: CLICK accepts "é", "€" and a tab as a Fill into TXT and stores each as typed. What a '
-    "PLC writes into one TXT register for them is not known, so laddercodec refuses them"
-)
 FILL_REAL_DIGITS = (
     "kept: CLICK keeps 7 significant digits of a real in a Fill, so it saves a longer real as "
     "another value. It saves 1234567.8 as 1234568.0 into TXT1..TXT2 and into DF1..DF2. Into "
@@ -617,26 +613,6 @@ DISAGREEMENTS: dict[Key, str] = _table(
         "saves2",
         "outcome",
         ("fill 1E -> DS10..DS11", "fill E5 -> DS10..DS11"),
-    ),
-    (
-        FILL_TXT_CHAR,
-        "risky_fill",
-        "outcome",
-        ('fill "é" -> TXT1..TXT2', 'fill "\t" -> TXT1..TXT2', 'fill "€" -> TXT1..TXT2'),
-    ),
-    (FILL_TXT_CHAR, "saves2", "outcome", ('fill "€" -> TXT1..TXT2',)),
-    (FILL_TXT_CHAR, "saves2", "stored", ('fill "€" -> TXT1..TXT2',)),
-    (
-        FILL_TXT_CHAR,
-        "saves",
-        "outcome",
-        ('fill "é" -> TXT1..TXT2', 'fill "<TAB>" -> TXT1..TXT2'),
-    ),
-    (
-        FILL_TXT_CHAR,
-        "saves",
-        "stored",
-        ('fill "é" -> TXT1..TXT2', 'fill "<TAB>" -> TXT1..TXT2'),
     ),
     (
         FILL_TXT_REAL,
@@ -1594,7 +1570,7 @@ def test_the_encoder_writes_the_tags_that_click_saves(generator: Any) -> None:
             continue
         assert_writes_saved_tags(grid, case, rules_build(generator, case))
         compared += 1
-    assert compared == 18
+    assert compared == 21
 
 
 def assert_writes_saved_tags(grid: str, case: dict[str, Any], instruction: Instruction) -> None:

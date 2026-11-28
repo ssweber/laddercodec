@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import csv
 import re
+import warnings
 from dataclasses import replace
 from pathlib import Path
 
@@ -35,7 +36,7 @@ from laddercodec import (
 from laddercodec.binary_helpers import _build_blob
 from laddercodec.codes import Code
 from laddercodec.csv import CSV_HEADER
-from laddercodec.decode_program import _scr_box
+from laddercodec.decode_program import _parse_header, _scr_box, _walk_until_framing_error
 from laddercodec.errors import CsvReadError
 from laddercodec.instructions import from_tags_af, parse_af_blob
 from laddercodec.instructions.comparison import CompareContact
@@ -758,9 +759,59 @@ def test_clicks_search_of_latin_1_text_decodes() -> None:
     assert clip[clip.index("Search".encode("utf-16-le") + b"\x00\x00") :][: len(blob)] == blob
 
 
-def test_fill_text_stays_printable_ascii() -> None:
-    with pytest.raises(FieldError, match="printable ASCII only"):
-        Fill('"é"', "TXT1", "TXT3")
+#: CLICK's program files of a Fill into TXT1..TXT2, and the value that each one holds.
+FILL_TXT_SAVES = {
+    "saves/case01.scr": "5",
+    "saves/case05.scr": '"é"',
+    "saves/case06.scr": '"\t"',
+    "saves2/case19.scr": '"€"',
+}
+EDITOR_GRIDS = Path(__file__).resolve().parents[1] / "fixtures" / "editor_grids"
+
+
+@pytest.mark.parametrize(("save", "value"), FILL_TXT_SAVES.items(), ids=FILL_TXT_SAVES.values())
+def test_a_fill_into_txt_writes_the_tags_that_click_saves(
+    tmp_path: Path, save: str, value: str
+) -> None:
+    """``decode_program`` reads CLICK's save of a Fill of text or of a number into TXT with
+    no warning. The blob that the encoder writes for the same Fill holds each tag of the save
+    with the same value. The value is UTF-16LE, as in the save. The save sets the text flag
+    0x1201, which CLICK sets in every Fill, and the encoder writes 0, the form of a Fill from
+    CLICK before v4. The Fill round-trips through encode, decode, ``write_csv`` and
+    ``read_csv``."""
+    data = (EDITOR_GRIDS / save).read_bytes()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        [rung] = decode_program(data).rungs
+    want = Fill(value, "TXT1", "TXT2")
+    [fill] = [t for t in rung.instructions if isinstance(t, Fill)]
+    assert fill == want
+    assert not refusals(fill)
+
+    records, error = _walk_until_framing_error(data, _parse_header(data))
+    assert error is None
+    [saved] = [entry[4] for record in records for entry in record.instructions]
+    assert value.encode("utf-16-le") in data
+    written = _tags(want.build_blob())
+    for tag, saved_value in saved.items():
+        if tag == 0x1201:
+            assert (saved_value, written[tag]) == ("", "0")
+        elif tag != 0x0000:
+            assert written[tag] == saved_value, hex(tag)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        [back] = decode(encode(rung))
+    assert back == rung
+    path = tmp_path / "fill.csv"
+    write_csv(path, [back])
+    assert read_csv(path) == [rung]
+
+
+def test_a_fill_into_txt_refuses_a_character_that_the_txt_table_lacks() -> None:
+    for text in ('"Ā"', '"٣"'):
+        [error] = _errors(lambda text=text: Fill(text, "TXT1", "TXT2"))
+        assert (error.field, error.code) == ("Fill.value", Code.INVALID_TEXT_CONSTANT)
 
 
 # ---------------------------------------------------------------------------
