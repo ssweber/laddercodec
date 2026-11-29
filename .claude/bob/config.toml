@@ -4,6 +4,7 @@
 worktree_root = "../laddercodec-wt"              # `run.py worktree new NAME` -> <worktree_root>/NAME
 procs_dir = "../laddercodec-wt/buildbot/procs"   # one file per live bounded run (`run.py ps`), and the slot locks
 jobs_dir = "../laddercodec-wt/buildbot/jobs"     # BRIEF, HANDOFF and REVIEW, which the read-only agents may also write
+jobs_keep_days = 14                              # days unchanged before `run.py worktree rm` deletes a job folder; a KEEP file keeps it
 base = "origin/main"                             # new worktrees start here, with no upstream
 branch_prefix = "feat/"                          # default; profile.md: pass --branch <type>/<name>
 job_memory_mb = 8192                             # cap per run, all its processes (Windows Job Object); 0 = no cap

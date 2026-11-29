@@ -9,7 +9,7 @@ sandbox runner or Sam. **PLC** means a real PLC. **Sam** means his judgment. **a
 in a sibling repo. Work that needs nothing is never queued behind work that needs Sam.
 
 
-Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-11-28.
+Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-11-29.
 
 ## How work runs here
 
@@ -25,7 +25,9 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
   checks it, and CI is the gate. BOB comes from the shared `bob` plugin (`ssweber/bob`). This repo's settings
   are in `.claude/bob/`.
 - **Arc folders stay out of git** (`../laddercodec-wt/buildbot/jobs/`). When an arc closes, move its open items
-  here. Then the folder can go.
+  here. Then the folder can go. `run.py worktree rm` deletes each job folder in which nothing has changed for
+  14 days (`jobs_keep_days`), unless the folder holds a file named `KEEP`. Put one in a folder that this file
+  cites.
 - **No provenance.** Code, tests and user docs say what a rule is, never where it came from. CLICK's own error
   ids in messages, such as "(OBJ-023)", stay, because CLICK shows them to the user. Write what is still in
   doubt here as a question.
@@ -47,6 +49,12 @@ is left.
    a Math (see For pyrung's export). `docs/internals/binary-format.md` does not document the u16 after an
    instruction's type code yet. In CLICK's saves of cases q8 and q8c, it holds the step address. Syntax
    Check or Local Program Information writes it, and a save before either holds 0.
+   CLICK v4.00 was observed to do two more things. In each program, Syntax Check writes step addresses only up
+   to the first End or Return that has no contact before it. After a failed check, the step fields stay 0, and
+   Program Size reads 0000/8000. CLICK's saves are in `tests/fixtures/program_check/click/`: e2 and e6 for the
+   step addresses, and e1, e4 and e5 for 0000/8000. The runner's answers for q9, which is the 8,000-step
+   program, and for its variants q9n100 to q9n308 are not in this repo. They are in
+   `../clicknick-wt/buildbot/jobs/program-check/`.
 2. The other follow-ups in item 1 and in Later.
 
 **Alongside these steps, and not steps of their own:**
@@ -54,6 +62,12 @@ is left.
 - The field rules (item 2), tightened to each grid as ClickNick's runner returns it.
 
 The question for Sam about a rung of wires alone (`read_csv` returns it as drawn, with no `NOP`) is on the shelf.
+
+**Waiting on Sam (asked 2026-11-28): local paths in the fixtures.** 322 tracked `.bin`, `.tmp` and `.scr`
+fixtures hold a `C:\Users\<name>\...` path, which names a Windows user. 321 of them name one user, and one
+names another. 63 fixtures also hold, after the rung, bytes of folder names from the machine that saved them.
+Sam decides whether a branch scrubs them. Until he does, nobody changes them. The path in the scaffold resource
+is settled (Settled).
 
 ## 1. The field error's follow-ups (nothing, except where marked Sam)
 
@@ -184,6 +198,11 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 - Everything else is internal. A test pins `__all__`. Message text is not part of the API.
 
 ## Settled (don't reopen)
+
+- **The path in the scaffold resource (Sam):** `resources/empty_multirow_rule_minimal.scaffold.bin` holds a
+  `C:\Users\<name>\Desktop\...` project path at offset 0x0C. `encode()` copies it into every buffer that it
+  writes. Sam ruled that it is not sensitive and stays as it is. A branch may replace it with a neutral path
+  when the goldens are regenerated for another reason.
 
 - **A box after a box with pins (CLICK v4.00, 2026-11-25):** CLICK can't hold the two in one rung. A pin
   row runs from the rail to its pin, and a `T` or `|` can't go in column A. So any wire down to a later
@@ -522,7 +541,11 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   - an unwired shift clock, drum jog or counter down. C0202 is expected, as for a reset;
   - a pin row of wires that no rail or contact reaches. C0202 at AF is expected, as for an empty row;
   - two groups of boxes that share nets in one rung: one C000A line or two;
-  - C0206-C0214.
+  - C0206-C0214;
+  - a `NOP` behind a contact in a rung that is split at the rail. `read_csv` keeps the rung as drawn, and
+    `lay_out()` refuses it with `layout-nop-split`;
+  - two separate legs that hold only a `NOP` each, to show whether C0003 is reported once per rung or once
+    per net.
 - **A rung of wires alone.** CLICK's check wires it through AF into a `NOP` (`tests/test_check_shapes.py`, rung
   14), and `read_csv` returns it as drawn. Should `read_csv` return the post-check form? A `NOP` in a rung of
   wires is a token that the CSV does not hold. What does CLICK's check do with a rail-fed `NOP` beside a counter
@@ -540,6 +563,44 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **`constant_text()` and a refused form.** It can return `0.33333334`, which a Math or a Copy refuses. A public
   helper would return CLICK's form for a value.
 - **RawInstruction's hex fallback.** It breaks when the hex contains `,` or `)`.
+- **A keyword given twice in a CSV token.** `copy(DS1,DS2,oneshot=1,oneshot=0)` reads as `oneshot=0`, because
+  `csv/token_parser.py` keeps the last value. Send and Receive refuse a repeated keyword. The other families
+  do not.
+- **The text of `RefusedFieldWarning`.** It says that the instruction "holds a value CLICK's dialog refuses". For
+  some refusals, CLICK's dialog accepts the value and only laddercodec refuses it: an X/Y range, hex without
+  `h`, a Copy source such as `E5` or `1E` that CLICK saves as a real, and a space inside an address.
+- **Tag 0x6068 of a time drum.** `test_time_event_drum_blobs_match_native` skips every time drum. For
+  `drum__time_ds_mixed`, CLICK v4's copy-back holds 0x6068 empty, and the encoder writes `T107`. The golden
+  `drum__v4` passed its paste check.
+- **A decoded Math range with a padded end.** CLICK refuses `SUM(DS1:DS005)` with OBJ-1014. It accepts
+  `SUM(DS001:DS005)`, where both ends are padded. CLICK saves the high-to-low ranges `SUM(DS005:DS002)` and
+  `SUM(DS009:DS1)` as typed. `read_csv` refuses a high-to-low range, so such a rung does not survive a CSV round
+  trip. A decoded one keeps its refusal and its stored blob, so `encode(decode(...))` writes the same bytes. No
+  test pins that decode. CLICK's saves are in `../laddercodec-wt/buildbot/jobs/math-tail/math_round/`, which
+  holds a `KEEP` file.
+- **A program name that is not text.** If a subroutine's name is not text, `check()` of the Project raises
+  `AttributeError` at `sub.name.casefold()` in `_program_check.py`. If Main's name is bytes, `check()` of the
+  Program or the Project raises `TypeError` at `json.dumps` when it reports a finding.
+- **Copy flags without `to_text`.** `Copy("1", "DS1", suppress_zero=True)` and `exponential=True` are accepted,
+  and `to_csv` drops the flag. Outside `to_text`, the code refuses a flag in only one case: `suppress_zero=True` with a TXT
+  source.
+- **`constant_text("€")`.** It raises "above $FF", and a Fill accepts `"€"`.
+- **A Block Copy blob with tag 0x3216 set and no tag 0x1221.** It decodes with no termination code, and the
+  code in 0x3216 is lost. No one knows whether CLICK writes that form.
+- **The errors that `write_csv` wraps.** `csv/writer.py` wraps an error in a `CsvWriteError` in three places.
+  Each keeps the message text, and the wrapped error is its `__cause__`.
+  - A `FieldError` loses its code and its parts.
+  - A layout error keeps its code and loses its other parts.
+  - A `LayoutError` from `circuit()` loses its code.
+- **The `clip_error` text in `risky_compare.answers.json`.** It came from a laddercodec older than #128, for the
+  rows `compare TXT1 == "\t"` and `compare TXT1 == "é"`. No test or devtool reads it. A runner rerun with the
+  current laddercodec would replace it.
+- **A quote inside an Email field.** `write_csv` raises `CsvWriteError` for a decoded Email whose tag 0x6235
+  holds `"a"b"`, `"""` or `"a",b"`. CLICK stores the subject in quotes, so a subject with a comma, such as
+  `"Alarm, tank 1"`, round-trips. Only a quote inside the quotes fails.
+- **CLICK's saves of hand-built Copy and Search rungs with quoted text.** `Scr1.tmp`, `quote_rungs2.bin` and
+  `quote_rungs2.csv` in `../laddercodec-wt/buildbot/jobs/scr-clipboard/sam_save/` are Sam's save, and no fixture
+  holds them. The folder holds a `KEEP` file. Sam decides whether they become a fixture.
 
 ## Later (nothing unless marked)
 
@@ -562,7 +623,14 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **The `.python-version` pin.** It sets Python 3.13 for a fresh venv, because pyyaml has no wheel for
   3.15 and `make docs-build` fails without it. Delete the file when pyyaml ships a 3.15 wheel.
 - **Small cleanups.** `tests/csv/test_flag_keywords.py` has no `read_csv(unchecked=True)` case with a
-  location. `devtools/classify_dryrun.py` keeps the internal `for_limit_*` names.
+  location. `devtools/classify_dryrun.py` keeps the internal `for_limit_*` names. `compat._V4_BIT_SUM_RE`
+  lists CT, and a Math refuses CT in SUM. The docstring at `tests/test_comment_too_long.py:144` should read
+  "check() skips a comment that is not text. encode() raises for it." The module docstring at
+  `_program_check.py:25-27` has a short line to reflow.
+- **Math precedence in `scratchpad/validation/math-grammar/README.md` (nothing).** The README does not record
+  CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
+  reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
+  and OR.
 - **Email, Home, Position and Velocity readers:** each has a `from_csv_token` that no CSV token reaches,
   because their registry SPECs have no CSV names. Check whether these readers are dead code, and delete them
   or wire them.
