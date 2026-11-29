@@ -10,6 +10,11 @@ branch_prefix = "feat/"                          # default; profile.md: pass --b
 job_memory_mb = 8192                             # cap per run, all its processes (Windows Job Object); 0 = no cap
 targeted_slots = 3                               # bounded runs at once, all agents together; the rest wait
 targeted_wait = 1800                             # seconds a run waits for a slot, then exits 125
+# `worktree new` runs this in the new worktree, so it has its own .venv (`make install`'s command).
+# `worktree setup NAME` runs it again. .python-version picks the Python.
+worktree_setup = ["uv", "sync", "--locked", "--all-extras", "--dev"]
+worktree_requires = [".venv"]                    # a bounded run in a worktree without its .venv is refused
+unset_env = ["UV_PROJECT_ENVIRONMENT"]           # dropped from every bounded run and the setup command
 
 # PreToolUse hook. Regexes are searched in the shell command text, quoted strings and heredoc
 # bodies blanked.
