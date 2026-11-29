@@ -9,7 +9,7 @@ sandbox runner or Sam. **PLC** means a real PLC. **Sam** means his judgment. **a
 in a sibling repo. Work that needs nothing is never queued behind work that needs Sam.
 
 
-Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-11-26.
+Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-11-28.
 
 ## How work runs here
 
@@ -36,10 +36,9 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**Before the tag.** 0.6.0 is prepared: the CHANGELOG section is dated 2026-11-26, and AGENTS.md and the BOB
-profile state entries against v0.6.0. Sam tags it.
+**0.6.0 is out.** It was tagged and released on 2026-11-26.
 
-**After 0.5.1, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
+**After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
 needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
 is left.
 1. The step estimate and the 8,000-step limit of the whole-program check. BOB ruled on 2026-11-25 that
@@ -54,29 +53,17 @@ is left.
 - pyrung's reports from adopting the API.
 - The field rules (item 2), tightened to each grid as ClickNick's runner returns it.
 
-**After 0.5.1 (Sam).** Whether `read_csv` returns a rung of wires alone as drawn, or with CLICK's
-`NOP` (see Later).
+The question for Sam about a rung of wires alone (`read_csv` returns it as drawn, with no `NOP`) is on the shelf.
 
 ## 1. The field error's follow-ups (nothing, except where marked Sam)
 
 pyrung learns what a field takes by building the object and reading the error. That is on `main`. A
 rule-description API (`field_rules(Copy)["source"]`) is not built.
 
-- **A strict numeric tag.** `tag_int` reads a tag through `int()`. It accepts `" 1"`, `"+1"`, `"1_0"` and
-  non-ASCII digits, as it did before. If it read only ASCII digits, those blobs would stay raw.
-
-- **The blanks a CSV token still reads as syntax.** A blank argument of an AF token reads as its field
-  `missing`. That covers a blank `unit=`, Math `mode=`, drum list, Modbus `target=` and search expression. An
-  absent keyword stays a `CsvReadError` (ruled). So does a Math `mode=` that is neither `decimal` nor `hex`
-  (ruled). These blanks are still a syntax error with no field:
-  - A token with blanks of two forms, a range and a single field (`pack_bits(,)`, `unpack_to_bits(,)`), because
-    every blank in a token is tried in the same form (ruled).
-  - A blank argument that the token has no field for (`toggle(C1,on_acc=)`).
-  - A blank in a condition token. Condition tokens are not read for blanks, so `rise()`, `DS1==` and `~` are
-    syntax errors.
-
-  The coil parser drops a blank argument. It accepts `out(C1,)`. It reads `out(,oneshot=)` with `oneshot=` as
-  the operand, which is an `address` refusal.
+- **The rules for a blank argument.** A blank argument of an AF token reads as its field `missing`. That covers
+  a blank `unit=`, Math `mode=`, drum list, Modbus `target=` and search expression. An absent keyword stays a
+  `CsvReadError` (ruled). So does a Math `mode=` that is neither `decimal` nor `hex` (ruled). Every blank in a
+  token is tried in the same form (ruled). The blanks that are still a syntax error are on the shelf.
 - **One parser per token.** Each family's `from_csv_token` parses with its own regex. Twice, one has disagreed
   with `read_csv` (`Copy.from_csv_token` refuses quoted `"A,B"`, `"A=B"`, `"(A"` and `"A\nB"`, and it raises
   for `copy("A",B",TXT1)`, which `read_csv` reads). Route every `from_csv_token` through
@@ -85,26 +72,6 @@ rule-description API (`field_rules(Copy)["source"]`) is not built.
 - **Token-syntax class split.** Some token-syntax errors are a `CsvReadError` and others are a `FieldError`
   with no field. Pick one class for a token that is not syntax.
 - **Rung names.** A refusal that `encode()` raises does not name the rung it came from.
-- **Falsy Send and Receive status fields.** A Send or Receive accepts a status field (`sending`, `receiving`,
-  `success`, `error`, `exception_response`) that is falsy, such as `0`, `None` or `[]`, without a refusal. It
-  checks the field only when the value is true. Choose whether a falsy value that is not `""` is refused as
-  the wrong type.
-- **Large raw array counts.** A `raw(...)` field spec with an array count, such as `2237[100000000]=0`, builds
-  one field per entry, so a large count builds 10^8 tuples and can hang. Choose a limit for the count.
-- **Three pointer readers.** `split_pointer` (`operands/address.py`), `_LOOSE_POINTER_RE` in
-  `normalize_address` and the partition in `check_box_operand` (`copy.py`) each read a pointer. They disagree
-  on a line break in the index, on nested brackets and on lower case. A Pack destination `DS[DS1\n]` is
-  refused as `pointer-outside-copy` today, and `split_pointer` would make it `not-an-address`. Making them one
-  reader is a rule change.
-- **Refusals that could name what CLICK saves.** A single Copy's refusal of a long real names the real that
-  CLICK saves. These refusals could name CLICK's saved text in the same way:
-  - A Fill or Copy of `1E` or `E5` into DS. The message reads the text as an address ("'1E' is not a CLICK
-    address", "'E5' has no CLICK bank 'E'"). CLICK saves the reals `1.0` and `0.0`.
-  - A space inside an address in a field where CLICK removes it: a Fill source, a Counter's or Timer's done
-    bit, a For count, a Shift Register's start bit and a Time Drum's jump step. The message gives an example
-    address from the field. It could name the typed address without the space (`DS1` for `DS 1`).
-- **Drum wording.** A time-event drum with events only is refused as `Drum.presets: 0 steps`. The guide does
-  not say that a time drum's blank `accumulator=` is a `FieldError`.
 
 ## 2. Field rules tightened to the CLICK grids (CLICK)
 
@@ -119,132 +86,10 @@ written from the 17 sampled rows in `ssweber.github.io/plan/rule-decisions.md`.
   there. Some answers are in another grid's file. The `preflight_<dialog>` cases are in the answers of the
   full grid for that dialog, such as `counter.answers.json`. The `receive_click_count1` cases are in
   `receive_click.answers.json`, and the `drum_events_padded2` cases are in `drum_events_padded.answers.json`.
-  The next grids are the ones that laddercodec writes for the open questions in this item.
+  The open questions that this item listed are on the shelf, and laddercodec writes no grid for them.
   `tests/test_editor_answers.py` compares the answers with the rules and lists each difference in
   `DISAGREEMENTS`, grouped by what is to be done. A new grid is new work for the runner. Tighten a field's rule
   when its answers arrive.
-- **Open order of checks in a Math range (CLICK).** The rules check every range's banks and order before any
-  address's bank, then a median's size and the X/Y option-slot ends. No answer covers these cases:
-  - A reversed or two-bank `MAX`, `MIN`, `MDN` or `AVG` range over a refused bank (`MAX ( DH2 : DH1 )` in
-    decimal). The rules report OBJ-1014 or OBJ-1015 first, as for a `SUM`.
-  - A formula with a refused address beside a refused range (`DH1 + SUM ( DS5 : DS2 )` in decimal). The rules
-    report the range's OBJ-1014 first, whatever stands before it.
-  - A median over a refused bank that is also past 1024 bytes. The rules report OBJ-1002 before OBJ-1013.
-- **Copy-family ids that no answer covers (CLICK).** A bank that no row of a field lists gets an id by the rules
-  that the answers fit. These cases have no answer:
-  - Single Copy, XD as the destination: CLICK answers OBJ-004 from a DS, TXT1 or 5, and OBJ-024 from a bit or
-    `"A"`. The rules report no id there yet.
-  - A bit source into an X, T, CT or SC address outside its bank (`C1 -> X017`). The rules report OBJ-004.
-  - A single Copy whose destination is a bit bank address and whose source is a refused constant. Does CLICK
-    report `99999999999`, `1e99`, `FFFFFFFFFh`, `"é"` or text of 200 characters into X001 for the constant or
-    for the destination, and with which id? The rules refuse the destination's bank first, with no id, and
-    refuse the constant after it.
-  - DS2 or 5 into `X[DS1]`, `Y[DS1]`, `T[DS1]`, `CT[DS1]` or `SC[DS1]` (CLICK reports OBJ-005), and into
-    `XD[DS1]` or `SD[DS1]` (OBJ-004). The rules refuse each as a pointer with no id. CLICK reports OBJ-005 for
-    `-$41` into DS1. The rules refuse it as no address, with no id.
-  - SD43 as the destination of a bit, quoted text or `10000h`. It is not answered.
-  - The shared constant check, which Math and Fill use too, gives no id to an empty text, a signed hex constant,
-    or a hex constant of more than 8 digits. The single Copy reports these as OBJ-005, as CLICK does.
-- **Copy Binary of a real into TXT (CLICK).** CLICK's single Copy dialog offers no Copy Binary for a DF address,
-  a DF pointer or a real constant copied into a TXT address or pointer. It offers Copy Binary for an integer
-  source. The rules refuse `to_binary` for a real into TXT. Two things are open:
-  - `DF[DS1] -> TXT[DS1]`, with a pointer on both sides. CLICK has not answered this pair. The rules refuse
-    `to_binary` there, because for each answered pair into TXT, the option buttons depend on the source alone.
-  - What CLICK saves when you press OK for each pair. The dialog was read with each pair filled in, and OK was
-    not pressed.
-- **The writable-SD list (CLICK).** The picker's list of 29 writable SD (`WRITABLE_SD`) answers a single Copy, a
-  Block Copy and a decimal Math result, and the 25 writable SC answer Out. A Block Copy from `DS1..DS2` gets
-  OBJ-018 ("read only addresses between") from CLICK into SD42 and SD147, and OBJ-004 into SD215. The rule
-  fitted to these three answers is OBJ-018 for an unlisted SD before SD215, OBJ-004 for one past it, no id for
-  a range with both, and no id for an unlisted start. Open questions:
-  - the last nine `copy.block.destination.banks` cases: a writable start whose range reaches read-only SD,
-    controls inside the list, and a read-only start that ends writable;
-  - a Block Copy whose start is not listed;
-  - an unlisted SD below SD29 in each field.
-- **Hex Math words shaped like an address (nothing).** The rules refuse a word such as `C0`, `DD0`, `DF0`, `DH0`
-  or `DH501` (alone, beside `+ 1h` or as a RAND bound) as outside its bank's range. The message is to name the
-  `h` form (`C0h`, `D0h`), as the message for `5` or `abc` does. This is one group in `DISAGREEMENTS`. Fix the
-  rule, then drop the group's entries.
-- **RAND bounds (CLICK).** Open:
-  - Are bounds equal by their text or by their value? The rules use the narrowest reading, the same text in
-    display form. So they refuse `RAND(1h,01h)` and `RAND(DS1,ds1)`, and accept `RAND(1,+1)`. They refuse
-    `RAND(1,01)` anyway (leading zeros, OBJ-1009) and `RAND(DS1,DS 1)` by its shape.
-  - Which id comes first where one RAND has two refusals: `RAND(DF1,DF1)`, `RAND(DF1,1.5)`? The rules report
-    the real bound and equal bounds (OBJ-1001) before a bound's bank (OBJ-1002).
-  - A hex `RAND(-5,Ah)` is OBJ-1001. The rules refuse `-5` with no id for its missing `h` (Settled), and then
-    report OBJ-1001 for the shape.
-  - Do the shift and rotate arguments (`LSH ( XD0 , 1h )`) accept XD and YD, as the rules do? No answer covers
-    them.
-- **Pack and Unpack neighbours that no answer covers (CLICK).**
-  - A Pack of text into DS, DD, DF, TD or CTD. CLICK's own code reads limits of 6 characters for DS and TD, 11
-    for DD and CTD, and 14 for DF (OBJ-003). The rules accept any length there. Into DH, the rules refuse 5 to
-    15 characters (`TXT1..TXT5`), as CLICK's code does. Ask CLICK next for `TXT1..TXT4` and `TXT1..TXT5` into
-    DH1, the edge of the limit.
-  - A count where the pairing is refused and no answer shows it: `DH1..DH3` into DS1, DF1, TD1 or CTD1,
-    `C1..C33` into TD1 or CTD1, and 33 or more T, CT or SC bits into DF1, TD1 or CTD1 (answered only into DS
-    and DD). The rules report the count first (OBJ-040, OBJ-041).
-  - A DH into a Y range across two slots with 16 points or fewer (`Y016..Y021`), and a DH into the option slot
-    alone (`Y021..Y036`). The rules report OBJ-1009 for the first and accept the second.
-- **Addresses saved as typed (CLICK).** CLICK saves some fields as typed (`DS001`, `ds1`, `YD0U`). Decode reads
-  them in display form, and writes the saved blob back while the instruction is unchanged. Not answered:
-  - a typed form in those fields that no answer shows, read in display form by the code's own rule. Examples
-    are a DH as a hex Math result (`dh1`, `DH01`), an X or Y number with extra zeros (`X0001`), a lowercase bit
-    (`y021`), a word register with a leading zero (`XD01`, `ctd01`, `txt01`), a pointer of another bank
-    (`SD[sd1]`), a Pack destination with leading zeros (`dd001`) and a lowercase X or T in a `SUM`;
-  - these stay raw: an X or Y number typed short (`Y1` as a Copy destination, `X1` in a Math `SUM`), a typed
-    Fill destination, a typed Unpack destination that CLICK accepts (it refused every answered one), and what a
-    clipboard copy of a typed Math holds in its operand slots.
-- **A set flag in a program file (CLICK).** A decoded program box writes each flag as CLICK's clipboard does
-  (`-1` or `1` when set, `0` when clear). CLICK reads an empty flag on the clipboard as clear, so an entry that
-  no family reads writes a set flag as `1`, or `-1` in a Copy, Drum, Math or Search. For a class that no
-  capture shows, `1` is a guess. Does CLICK read `1` and `-1` alike for every class?
-- **Ids left None until CLICK answers.** `click_id` is set only where the code records the field's dialog. An id
-  that can't be backed stays None. Open:
-  - Fill: its pairing (Copy's OBJ-024) and a range in two banks. Open:
-    - A Fill into SD from a writable start SD that does not end above it, such as `SD31..SD31` or
-      `SD32..SD31`, has no answer and no id.
-    - CLICK answers OBJ-008 for a range in two banks (`DS1..TXT1`) and for an end in a bank that Fill refuses
-      (`DS1..C1`). It answers OBJ-004 when the range starts in SD and OBJ-024 when it starts in TXT. The rules
-      give a range in two banks no id.
-  - Fill into TXT of a number of more than one character: a `+`, a leading zero, `-0` and a one-digit hex
-    constant have no answer, and get no id. Quoted text of several characters is answered OBJ-023 and has no
-    id.
-  - A Receive into TXT that starts at an even address. A Send refuses such a start with OBJ-028. No answer
-    covers Receive, so the rules accept it.
-  - Block Copy, a source range spanning two X/Y modules. CLICK's answer for Pack is OBJ-033 (set). No recorded
-    answer covers Block Copy's, so it stays None. What OBJ-035 is for is still unknown.
-  - Receive, one C bit for two status fields (Send's is OBJ-014).
-  - A Modbus remote address in hex past FFFEh, which is refused while the address is read. A hex start past
-    FFFDh in a Send has OBJ-010.
-  - Whether OBJ-010 is also CLICK's id for a Send or Receive that runs past C2000, and for the room left in a
-    DD hex start.
-  - The Out variant's bank and not-writable SC refusals.
-  - A blank field's refusal carries no id yet. CLICK's recorded answers give OBJ-001 for a blank address,
-    OBJ-006 for a blank Copy source and OBJ-1001 for a blank Math formula. Each field needs its own answer
-    before it carries one.
-  - OBJ-002 and OBJ-003: which dialogs report them for an address that is not one, and for a number outside its
-    bank.
-  - Out, Set and Reset, where the rules now report OBJ-008 before the end's own refusal and no answer covers
-    it: an SC bit that a coil can't write (`C1..SC1`), an immediate range whose end is in another bank
-    (`immediate(Y001..C2)`), and an end outside its bank in another bank (`C1..DS0`, where the rules report the
-    end's bank refusal, OBJ-004). `Y001..X[DS1]` is OBJ-005, and the rules give it no id.
-- **A unit on an instruction that has none (nothing).** An event drum and a toggle accept a falsy `unit` other
-  than `""`, such as `None` or `0`. Both should refuse it with `OPTION_NOT_OFFERED`. The annotations
-  `TimeUnit | Literal[""]` on `Drum.unit` and `OutVariantUnit | Literal[""]` on `OutVariant.unit` state that
-  contract.
-- **Partner examples from tables (builder).** The example in a refusal of one field is picked from tables of
-  the banks that suit the other fields, in helpers such as `example_address`, `_own_bank_first`,
-  `_slave_example`, `_local_example` and `_receive_remote_example`. The instruction is not rebuilt with the
-  example, so a table that is wrong for some shape gives an example that the instruction refuses. Rebuild the
-  instruction with the example and fall back to a plainer one if it is refused, as `_source_span` does for a
-  Send's source range.
-- **An even TXT count that the slave address refuses (builder).** A Send from TXT1 to
-  `ModbusAddress("FFFEh")` with `function_code=16` is refused twice. FFFEh is past FFFDh for a TXT source
-  (OBJ-010). With `quantity=1` the count is below 2 (OBJ-010), and with `quantity=3` it is odd (OBJ-029).
-  Each count refusal says to send an even count of characters, and every even count is refused at FFFEh. It
-  should say to start lower, or say nothing.
-- **A one-digit `$` code in a Copy and a Fill (CLICK).** `Copy("$1", "TXT1")` is accepted as `$01`, and
-  `Fill("$1", "TXT1", "TXT2")` is refused. Does CLICK's Fill dialog accept `$1`, and how does it save it?
 
 ## 3. Canonical constants (CLICK)
 
@@ -252,145 +97,19 @@ Addresses are written canonical everywhere, and tested. Math and a single Copy s
 stores them. A Math real that CLICK would save as another value is refused, and the refusal names CLICK's form
 (Settled).
 
-Follow-ups (nothing):
-- `constant_text()` can return a form that a Math or a Copy refuses (`0.33333334`). A public helper would
-  return CLICK's form for a value.
-
-**Open (CLICK v3.92):** CLICK v4's dialog sets tag 0x1201 of a Copy in every single Copy and Block Copy. Its
-clipboard copy holds -1. A clipboard copy from CLICK before v4 holds 0, or -1 with a termination code. The
-encoder keeps the older form and writes 0, except -1 for a termination code and for a single Copy's text
-constant source. Paste a single Copy from v4 that has a numeric source and no termination code, so that it holds
-0x1201 = -1. Does v3.92 read it as it reads the same Copy with 0? If it does, the encoder could write -1 in
-every single Copy and Block Copy. That would change 19 golden `.bin` files, and each would need a paste check
-(CLICK). CLICK v4's dialog sets 0x1201 in a Fill too. No capture shows a Pack or Unpack that v4's dialog
-saved.
-
-**Question for CLICK:** what does each other dialog turn `005`, `+5`, `0ffh`, `0FFH`, `1.50` and `1.5E+3` into?
-Ask in Fill, Compare, Search, Timer and Counter presets, OutVariant presets, drum durations and the For count.
-Then make one behaviour-change branch per answer set, as for Math and Copy. Until CLICK answers, the code writes
-these as typed:
-- `fill(0ffh,...)`, `fill(005,...)`;
-- `DS1==+5`, `DS1==005`, `DF1==1.50`;
-- timer `preset=0050`, Search `005`.
-
 Modbus hex addresses are already canonical.
-
-**Questions for CLICK on Math and Copy** (until CLICK answers, the code keeps the behaviour named):
-- **Integer `-00` in a Copy:** CLICK stores `-0` as `0`. The code writes `-00` as `0` too. CLICK has not
-  answered for `-00`.
-- **`$0d` as a Copy source:** does CLICK store `$0d` or `$0D`? The code keeps the case as typed, as for `$0d`
-  everywhere.
-- **Other hex Copy sources with `E`:** `0EH`, `01EH`, `E0H`, `EEH` and `1E3H` in a Copy. Are they hex or
-  real? CLICK stores `EH` as `0.0` and `1Eh` as `1.0`, as if it read any text with an `E` as a real. So these
-  may be reals too. The code refuses only `EH` and `1EH`, and reads the rest as hex. The refusal names the
-  real, and names the hex value as a decimal integer, not a hex spelling, because no text with an `E` is
-  known to be read as hex.
-- **Typed `1E3h` in a hex Math:** does the dialog accept it, as CLICK stores `1e3` that way? The code accepts
-  it, so that a stored `1E3h` decodes and reads back.
-- **`MAX ( DS1 , DS2 )`:** which id does the dialog report? The code refuses it with no id.
-
-**Answered by the full Copy and Math grids.** In these cases CLICK stores another form than the code writes
-now. Each case is in the `copy_single` and `math_decimal` answers. The code is unchanged until a branch
-adopts them.
-- A decimal Math `1E5` is stored `100000`. `1.5E+3` and `1.5E3` are stored `1500` (alone and as `DS1 + ...`).
-  The code writes `100000.0` and `1500.0`.
-- A lowercase `1e5` in a decimal Math, alone and as `DS1 + 1e5`, is stored `100000.0`, as the code writes.
-- A Copy stores both `1E5` and `1e5` as `100000.0`, as the code writes.
-- As the code writes: `1E-45` and `1E-50` are kept as typed in a Copy (and `1E-45` in a Math). `1.5e-3` is
-  `0.0015`. `1.` is `1.0`. `1.50` is `1.5`.
 
 ## Open CLICK questions (CLICK)
 
 Each is a dialog check or a capture. Until CLICK answers, the code keeps the behaviour named.
 
-- **Receive into Y101 or later from a CLICK C, T, CT or SC address.** The count room there may be 0, which
-  would refuse every count. The code uses the slot run (Y101 from T1 allows 16) and, for C, the C room. Check
-  Y101 from C1 with 17 and with 102 elements, and Y101 from T1 with 1 element.
-- **Which X point is the 17th element from X001** in a Send or Receive. CLICK stores only the start and the
-  count, so this needs a PLC.
-- **Compare with text in Data A:** the dialog offers = and !=. Which of the two does it save?
-- **A one-digit `$` code in Compare's Data A:** does the dialog accept `compare $1 == TXT1`, and how does it
-  save it? Data B and a Search value keep `$1` as typed. The code still refuses it in Data A.
-- **Text outside printable ASCII in Compare's Data A:** does the dialog accept `compare "é" == TXT1` and a tab,
-  and are they saved as typed? Data B keeps them. The code still refuses them in Data A.
-- **Which character a code from `$80` to `$9F` names.** A Fill and Compare's Data A accept the bare `$80`,
-  `$85` and `$9F`. cp1252 and latin-1 give different characters for these codes, and no capture shows which
-  one CLICK reads. Compare's Data A refuses text outside printable ASCII, and its refusal names no code from
-  $80 to $9F. A Fill into TXT accepts one character of cp1252 in quotes, such as `"€"`. On a PLC, fill
-  TXT1 with `$80` and see what the Data View shows in TXT1.
-- **`DH` as a hex constant elsewhere:** CLICK saves Compare's Data B empty when you type `DH`, and the code
-  refuses it there opposite a hex Data A. Does CLICK blank a `DH` constant in a Search value, Compare's Data A,
-  a Copy, a Fill or a Math, or as the hex remote address of a Send or Receive? The code accepts it in each of
-  them as the hex constant D. Does Compare's Data B accept `DH1 == 0DH` and `DH1 == dh`, and save them as
-  typed? The code accepts `0DH` and refuses `dh`.
-- **Search value pairs and Compare's real bound.** The group rule decides these, and no answer shows them:
-  - a DS table with a DH or YD value;
-  - a DH table with a DS or TXT value;
-  - a TXT table with a DS or XD value;
-  - a DD, DF, TD or CTD table with any value address.
-
-  The code accepts a value in the table's group and refuses any other with OBJ-004. In Compare's Data A, does
-  CLICK refuse a real outside float32 (`3.5E+38 == DF1`) with OBJ-005, as it does in Data B? The code does.
-- **Coil range over SC:** does Compile refuse an SC range with read-only bits between its ends?
-- **Math result into SD9, YD1 and YD0u:** paste each, copy back, and see what is stored. (The Field rules grids
-  answer whether the dialog accepts them. This question is about what a paste stores.)
-- **Math X/Y range members.** The refusal is one rule, not the fitted member list. The rule refuses an X or Y
-  range with an end in 021-036, except one from the CPU slot to 021, one of one point, and one of two points
-  numbered one apart (X025 : X026; X036 : X101 is refused). The fitted list (`_xy_bound`) now only writes the
-  reserved slots. Open: a span of more than two expansion slots, a Y range that starts in the option slot, and
-  the lists CLICK stores on a CPU with I/O modules. There the rule may refuse ranges that CLICK stores
-  correctly, or accept ones that CLICK stores wrongly.
-- **Math real form:** CLICK's Math saves a real in positional form for an exponent from -4 to 6, and in
-  exponent form otherwise. Typed without an `E`, a real keeps 6 digits after the point (`0.00012345` is saved
-  as `0.000123`, `12345678.9` as `1.234568E+07`). Typed with an `E`, it keeps 7 significant digits
-  (`1.2345E-04` as `0.00012345`, `1.2345678E+15` as `1.234568E+15`). The rules refuse each real that CLICK
-  saves as another value and name the saved text. A real typed with a lowercase `e` follows the rule for a
-  real typed without an `E`: CLICK saves `1.2345e-04` as `0.000123` and `1.2345678e15` as `1.234568E+15`.
-  The rules refuse both.
-  - Follow-up (builder): the refusal of a lowercase-`e` real says that it "may have more digits" than CLICK
-    keeps, and names the real with an uppercase `E`. It could say that the real has more digits, and name
-    the text that CLICK saves.
-  - Open: a short real is only normalized: `1e5` and `1.` are saved as `100000.0` and `1.0`, and `0.0015` as
-    typed. Which typed forms CLICK cuts and which it only normalizes is not settled.
-- **Math real stored type:** CLICK's Math dialog stores some reals as integers. The encoder writes them as
-  reals:
-
-  | typed | CLICK stores (0x6229) | laddercodec writes |
-  |---|---|---|
-  | `1E5` | `W100000` | `F100000.0` |
-  | `1.5E+3`, `1.5E3` | `H1500` | `F1500.0` |
-  | `1234567.0` | `W1234567` (shown `1234567`) | `F1234567.0` |
-  | `1e6` (into DF1) | `W1000000` | `F1000000.0` |
-
-  An integral real typed with an `E`, and `1234567.0`, are stored as integers (H in int16, else W). `1e5`
-  (`F100000.0`) and `1.` (`F1.0`) are stored as laddercodec writes them. Every other real is stored as CLICK
-  saves it (`3.0E+38` as `F3E+38`, `1e7` as `F1E+07`, `1.5e10` as `F1.5E+10`, `+2.50` as `F+2.5`). Open:
-  whether the integer type changes what the Math computes, and which other positional reals CLICK stores as
-  integers.
-
-  **A lowercase `e` (CLICK).** CLICK v4.00 stores `1e5` as the real `F100000.0`, `1e6` as the integer
-  `W1000000` and `1e7` as the real `F1E+07`. These saves do not give a rule, so laddercodec fits none yet.
-  Open: what CLICK stores for `5e5`, `2.5e6` and `1.5e3`. CLICK stores `1.5e3` as `H1500` when it is typed
-  with an uppercase `E`. laddercodec writes a grid of these three. The encoder changes after CLICK answers.
-- **Send Word Swap after a change of function code.** With FC16 and Word Swap on, switch the Send to FC06.
-  Does CLICK keep Word Swap stored, or clear it? A runner case types `send fc16 984 400001 <- DS1 x2
-  word_swap=ON`, then picks FC06 and saves. The code refuses Word Swap with any code but FC16, so a stored
-  FC06 Send with Word Swap decodes with a `RefusedFieldWarning`.
-- **Remote address `h`:** the Send and Receive dialogs let `h` and `1HH` through their span check. What do
-  they store? The code refuses both.
-- **Termination code with other options.** The code accepts a termination code on a single Copy of a constant
-  into TXT with `suppress_zero=0`, such as `copy(5,TXT1,convert=to_text(suppress_zero=0,termination_code=$0D))`,
-  and with `exponential=1`, such as `copy(1.5,TXT1,convert=to_text(exponential=1,termination_code=$0D))`.
-  CLICK has saved neither. The ClickNick runner types both into the Copy dialog, and laddercodec compares
-  CLICK's saves with the blobs that the encoder writes.
-- **A line break inside a text constant:** does CLICK accept LF and CR inside the quotes of a Compare Data B,
-  a Copy source or a Search value? The code accepts them, and `read_csv` reads them into the text. CLICK
-  accepts a tab in a Compare Data B and in a Fill into TXT.
-- **A Fill into SD from a read-only start SD, with the end at or below it** (`SD28..SD1`, `SD148..SD147`):
-  does CLICK refuse the start with OBJ-004 here too? The code does. CLICK refuses `SD1..SD1` and `SD2..SD1`
-  with OBJ-004.
-- **Characters above U+FFFF:** a source `"😀"` (U+1F600) into TXT1. Does CLICK accept it, how does it save it,
-  and which TXT is the end? The code refuses it.
+- **Math real form:** This item records the rule, and nothing in it is open. CLICK's Math saves a real in
+  positional form for an exponent from -4 to 6, and in exponent form otherwise. Typed without an `E`, a real
+  keeps 6 digits after the point (`0.00012345` is saved as `0.000123`, `12345678.9` as `1.234568E+07`). Typed
+  with an `E`, it keeps 7 significant digits (`1.2345E-04` as `0.00012345`, `1.2345678E+15` as `1.234568E+15`).
+  The rules refuse each real that CLICK saves as another value and name the saved text. A real typed with a
+  lowercase `e` follows the rule for a real typed without an `E`: CLICK saves `1.2345e-04` as `0.000123` and
+  `1.2345678e15` as `1.234568E+15`. The rules refuse both.
 - **Captures for motion and Email:** native Home, Velocity and Position, one per mode, and an Email with To,
   Cc, Bcc, Subject and both body modes filled, each field a distinct value. Their field maps are inferred and
   stay `raw(...)`.
@@ -399,121 +118,21 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
 - **Other non-pinned boxes in a compact OR layout.** `read_csv` lays them out as it does stacked 2-row
   Copies, and CLICK's post-check layout confirmed that. Capture one more shape (Math, Search or a timer under
   an OR).
-- **A box past the last row.** `encode()` writes a box that runs past the rung's last row, such as a Copy on
-  row 32 of a 32-row rung. `check()` reports it as `layout-too-tall`. `read_csv` refuses the rung, so you can
-  pass such a rung to `encode()` only as a `Rung` that you build in Python. Nobody has tested what CLICK does
-  with it. That needs a capture before `encode()` refuses it.
-- **An address number of six or more digits.** laddercodec reads at most five digits in an address, so it
-  refuses `C000001`. Does CLICK's editor accept it?
 - **The length form of a long string in a program file.** CLICK saves a string of up to 63 characters with a
   one-byte count, and one of 130 characters as `ff`, then a u16 count. `decode_program()` reads a one-byte
   count up to 0xFE. If CLICK saves 64 to 126 characters in another form, `decode_program()` reads them wrong.
   Save a Compare whose text is 64, 126 and 127 characters long, and a Math formula of 500 characters to see
   that Math uses the same form.
-- **Comment text that no capture shows.** The decoder reads cp1252's five holes (0x81, 0x8D, 0x8F, 0x90 and
-  0x9D) as the C1 controls of the same numbers. In a font whose charset is not 0 or 134, it reads each ASCII
-  byte as ASCII and each other byte as U+FFFD. No capture shows a comment with either. Set `a`, U+0081, `b` in
-  CLICK's comment editor, and type a Japanese comment with an IME. Copy each rung back, and compare what
-  `decode()` reads with what the editor shows. Typing `中` with an IME is not tested either. CLICK wrote it
-  under a SimSun font when it was set as UTF-16.
 - **The program rules of `check()`.** CLICK v4.00's Syntax Check answers are in
   `tests/fixtures/program_check/click/`. `devtools/gen_program_answers.py` builds a table of the project
   shapes from them. A finding gets CLICK's id, with `captured` True, only when the whole project has one of
-  those shapes and CLICK reported that finding there. `check()` reads the shapes below by the simplest rule
-  that fits the answers. Their findings have no CLICK id. Paste each case into a new CLICK v4.00 project, run
-  Syntax Check, and record the output and the saves, as the cases in that folder do. Then run `make
-  program-answers`.
-  - A For with no Next and no Return or End after it. `check()` reports the For as `for-without-next`.
-  - Two loops still open at the last End. `check()` reports one `for-without-next` at the End, after its
-    `return-inside-loop`.
-  - A Next with no For in a subroutine that Main calls outside any loop. `check()` reports
-    `next-without-for`. CLICK reports nothing for a stray Next in a subroutine that Main calls inside a loop
-    (q1c). `check()` reads that Next as closing the loop around the Call.
-  - In a subroutine that Main calls inside a loop: a Return inside the subroutine's own loop, more Nexts than
-    there are loops around the Call, a 4th loop made of 1 loop around the Call and 3 of its own, and One Shot
-    on the subroutine's 2nd For. No one knows why CLICK reports no `next-without-for` in q2b's Sub1.
-    `check()` claims no reason.
-  - A subroutine that Main calls from inside 1 loop and from inside 2 loops. `check()` counts the deeper
-    Call.
-  - A subroutine that Main does not call. `check()` reads it as called outside any loop.
-  - One Shot on the 3rd For of three nested loops in Main.
-  - Five nested loops in Main with five Nexts. `check()` reports `for-nesting-depth` at the 4th and 5th Fors,
-    and `next-without-for` at the 4th and 5th Nexts. None of these findings has a CLICK id, though q2a answers
-    the 4th For of four nested loops.
-  - Three nested loops in Main around a Call to `sub1`, in a project whose subroutine `Sub1` holds one loop
-    (`tests/fixtures/program_check/own/call_other_case/`). `check()` reports Sub1's For as
-    `for-nesting-depth`, as in q2b, with no CLICK id. q6b answers the case rule only for a Call outside any
-    loop.
-  - A Call to `sub1` that runs on the PLC. CLICK's Syntax Check matches the name to `Sub1` without regard to
-    case (q6b). Whether the PLC runs Sub1 for that Call is not tested.
-  - A Call in a subroutine, typed in CLICK's editor. A paste drops it (q5a, q5b), and the runner has no
-    command to type one. A Call in a subroutine that names a missing subroutine gets only `nested-call`,
-    not `call-without-subroutine`.
-  - A Break or a Continue in a subroutine that Main calls inside a loop. `check()` reads it as inside the
-    loop around the Call, and reports nothing. After a stray Next closes that loop, it reports
-    `break-outside-loop` or `continue-outside-loop`.
-  - A Break or a Continue in a subroutine that Main calls outside any loop, or that Main does not call.
-    `check()` reports it, as in Main (q7).
-  - A Break or a Continue after the last Next of a loop. `check()` reports it.
-  - A Break or a Continue after a For that gets `for-nesting-depth`. That For opens no loop, but the 3
-    loops around it are still open, so `check()` reports nothing.
-  - A Break or a Continue after an undecoded marker. `check()` reads nothing after the marker.
-  - A Next, a Break or a Continue in a subroutine, when the reading of Main stops at an undecoded marker
-    or at a raw For, Next, Return, End or Call. A Call after the stop may sit inside loops, so `check()`
-    reports none of these outside the subroutine's own loops. It still reports `for-nesting-depth` and
-    `oneshot-inside-loop` for the loops that it read. It misses the ones that a Call after the stop would
-    add.
-  - A Call to a missing subroutine inside a loop, or in a project that has other subroutines. `check()`
-    reports `call-without-subroutine`, as in q6a. Main's Calls after an undecoded marker get nothing.
-  - A Call to a missing subroutine in a `Program` checked alone. It has no list of subroutines, so
-    `check()` reports nothing.
-  - A Call in Main whose `subroutine` is not text. `check()` reports no `call-without-subroutine` for it.
-  - What "always runs" means for an End or a Return, past the answered shapes. `check()` reads each rung as
-    CLICK's Syntax Check lays it out, and counts an End or a Return when every condition cell of its row in
-    that layout is a `-` or `T` wire. CLICK counted an End on row 1 that wires join to the rail through a `T`
-    in column B of row 0 (f2). `check()` reads a `T` in any later column the same way, when only wires
-    join it to the rail: with the `T` in column F, it reports no `missing-end`. CLICK was tried only with
-    the `T` in column B. **CLICK:** a runner case with the `T` in a later column, such as F, would answer
-    it. CLICK did not count an End behind SC1 (f6), and SC1 is the only contact that is always on that was
-    tried.
+  those shapes and CLICK reported that finding there. The shapes that CLICK has not answered are on the shelf.
   - Done: an End in a subroutine and a Return in Main. Sam ruled on 2026-11-26 that neither is allowed there.
     pyrung's builder refuses them, and laddercodec adds no finding and no refusal. `check()` counts neither,
     so a program that holds one gets `missing-return` or `missing-end`. CLICK v4.00 pastes an empty rung in
     place of such a rung. Its Syntax Check then reports C0201 or C0105 for the saved program, which no longer
     holds the rung. f3 and f4 are among the answered cases. Their saves are answered shapes, and their
     `program/` is a shape CLICK never checked, so it gets no CLICK id (`CHANGED_ON_PASTE`).
-  - A Main with no rungs. `check()` reports `missing-end` at rung 0. CLICK reported C0105 at rung 1,
-    counted from 1, for a subroutine with no rungs (f5).
-  - A program whose reading stops at an undecoded marker, or at a raw For, Next, Return, End or Call,
-    before an End or a Return that always runs. `check()` reports neither `missing-end` nor
-    `missing-return` for it.
-  - `missing-end` or `missing-return` in a program of another length. `check()` reports it at the rung
-    after the last rung. CLICK reported it there for a 2-rung Main (e1, f6), a 3-rung Main (f1), and an
-    empty, a 1-rung and a 2-rung Sub1 (f5, e4, e5).
-  - Shapes near an answered case. Each is a project whose main is `Main Program`. `check()` gives each the
-    findings that its rules give, with no CLICK id. `tests/test_program_check.py` holds them in `UNANSWERED`.
-    - An End inside 2 open loops: `For, For, X2 -> End, Next, Next, End`. `check()` reports
-      `return-inside-loop` at both Ends.
-    - A Return inside a loop in Main: `For, X2 -> Return, Next, End`.
-    - A loop open at a Return in Main: `For, Out, Return`. `check()` reports `return-inside-loop` and
-      `for-without-next` at the Return, as it does at an End. It also reports `missing-end`.
-    - An End inside a loop in a subroutine that Main calls outside any loop: `For, X2 -> End, Next, Return`.
-    - A loop open at an End in a subroutine that Main calls outside any loop: `For, Out, End`. `check()`
-      also reports `missing-return`.
-    - 2 loops open at an End, with a Next after it: `For, For, End, Next`. `check()` reports
-      `for-without-next` at the End, for the loop on rung 0.
-    - One Shot on the 2nd For of a subroutine that Main calls outside any loop:
-      `For, For(oneshot), Out, Next, Next, Return`.
-    - A refused 4th For in Main before a Call: Main `For x4, Call Sub1, Next x4, End`, Sub1
-      `For, Out, Next, Return`. `check()` counts 3 loops around the Call, and reports Sub1's For as
-      `for-nesting-depth`.
-    - Two Calls to Sub1 inside 3 loops: Main `For, For, For, Call Sub1, X5 -> Call Sub1, Next x3, End`, Sub1
-      `For, Out, Next, Return`.
-    - A rung after an End that is inside a loop: `For, End, Out`.
-    - e3 with a Return in place of the End: `X1 -> Out, Return`. `check()` reports `missing-end`. CLICK's
-      paste drops the Return, so this case waits on Sam's decision above.
-    - e4 with an End in place of Sub1's Return: Sub1 `X2 -> Out, End`. `check()` reports `missing-return`.
-      CLICK's paste drops the End, so this case waits on Sam's decision above.
 
 ## For pyrung's export (another repo first)
 
@@ -672,20 +291,262 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
   a real and drops its trailing zeros, so it saves `+2.50` as `+2.5`. CLICK saves `1e6` as the integer
   `1000000` (`W1000000`), and the code writes the real `1000000.0` (see Math real stored type).
 
+## Shelved
+
+Sam ruled on 2026-11-28: fix now only wrong output, or a crash, in a form that people write. Every other CLICK
+edge case waits here, with no fix, PLC round, runner case or question to Sam until the rest of the roadmap is done.
+
+- **A numeric tag that CLICK never writes.** A Copy blob whose tag 0x2223 holds `" 1"`, `"+1"`, `"1_0"` or `"١"`
+  decodes as a Copy, because `tag_int` reads the tag through `int()`. With only ASCII digits, the blob stays raw.
+- **A blank that a CSV token reads as syntax.** `pack_bits(,)`, `unpack_to_bits(,)`, `toggle(C1,on_acc=)`,
+  `rise()`, `DS1==` and `~` raise a `CsvReadError` with no field. The coil parser accepts `out(C1,)`, and it reads
+  `out(,oneshot=)` as an `address` refusal of `oneshot=`.
+- **A falsy Send or Receive status field.** `Send(..., sending=0)`, `sending=None` and `sending=[]` are accepted.
+  The code checks a status field only when its value is true.
+- **A large array count in `raw(...)`.** `raw(Home,0x2734,1,2237[100000000]=0)` builds one field per entry, 10^8
+  in all, and can hang.
+- **Refusals that could name CLICK's save.** `fill(1E,DS1..DS2)` and `copy(E5,DS1)` are refused as addresses.
+  CLICK saves them as `1.0` and `0.0`. The refusal of `fill(DS 1,DS2..DS3)` could name `DS1`. The refusals of
+  the same space in a done bit, a For count, a Shift Register's start bit and a Time Drum's jump step could name
+  the address without the space too.
+- **The order of checks in a Math range.** `math(MAX ( DH2 : DH1 ),DS1,mode=decimal)` and
+  `math(DH1 + SUM ( DS5 : DS2 ),DS1,mode=decimal)` report the range's OBJ-1014 or OBJ-1015 first. A median over a
+  refused bank past 1024 bytes reports OBJ-1002 before OBJ-1013. CLICK has answered none of these.
+- **Copy-family ids.** `copy(DS2,XD0)`, `copy(DS2,X[DS1])` and `copy(-$41,DS1)` get no id, and CLICK answers
+  each with one. `copy(C1,X017)`, `copy(99999999999,X001)` and a bit, text or `10000h` into SD43 have no answer.
+  In Math and Fill, an empty text, a signed hex constant and a hex constant of more than 8 digits get no id.
+- **Copy Binary of a real into TXT.** `copy(DF[DS1],TXT[DS1],convert=to_binary)` is refused, and CLICK has not
+  answered it. No save shows what CLICK writes for a real into TXT when you press OK.
+- **The writable-SD list in a Block Copy.** CLICK answers `blockcopy(DS1..DS2,SD42..SD43)` and
+  `blockcopy(DS1..DS2,SD147..SD148)` with OBJ-018, and `blockcopy(DS1..DS2,SD215..SD216)` with OBJ-004. The code
+  reports the same. A read-only start that ends on a writable SD, such as `blockcopy(DS1..DS2,SD28..SD29)`, has
+  no answer, and the code refuses it with no id. An unlisted SD below SD29 in other fields has no answer either.
+- **Hex Math words shaped like an address.** `math(C0,DH1,mode=hex)` is refused as outside C1-C2000, and so are
+  `DD0`, `DF0`, `DH0` and `DH501`. The refusal could name `C0h`. Naming the `h` form would remove one group from
+  `DISAGREEMENTS`.
+- **RAND bounds.** `math(RAND(1h,01h),DH1,mode=hex)` is refused as equal bounds, and
+  `math(RAND(1,+1),DS1,mode=decimal)` is accepted.
+  No answer shows the order of ids in `RAND(DF1,DF1)` or `RAND(-5,Ah)`, or whether `LSH ( XD0 , 1h )` takes XD.
+- **Pack and Unpack shapes with no answer.** `pack_text(TXT1..TXT7,DS1)` is accepted at any length.
+  `pack_text(TXT1..TXT5,DH1)` is refused. `pack_words(DH1..DH3,DS1)` and `pack_bits(C1..C33,TD1)` report the
+  count first. `unpack_to_bits(DH1,Y016..Y021)` is refused, and `unpack_to_bits(DH1,Y021..Y036)` is accepted.
+- **Addresses saved as typed.** Decode reads each of these typed forms in display form, though no answer shows
+  it: `dh1` as a hex Math result, `X0001`, `y021`, `XD01`, `SD[sd1]`. These stay raw: `Y1` as a Copy
+  destination, a typed Fill or Unpack destination and a typed Math's operand slots.
+- **A set flag in a program file.** An entry that no family reads writes a set flag as `1`, or `-1` in a Copy,
+  Drum, Math or Search. For a class that no capture shows, `1` is a guess.
+- **A Fill into SD that does not end above its start.** `fill(0,SD31..SD31)` and `fill(0,SD32..SD31)` are
+  refused with no id, and CLICK has not answered them.
+- **A Fill range in two banks.** `fill(0,DS1..TXT1)` and `fill(0,DS1..C1)` get no id. CLICK answers OBJ-008, or
+  OBJ-004 for a range from SD and OBJ-024 for one from TXT.
+- **A Fill into TXT of a number of more than one character.** `fill(+5,TXT1..TXT2)`, a leading zero, `-0` and a
+  one-digit hex constant get no id, and have no answer. Quoted text of several characters gets no id either, and
+  CLICK answers it with OBJ-023.
+- **A Receive into TXT from an even start.** `receive(..., dest=TXT2..TXT3)` is accepted. A Send refuses such a
+  start with OBJ-028.
+- **A Block Copy source across two X/Y modules.** `blockcopy(X015..X102,C1..C4)` gets no id. CLICK answers a Pack
+  with OBJ-033. What OBJ-035 is for is not known.
+- **One C bit for two Receive status fields.** `receive(..., receiving=C1, success=C1)` gets no id. A Send's id is
+  OBJ-014.
+- **A Modbus remote hex address past FFFEh.** `receive(..., remote_start=ModbusAddress("FFFFh"))` is refused with
+  no id. A Send's hex start past FFFDh gets OBJ-010.
+- **OBJ-010 elsewhere.** Is it CLICK's id for a Send or Receive that runs past C2000, and for the room left in a
+  DD hex start?
+- **The Out variant's refusals.** `toggle(SC1)` and an Out variant in a bank that it refuses get no id.
+- **A blank field.** `count_up(CT1,CTD1,preset=)` is refused with no id. CLICK answers OBJ-001 for a blank
+  address, OBJ-006 for a blank Copy source and OBJ-1001 for a blank Math formula.
+- **OBJ-002 and OBJ-003.** Which dialogs report them for an address that is not one, such as `for(x)`, and for a
+  number outside its bank, such as `out(C0)`?
+- **A coil range with two refusals.** `out(C1..SC1)`, `out(immediate(Y001..C2))` and `out(C1..DS0)` report OBJ-008
+  or the end's OBJ-004 first, and no answer covers them. `out(Y001..X[DS1])` gets no id, and CLICK reports OBJ-005.
+- **A falsy unit.** An event drum or a toggle built with `unit=None` or `unit=0` is accepted. The annotations on
+  `Drum.unit` and `OutVariant.unit` say that it is refused with `OPTION_NOT_OFFERED`.
+- **The example in a refusal.** Helpers such as `example_address` pick the example from tables, and the
+  instruction is not rebuilt with it, so the example can be one that the instruction refuses. No form that
+  shows it is recorded. `_source_span` rebuilds a Send with its example.
+- **An even TXT count that FFFEh refuses.** `Send(..., source="TXT1", remote_start=ModbusAddress("FFFEh"),
+  function_code=16, quantity=1)` says to send an even count, and FFFEh refuses every even count.
+- **A one-digit `$` code in a Fill.** `fill($1,TXT1..TXT2)` is refused, and `copy($1,TXT1)` is accepted as `$01`.
+  CLICK's Fill dialog has not answered `$1`.
+- **Open (CLICK v3.92).** CLICK v4 writes -1 in tag 0x1201 of a single Copy with a numeric source and no
+  termination code, such as `copy(DS1,DS2)`, and the encoder writes 0. If v3.92 reads a pasted -1 as it reads 0,
+  the encoder could write -1 in every Copy and Block Copy. Then 19 goldens need paste checks.
+- **Constants in other dialogs.** The code writes `fill(0ffh,DS1..DS2)`, `fill(005,DS1..DS2)`, `DS1==+5`,
+  `DS1==005`, `DF1==1.50`, a timer `preset=0050` and a Search `005` as typed. CLICK has not answered what its
+  Fill, Compare, Search, Timer, Counter, Out variant, drum and For dialogs store for them.
+- **`-00` in a Copy.** `copy(-00,DS1)` writes `0`. CLICK stores `-0` as `0`, and has not answered `-00`.
+- **`$0d` as a Copy source.** `copy($0d,TXT1)` keeps the lower case. CLICK has not answered whether it stores
+  `$0d` or `$0D`.
+- **Hex Copy sources with `E`.** `copy(0EH,DS1)`, `01EH`, `E0H`, `EEH` and `1E3H` read as hex. CLICK stores `EH`
+  and `1Eh` as reals, so these may be reals too. The code refuses only `EH` and `1EH`.
+- **Typed `1E3h` in a hex Math.** `math(1E3h,DH1,mode=hex)` is accepted. CLICK's dialog has not answered it.
+- **The id of `MAX ( DS1 , DS2 )`.** `math(MAX ( DS1 , DS2 ),DS3,mode=decimal)` is refused with no id.
+- **Reals that the Copy and Math grids answered.** CLICK has answered these forms. `math(1E5,DF1,mode=decimal)`
+  writes `100000.0`, and CLICK stores `100000`. `1.5E+3` and `1.5E3` write `1500.0`, and CLICK stores `1500`. The
+  code stays unchanged until a branch adopts CLICK's forms. The other forms in the `copy_single` and
+  `math_decimal` answers match the code.
+- **A Receive into Y101 or later from C, T, CT or SC.** The count room there may be 0. Check
+  `receive(..., remote_start="C1", dest=Y101..Y117)`, the same with 102 elements, and Y101 from T1 with 1 element.
+  The code allows the slot run (16 from T1) and, from C, the C room.
+- **The 17th element from X001.** Which X point `receive(..., remote_start="X001", dest=C1..C17)` reads last
+  needs a PLC.
+- **Text in Compare's Data A.** `"A"==TXT1` is accepted. The dialog offers = and !=, and no save shows which one
+  it stores.
+- **A one-digit `$` code in Compare's Data A.** `$1==TXT1` is refused. Data B and a Search value keep `$1`.
+- **Text outside printable ASCII in Compare's Data A.** `"é"==TXT1` and a tab are refused. Data B keeps them.
+- **The character that a code from `$80` to `$9F` names.** `fill($80,TXT1..TXT2)` is accepted. cp1252 and
+  latin-1 differ for these codes. On a PLC, fill TXT1 with `$80` and read TXT1 in the Data View.
+- **`DH` as a hex constant.** `copy(DH,DS1)` is accepted as the constant D, and so is `DH` in a Search value,
+  Compare's Data A, a Fill, a Math and a hex remote address. CLICK saves Compare's Data B empty for `DH`.
+  `DH1==0DH` is accepted and `DH1==dh` is refused.
+- **Search value pairs and Compare's real bound.** `search(DS1..DS10 == DH1,result=DS11,found=C1)` is refused
+  with OBJ-004 by the group rule, and no answer shows the pairs of other groups. `3.5E+38==DF1` is refused with
+  OBJ-005.
+- **A coil range over SC.** `out(SC50..SC60)` is accepted. Does Compile refuse an SC range with read-only bits
+  between its ends?
+- **A pasted Math result into SD9, YD1 or YD0u.** No one has pasted `math(DS1 + 1,SD9,mode=decimal)` or the
+  same into YD1 or YD0u and copied it back. The code refuses all three.
+- **Math X/Y range members.** No answer shows `math(SUM ( X101 : X401 ),DS1,mode=decimal)`, a Y range from the
+  option slot, or the lists that CLICK stores on a CPU with I/O modules. The code refuses a range with an end in
+  021-036, with three exceptions.
+- **Math real form, the open parts.** The refusal of `math(1.2345e-04,DF1,mode=decimal)` says "may have more
+  digits", and could name CLICK's save, `0.000123`. Which forms CLICK cuts and which it only normalizes (`1e5`,
+  `1.`, `0.0015`) is not known.
+- **Math real stored type.** CLICK stores `1E5` as `W100000`, `1.5E+3` as `H1500`, `1234567.0` as `W1234567` and
+  `1e6` as `W1000000`, and the encoder writes reals. The code stays unchanged until a branch adopts CLICK's
+  forms. Whether the stored type changes what the Math computes is open. CLICK has not answered `5e5`, `2.5e6`
+  and `1.5e3`.
+- **Send Word Swap after a change of function code.** The runner case `send fc16 984 400001 <- DS1 x2
+  word_swap=ON`, switched to FC06 and saved, answers whether CLICK keeps Word Swap. The code refuses it.
+- **Remote address `h`.** `send(..., remote_start=ModbusAddress("h"))` and `1HH` pass the dialogs' span check.
+  The code refuses both, and no save shows what CLICK stores.
+- **A termination code with other options.**
+  `copy(5,TXT1,convert=to_text(suppress_zero=0,termination_code=$0D))` and
+  `copy(1.5,TXT1,convert=to_text(exponential=1,termination_code=$0D))` are accepted. CLICK has saved neither.
+- **A line break inside a text constant.** `copy("A`, a line break, `B",TXT1)` is accepted, and so is LF or CR in
+  a Compare Data B or a Search value. A Fill into TXT accepts both too: `Fill('"\n"', "TXT1", "TXT3")` and the same
+  with `"\r"` round-trip through CSV. CLICK has not answered any of them, in a Fill or elsewhere.
+- **A Fill into SD from a read-only start, with the end at or below it.** `fill(0,SD28..SD1)` and
+  `fill(0,SD148..SD147)` are refused with OBJ-004. CLICK refuses `SD1..SD1` and `SD2..SD1` with OBJ-004.
+- **A character above U+FFFF.** `copy("😀",TXT1)` and `fill("😀",TXT1..TXT2)` are refused. CLICK has not answered
+  them.
+- **A Fill into TXT of a character outside ASCII that CLICK has not answered.** `fill("Ā",TXT1..TXT2)` (U+0100)
+  and `fill("٣",TXT1..TXT2)` (U+0663) are refused. CLICK's editor has answered neither.
+- **A box past the last row.** A `Rung` built in Python with a Copy on row 32 of a 32-row rung encodes.
+  `check()` reports it as `layout-too-tall`, and `read_csv` refuses it. No one has tested what CLICK does with it.
+- **An address number of six or more digits.** `C000001` is refused. CLICK's editor has not answered it.
+- **Comment text that no capture shows.** The decoder reads a comment of `a`, U+0081, `b` with a C1 control, and
+  each non-ASCII byte in a font whose charset is not 0 or 134 as U+FFFD. A comment typed with an IME is untested.
+- **Unanswered shapes for the program rules of `check()`.** `check()` gives each finding below no CLICK id. To
+  answer a shape, paste it into a new CLICK v4.00 project, run Syntax Check, record the output and the saves in
+  `tests/fixtures/program_check/click/`, and run `make program-answers`.
+  - A For with no Next and no Return or End after it: `for-without-next` at the For.
+  - Two loops open at the last End: one `for-without-next` at the End, after its `return-inside-loop`.
+  - A stray Next in a subroutine that Main calls outside any loop: `next-without-for`. Inside a loop, the Next
+    closes the loop around the Call, and CLICK reports nothing there (q1c).
+  - In a subroutine that Main calls inside a loop: a Return in its own loop, more Nexts than loops around the
+    Call, a 4th loop and One Shot on its 2nd For. Why q2b's Sub1 gets no `next-without-for` is not known.
+  - A subroutine that Main calls from inside 1 loop and from inside 2: `check()` counts the deeper Call.
+  - A subroutine that Main does not call: `check()` reads it as called outside any loop.
+  - One Shot on the 3rd For of three nested loops in Main.
+  - Five nested loops and five Nexts in Main: `for-nesting-depth` at the 4th and 5th Fors, and
+    `next-without-for` at the 4th and 5th Nexts.
+  - Three loops in Main around a Call to `sub1`, with one loop in `Sub1` (`own/call_other_case/`):
+    `for-nesting-depth` at Sub1's For.
+  - A Call to `sub1` on a PLC. Syntax Check matches it to `Sub1` (q6b). Whether the PLC runs Sub1 is untested.
+  - A Call in a subroutine, typed in CLICK's editor. A paste drops it (q5a, q5b). A Call there that names a
+    missing subroutine gets only `nested-call`.
+  - A Break or a Continue in a subroutine that Main calls inside a loop: nothing, or `break-outside-loop` or
+    `continue-outside-loop` after a stray Next.
+  - A Break or a Continue in a subroutine that Main calls outside any loop, or does not call: reported as in
+    Main (q7).
+  - A Break or a Continue after the last Next of a loop: reported.
+  - A Break or a Continue after a For that gets `for-nesting-depth`: nothing, because 3 loops are still open.
+  - A Break or a Continue after an undecoded marker: nothing.
+  - A Next, a Break or a Continue in a subroutine, when the reading of Main stops at a marker or at a raw For,
+    Next, Return, End or Call: nothing outside the subroutine's own loops.
+  - A Call to a missing subroutine inside a loop, or in a project with other subroutines:
+    `call-without-subroutine` (q6a). Main's Calls after a marker get nothing.
+  - A Call to a missing subroutine in a `Program` checked alone: nothing.
+  - A Call in Main whose `subroutine` is not text: no `call-without-subroutine`.
+  - An End behind a `T` in a later column than B, such as F, that only wires join to the rail: counted, with no
+    `missing-end`. CLICK counted the `T` in column B (f2), and did not count an End behind SC1 (f6).
+  - A Main with no rungs: `missing-end` at rung 0. CLICK reported C0105 at rung 1 for an empty subroutine (f5).
+  - A program whose reading stops at a marker, or at a raw For, Next, Return, End or Call, before an End or a
+    Return that always runs: neither `missing-end` nor `missing-return`.
+  - `missing-end` or `missing-return` in a program of another length: at the rung after the last rung. CLICK
+    answered a 2-rung and a 3-rung Main, and an empty, a 1-rung and a 2-rung Sub1.
+  - The shapes in `UNANSWERED` in `tests/test_program_check.py`, such as `For, For, X2 -> End, Next, Next, End`
+    and e3 with a Return in place of the End (`X1 -> Out, Return`).
+- **CLICK ids for Compare and Search refusals.** `TXT1==$100` and
+  `search(DS1..DS10 == $G1,result=DS11,found=C1)` get no id, and CLICK answers OBJ-005. So do `$` and `$ 41`. A
+  Search table in a bank that Search refuses (`C1..C10`) gets no id, and CLICK answers OBJ-004, or OBJ-005 for an
+  XD0u or YD0u start. `DH1..DS1` gets OBJ-008 and `TXT1..TXT1` gets OBJ-012, and CLICK answers OBJ-004.
+- **Unicode line separators.** U+2028, U+0085, VT, FF and x1C-x1E outside quotes read as whitespace in a CSV
+  token, such as `copy(DS1,` U+2028 `DS2)`.
+- **Copy Binary decode.** A type 8 Copy decodes without a check of tag 0x2206.
+- **An RTU Send or Receive whose tag 0x622B holds anything but `...`.** The decoded instruction does not keep its
+  stored blob, so `encode()` writes `...` there.
+- **Three RTF forms that the comment readers disagree on.** `_decode_rtf` and `undecoded.recover_text` read a
+  `\ucN` before `\fsN`, a `\uN` above 0xFFFF, and a brace as the fallback character of a `\uN` differently.
+  CLICK writes none of them.
+- **Code page 936 text that Python's `gbk` codec cannot read.** A comment with the byte 0x80, or with a
+  user-defined code that Windows reads as U+E000 to U+E864, decodes as U+FFFD with `partial`. A table like the
+  code page 1252 one in `_rtf.py` would let the decoder read them.
+- **A hex Math refusal without an OBJ id.** "A hex constant above FFFFh has at most 8 digits" has no id in a Math.
+  `math(DH1 + 0000000001h,DH2,mode=hex)` is refused with OBJ-1009 instead, so a Math never shows that message.
+  Find the id that CLICK shows there.
+- **The refusal of junk input.** `count_up(CT1,CTD1,preset=#)` says that `Counter.preset` takes a decimal
+  integer. It does not say what is wrong with `#`.
+- **The operand probe recheck.** Recheck each operand field that `devtools/operand_probe.py` finds surprising,
+  and fix or delete it.
+- **A down wire in the output column.** A clipboard rung with one decodes as an undecoded marker. Sam punted it,
+  because no one draws one.
+- **An unpowered `NOP` on a first row.** `layout_check._blank_rows` counts a first row that holds only an
+  unpowered `NOP` as content, so the C0202 row numbers can be off by one.
+- **A clipboard row count that is too low.** When the program header counts fewer rows than the grid holds, the
+  last rung loses its later rows with no marker (`_walk_grid`'s bound and `_decode_single`'s slice).
+- **An argument on a pin that takes none.** `.reset(DS9)` reads as `.reset()` with no error. A CSV states the
+  circuit, so the reader should refuse it.
+- **Layout captures.** Each needs a CLICK capture:
+  - an unpowered real box (coil, timer);
+  - a reset wired from the rail;
+  - shared pins;
+  - C000A through a branch: an output behind a contact of its own above a pinned box on one net;
+  - a box on the net of a reset with no contact of its own (`instr-copy-multirow-2af-T`). `check()` reports
+    C000A with `captured=False`. CLICK may report C0212 too, or accept it;
+  - a bridge whose timer reset tees off its own main input. `check()` reports C0001, and CLICK may add C0205;
+  - a `NOP`, or a box with a used pin, above a pinned box on its main input's net. C000A is expected, as for an
+    output;
+  - a pin's net shared with another pin, or with a main input above the pin. `check()` reports C000A;
+  - an unwired shift clock, drum jog or counter down. C0202 is expected, as for a reset;
+  - a pin row of wires that no rail or contact reaches. C0202 at AF is expected, as for an empty row;
+  - two groups of boxes that share nets in one rung: one C000A line or two;
+  - C0206-C0214.
+- **A rung of wires alone.** CLICK's check wires it through AF into a `NOP` (`tests/test_check_shapes.py`, rung
+  14), and `read_csv` returns it as drawn. Should `read_csv` return the post-check form? A `NOP` in a rung of
+  wires is a token that the CSV does not hold. What does CLICK's check do with a rail-fed `NOP` beside a counter
+  with `.reset()`, beside a Copy, and beside `end()`?
+- **SCR decode of a Math whose range is refused.** It keeps only 6 of Math's 5510 fields. The SCR blob dataclass
+  in Later would fix it.
+- **Send and Receive padding slots.** CLICK writes the slot index, and the encoder writes another form. A change
+  touches all 19 Send/Receive goldens and needs paste checks. Check against the current encoder before starting.
+- **Three pointer readers.** `split_pointer` (`operands/address.py`), `_LOOSE_POINTER_RE` in `normalize_address`
+  and the partition in `check_box_operand` (`copy.py`) disagree on a line break in the index, on nested brackets
+  and on lower case. A Pack destination `DS[DS1\n]` is refused as `pointer-outside-copy`, and `split_pointer`
+  would make it `not-an-address`. Making them one reader is a rule change.
+- **Drum wording.** A time-event drum with events only is refused as `Drum.presets: 0 steps`. The guide does not
+  say that a time drum's blank `accumulator=` is a `FieldError`.
+- **`constant_text()` and a refused form.** It can return `0.33333334`, which a Math or a Copy refuses. A public
+  helper would return CLICK's form for a value.
+- **RawInstruction's hex fallback.** It breaks when the hex contains `,` or `)`.
+
 ## Later (nothing unless marked)
 
 - **A `decode_project()` for a set of `Scr*.tmp` files (Sam).** laddercodec has no function that builds a
   `Project` from CLICK's program files. `tests/test_program_check.py` builds one in `_scr_project()`:
   `Scr1.tmp` is main, and each later file is a subroutine. BOB ruled on 2026-11-25 not to add a public
   function yet. Sam decides whether laddercodec adds one, and what it is called.
-- **CLICK ids for Compare and Search refusals.** CLICK shows an id for these refusals, and the code gives
-  none or another. Add the ids, with no new codes:
-  - mixed Compare groups: OBJ-007 (`compare-mixed-types` has no id);
-  - `$100`, `$G1`, `$` and `$ 41` in Compare's Data B and in a Search value: OBJ-005;
-  - a Search table in a bank that Search doesn't take: OBJ-004, and OBJ-005 for an XD0u or YD0u start;
-  - a Search table whose end is in another bank than its start (`DH1..DS1`, `DH1..TXT1`, `TXT1..DS1`) and a
-    one-register TXT table (`TXT1..TXT1`): OBJ-004, where the code says OBJ-008 or OBJ-012. The code for
-    the same address at both ends is ruled (Settled); the id here follows CLICK's answer.
 - **A formula refusal's place in the CSV cell (nothing).** When `read_csv` refuses a Math formula,
   `FieldError.span` gives the place within the formula argument, without the spaces at its ends. It does not
   give a character offset within the CSV cell. The token parser strips the cell and its arguments, and it can
@@ -694,22 +555,6 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 - **`replace(inst, ..., allow=codes)` (Sam).** It would return a changed copy of an instruction that keeps
   each refusal that `allow` lists. Today `replace` raises `TypeError` for `allow`, and a caller builds the
   copy with the constructor and `allow=`. It waits on Sam's approval of the parameter.
-- **Unicode line separators.** U+2028, U+0085, VT, FF and x1C-x1E outside quotes read as whitespace in a CSV
-  token.
-- **Copy Binary decode.** A type 8 Copy decodes without comparing tag 0x2206.
-- **An RTU Send or Receive (nothing).** The encoder writes `...` in tag 0x622B of an RTU Send or Receive. A
-  decoded one whose 0x622B holds anything else does not keep its stored blob, so `encode()` writes `...`
-  there.
-- **Three RTF forms that the comment readers disagree on.** `_decode_rtf` and `undecoded.recover_text` read
-  three RTF forms differently. CLICK writes none of them, so nothing waits on this. `_decode_rtf` ignores a
-  `\ucN` in the header, before `\fsN`, and `recover_text` reads it. A `\uN` above 0xFFFF reads as that
-  character in `_decode_rtf` and as nothing in `recover_text`. A brace as the fallback character of a `\uN`
-  opens or closes a group in `recover_text`, and `_decode_rtf` drops it.
-- **Code page 936 text that Python's `gbk` codec cannot read.** Windows code page 936 reads the
-  byte 0x80 as `€`. It also reads 2,149 user-defined two-byte codes, as U+E000 to U+E864. Python's `gbk`
-  codec has no character for any of them. The decoder reads each as U+FFFD and warns with `partial`. No
-  capture shows CLICK writing them. A table like the code page 1252 one in `_rtf.py` would let the decoder
-  read them.
 - **The comment fuzz check (nothing).** `tests/ladder/test_comment_markdown.py` decides whether an underline
   touches a word by calling the code's own `_is_alnum`. Write the rule in the test instead
   (`ch.isalnum() or unicodedata.category(ch).startswith("M")`), so that the test does not depend on the code
@@ -721,53 +566,12 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 - **Email, Home, Position and Velocity readers:** each has a `from_csv_token` that no CSV token reaches,
   because their registry SPECs have no CSV names. Check whether these readers are dead code, and delete them
   or wire them.
-- **Hex message without an OBJ id (CLICK):** in Math, the refusal for a padded 32-bit constant ("a hex
-  constant above FFFFh has at most 8 digits") carries no OBJ id. Find the id that CLICK shows there, if any. A
-  single Copy source reports OBJ-005 for it, as CLICK does.
-- **Kind-mismatch refusal for junk input:** the message "<field> takes a decimal integer", for a blank or a
-  stray character, states the rule but not what was wrong with the input.
-- **Operand probe recheck:** recheck, against the operand probe, every operand field that it finds surprising,
-  and fix or delete.
 - **SCR blob dataclass** (Sam's idea):
   - One frozen dataclass per instruction class: its ordered tags, defaults, array sizes and func code.
   - SCR decode lays the sparse tags that it stores over that dataclass to build the full blob. An unknown
     class fails loudly.
   - Proof: the native SCR and clipboard pairs (793 AF blobs, 755 conditions). Today 120 of the 793 differ.
-- **Output-column down wire:**
-  - Decode would keep the flag and lift the refusal (the layout work left it out). Sam punted it, because no
-    one draws one.
-  - Until it lands, such a rung becomes an undecoded marker.
-- `layout_check._blank_rows` counts a first row that holds only an unpowered NOP as content. So C0202 row
-  numbers can be off by one.
-- **Clipboard row count too low.** When the program header counts fewer rows than the grid holds, the
-  clipboard walk stops at the header's count. The last rung loses its later rows, with no marker
-  (`_walk_grid`'s bound and `_decode_single`'s slice).
-- **Arguments on a pin that takes none:** `.reset(DS9)` reads as `.reset()`, and the argument is silently
-  ignored. Under CSV-as-intent the reader should refuse it.
-- **Captures (CLICK):**
-  - an unpowered real box (coil, timer);
-  - a reset wired from the rail;
-  - shared pins;
-  - C000A through a branch (an output behind a contact of its own above a pinned box on one net);
-  - a box on the net of a reset with no contact of its own (`instr-copy-multirow-2af-T`): C000A alone, as
-    `check()` reports with `captured=False`, C0212 too, or accepted;
-  - a bridge whose timer reset tees off its own main input: C0001 alone, as `check()` reports, or C0205 too;
-  - a `NOP`, or a box with a used pin, above a pinned box on its main input's net: C000A, as for an output;
-  - a pin's net shared with another pin, or with a main input above the pin: C000A, as `check()` reports;
-  - an unwired shift clock, drum jog or counter down: C0202, as for a reset;
-  - a pin row of wires that no rail or contact reaches: C0202 at AF, as for an empty row, or elsewhere;
-  - two groups of boxes that share nets in one rung: one C000A line or two;
-  - C0206-C0214.
-- **`read_csv` and CLICK's check rewrite of a wires-only rung (Sam; after 0.5.1).** CLICK's
-  check wires a rung of only wires through AF, and the rung then decodes as wires into a `NOP`
-  (`tests/test_check_shapes.py`, rung 14). `read_csv` keeps the rung as drawn, with no `NOP`. Should it
-  return the post-check form? A `NOP` in a rung of wires is a token that the CSV does not hold.
-
-  **CLICK question.** CLICK's answers are known only for a rail-fed `NOP` beside coils. The layout drops it
-  beside every kind of box. What does CLICK's check do with a rail-fed `NOP` beside a counter with
-  `.reset()`, beside a Copy, and beside `end()`? The sandbox runner or Sam answers it.
 - The Home `11f5` flag doesn't round-trip.
-- RawInstruction's hex fallback breaks when the hex contains `,` or `)`.
 - A guard that a REFUSED entry has gone stale.
 - A Hypothesis property test.
 - **Home, Velocity, Position and Email status bits:** read-only `outputs` with busy, complete, success,
@@ -785,9 +589,4 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
   - a motion instruction that names an axis that does not exist.
 
   Decide which are worth a Finding. Sam decides which of them join the program rules.
-- **SCR decode of a Math whose range is refused** keeps only 6 of Math's 5510 fields. The SCR blob dataclass
-  above fixes it.
 - **ASCII Send and Receive** are not modelled (they stay `raw`).
-- **Send/Receive padding slots.** CLICK writes the slot index, and the encoder writes another form. Changing
-  it changes all 19 Send/Receive goldens and needs paste checks. Check against the current encoder before
-  starting.
