@@ -693,9 +693,7 @@ def test_fill_into_txt_takes_a_character_of_the_txt_table(tmp_path: Path, text: 
 
 
 @pytest.mark.parametrize("text", _NOT_FILL_TXT_CHARS)
-def test_fill_into_txt_refuses_a_character_outside_the_txt_table(
-    tmp_path: Path, text: str
-) -> None:
+def test_fill_into_txt_refuses_a_character_outside_the_txt_table(tmp_path: Path, text: str) -> None:
     """``Fill`` and ``read_csv`` refuse the character, and the blob parser keeps the refusal."""
     with pytest.raises(FieldError, match=rf"^Fill.value: .* {_TXT_TABLE_RULE}") as caught:
         Fill(text, "TXT2", "TXT5")
