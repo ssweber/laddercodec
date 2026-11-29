@@ -4,7 +4,13 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.6.1 (2026-11-29)
+
+A bug fix for a Fill into TXT. Upgrade if you write or read a Fill of one character such as `é`, `€` or a tab. `check()` also gives CLICK's id for two more checked projects. You need to change nothing.
+
+### Changed
+
+- `check()` now gives CLICK's id, `C0201` or `C0105`, and `captured=True` to the `missing-end` or `missing-return` finding of two more projects whose exact CSV CLICK checked. 0.6.0 gave these findings no id.
 
 ### Fixed
 
