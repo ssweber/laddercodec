@@ -299,10 +299,10 @@ def fill_rule(dest: str) -> Callable[[Any, str], None]:
     """Return the rule for the value of a Fill into a ``dest`` range.
 
     The rule accepts a constant of every kind within the shared check's limits, except
-    hex above FFFFh. A Fill into TXT accepts text of one character that the TXT byte table
-    holds, other than NUL, a real, or an integer or hex constant of one character. The Fill
-    family checks
-    the pairing itself, and raises AddressError when it refuses one. Text fills TXT only. A
+    hex above FFFFh. A Fill into TXT accepts three kinds of value: text of one character
+    that the TXT byte table holds, other than NUL; a real; and an integer or hex constant of
+    one character. The Fill family checks the pairing itself, and raises AddressError when it
+    refuses one. Text fills TXT only. A
     numeric register fills the numeric banks only, and a TXT register fills TXT only. A
     number constant fills every register, TXT included. The rule checks the pairing
     (``constant_shape``) before a constant's limits, except that it reads a ``$hh`` code

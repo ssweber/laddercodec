@@ -2591,9 +2591,8 @@ class Fill(Instruction, AllowsRefusals):
                 "0",  # [9] termination_flag
                 "0",  # [10] termination_char
                 # [11] text_flag. CLICK v4 sets it in every Fill that it saves, whether the
-                # value is text or a number, and ignores it on load. The encoder writes 0 for
-                # every value, the form of a Fill from CLICK before v4. No capture from before
-                # v4 shows a Fill of text.
+                # value is text or a number, and ignores it on load. The encoder writes 0 in
+                # every Fill. No capture from CLICK before v4 shows a Fill of text.
                 "0",
                 "",  # [12] terminator
             ],
