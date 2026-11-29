@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- `Fill()` and `read_csv()` now accept a Fill into TXT of one character of Windows code page 1252 other than NUL, such as `fill("é",TXT1..TXT10)`, `"€"` or a tab. `decode()` and `decode_program()` read such a Fill with no `RefusedFieldWarning`. 0.6.0 raised `FieldError` for any character outside printable ASCII.
+- `Fill()`, `read_csv()`, `decode()` and `decode_program()` now accept text of one character in a Fill into TXT, such as `fill("é",TXT1..TXT10)`, `"€"` or a tab. Any character of Windows code page 1252 except NUL is accepted. 0.6.0 raised `FieldError` for any character outside printable ASCII.
 
 ## 0.6.0 (2026-11-26)
 

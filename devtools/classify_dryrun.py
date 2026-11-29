@@ -302,11 +302,11 @@ def fill_rule(dest: str) -> Callable[[Any, str], None]:
     hex above FFFFh. A Fill into TXT accepts three kinds of value: text of one character
     that the TXT byte table holds, other than NUL; a real; and an integer or hex constant of
     one character. The Fill family checks the pairing itself, and raises AddressError when it
-    refuses one. Text fills TXT only. A
-    numeric register fills the numeric banks only, and a TXT register fills TXT only. A
-    number constant fills every register, TXT included. The rule checks the pairing
-    (``constant_shape``) before a constant's limits, except that it reads a ``$hh`` code
-    first. A real of more than 7 significant digits is refused last, in every bank.
+    refuses one. Text fills TXT only. A numeric register fills the numeric banks only, and a
+    TXT register fills TXT only. A number constant fills every register, TXT included. The
+    rule checks the pairing (``constant_shape``) before a constant's limits, except that it
+    reads a ``$hh`` code first. A real of more than 7 significant digits is refused last, in
+    every bank.
     """
 
     def rule(ns: Any, value: str) -> None:
