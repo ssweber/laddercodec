@@ -263,9 +263,10 @@ constant source. Paste a single Copy from v4 that has a numeric source and no te
 0x1201 = -1. Does v3.92 read it as it reads the same Copy with 0? If it does, the encoder could write -1 in
 every single Copy and Block Copy. That would change 19 golden `.bin` files, and each would need a paste check
 (CLICK). CLICK v4's dialog sets 0x1201 in a Fill too, whether its value is a number or text. The encoder
-writes 0 in every Fill. No capture from CLICK before v4 shows a Fill of text. So no one knows whether v3.92
-writes -1 there, as in a single Copy of text. A runner case on v3.92 can save `fill("A",TXT1..TXT2)` and
-`fill("é",TXT1..TXT2)`, and show what v3.92 writes. No capture shows a Pack or Unpack that v4's dialog saved.
+writes -1 in a Fill of quoted text, as CLICK v4's clipboard of `fill("€",TXT1..TXT3)` holds, and 0 in a Fill
+of anything else. No capture from CLICK before v4 shows a Fill of text or of a `$hh` code. A runner case on
+v3.92 can save `fill("A",TXT1..TXT2)` and `fill($41,TXT1..TXT2)`, and show what v3.92 writes. No capture shows
+a Pack or Unpack that v4's dialog saved.
 
 **Question for CLICK:** what does each other dialog turn `005`, `+5`, `0ffh`, `0FFH`, `1.50` and `1.5E+3` into?
 Ask in Fill, Compare, Search, Timer and Counter presets, OutVariant presets, drum durations and the For count.
@@ -385,10 +386,6 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
   and with `exponential=1`, such as `copy(1.5,TXT1,convert=to_text(exponential=1,termination_code=$0D))`.
   CLICK has saved neither. The ClickNick runner types both into the Copy dialog, and laddercodec compares
   CLICK's saves with the blobs that the encoder writes.
-- **A Fill into TXT of a character outside code page 1252 (CLICK).** Does CLICK's Fill dialog accept `"Ā"`
-  (U+0100) and `"٣"` (U+0663) into TXT1..TXT2, and how does it save each? One runner case types both. The
-  code refuses both with `invalid-text-constant`. It accepts one character of code page 1252 other than NUL,
-  such as `"é"`, `"€"` or a tab (Sam, 2026-11-28). CLICK accepts those three and saves each as typed.
 - **A line break inside a text constant:** does CLICK accept LF and CR inside the quotes of a Compare Data B,
   a Copy source or a Search value? The code accepts them, and `read_csv` reads them into the text. CLICK
   accepts a tab in a Compare Data B and in a Fill into TXT.

@@ -19,8 +19,8 @@ them:
   ``math_ranges_xy_slots2.bin``, ``math_ranges_x25_x101.bin``, ``math_real_exponent.bin``,
   ``math_real_point_zero.bin`` and ``math_real_trailing_zero.bin``
 - text constants typed in CLICK v4: ``text_blank.bin``, ``text_q.bin``, ``text_tt.bin``,
-  ``text_abc.bin``, ``text_dollar_quoted.bin``, ``text_128.bin``, ``text_pointer.bin`` and
-  ``text_compare.bin``
+  ``text_abc.bin``, ``text_dollar_quoted.bin``, ``text_128.bin``, ``text_pointer.bin``,
+  ``text_compare.bin`` and ``text_fill_euro.bin``
 - debounces with one phase, saved in CLICK v4: ``debounce_one_phase.bin``
 - Send and Receive hex addresses typed in CLICK v4: ``comm_hex_address.bin``
 - a Call pasted from laddercodec and then saved by its dialog: ``call_index_pasted.bin``
@@ -54,6 +54,7 @@ from __future__ import annotations
 
 import re
 import struct
+import warnings
 from dataclasses import replace
 from pathlib import Path
 
@@ -69,7 +70,7 @@ from laddercodec.csv.writer import decoded_rung_to_rows, write_csv
 from laddercodec.decode import Rung, decode, inspect_cells
 from laddercodec.instructions import Undecoded, from_tags_af
 from laddercodec.instructions.comparison import CompareContact
-from laddercodec.instructions.copy import Copy
+from laddercodec.instructions.copy import Copy, Fill
 from laddercodec.instructions.counter import Counter
 from laddercodec.instructions.drum import Drum
 from laddercodec.instructions.forloop import Break, Continue
@@ -1151,6 +1152,30 @@ def test_text_compare_blobs_match_native(tmp_path: Path) -> None:
     assert len(set(offsets)) == len(compares)
     write_csv(tmp_path / "rung.csv", [rung])
     assert read_csv(tmp_path / "rung.csv")[0].conditions[0][:2] == compares
+
+
+def test_text_fill_capture_matches_native(tmp_path: Path) -> None:
+    """``text_fill_euro.bin`` is a Fill of ``"€"`` into TXT1..TXT3, typed in CLICK v4 after a
+    Contact ``X001``. It decodes with no warning. A Fill built by hand writes CLICK's blob,
+    byte for byte, with the text flag 0x1201 = -1 and the value as U+20AC. The Fill
+    round-trips through encode, decode, ``write_csv`` and ``read_csv``."""
+    buf = (CAPTURE_DIR / "text_fill_euro.bin").read_bytes()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        [rung] = _decode_file(buf)
+    fill = Fill('"€"', "TXT1", "TXT3")
+    assert rung.instructions[0] == fill
+    assert not refusals(rung.instructions[0])
+    blob = fill.build_blob()
+    assert _native_blob(buf, "Copy", len(blob)) == blob
+    *_, fields = _decompose_blob(blob)
+    tags = {tag: value for tag, _, value in fields}
+    assert (tags[0x6074], tags[0x1201]) == ('"€"', "-1")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert decode(encode(rung)) == [rung]
+    write_csv(tmp_path / "rung.csv", [rung])
+    assert read_csv(tmp_path / "rung.csv") == [rung]
 
 
 # ---------------------------------------------------------------------------

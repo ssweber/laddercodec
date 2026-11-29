@@ -49,7 +49,7 @@ from laddercodec.decode_program import (
     decode_program,
 )
 from laddercodec.instructions.coil import Coil
-from laddercodec.instructions.copy import BlockCopy, Copy, Pack, Unpack
+from laddercodec.instructions.copy import BlockCopy, Copy, Fill, Pack, Unpack
 from laddercodec.instructions.math import Math
 from laddercodec.instructions.raw import RawInstruction, _decompose_blob
 from laddercodec.instructions.undecoded import Undecoded
@@ -1547,18 +1547,28 @@ def saved_rows(case: dict[str, Any]) -> list[str]:
 
 
 #: CLICK v4 sets the flag 0x1201 in every Copy and Fill that it saves. The encoder writes the
-#: older form, 0, except for a termination code or a single Copy of a text constant (roadmap:
-#: Open (CLICK v3.92)). It writes 0 in a Fill of text too. The tag, the value in CLICK's
-#: program file and the value that the encoder writes.
+#: older form, 0, except for a termination code, a single Copy of a text constant and a Fill
+#: of quoted text (roadmap: Open (CLICK v3.92)). The tag, the value in CLICK's program file
+#: and the value that the encoder writes in the older form.
 OLDER_FORM_FLAG = (0x1201, "", "0")
+
+
+def _written_flag(instruction: Instruction) -> str:
+    """Return the value of 0x1201 that the encoder writes for *instruction*: -1 for a Fill of
+    quoted text, and the older form for each other saved case."""
+    if isinstance(instruction, Fill) and instruction.value.startswith('"'):
+        return "-1"
+    return OLDER_FORM_FLAG[2]
+
+
 #: 0x0000 ends the tags in the program file, and the blob has no such tag.
 END_TAG = 0x0000
 
 
 def test_the_encoder_writes_the_tags_that_click_saves(generator: Any) -> None:
     """For each saved case that the rules accept, the encoder writes each tag that CLICK's
-    program file stores, with the same value. It writes the flag 0x1201 in the older form
-    (``OLDER_FORM_FLAG``).
+    program file stores, with the same value. It writes the flag 0x1201 as
+    ``_written_flag`` returns it.
 
     The tags compared include a single Copy's conversion type 0x2227: 7 for a plain copy,
     and 8 for Copy Binary with 0x2206 set to 1. A case that ``DISAGREEMENTS`` lists as saved
@@ -1578,7 +1588,7 @@ def assert_writes_saved_tags(grid: str, case: dict[str, Any], instruction: Instr
     """Assert that the blob that the encoder writes for *instruction* holds each tag of the
     program file that CLICK saved for *case*, with the same value.
 
-    The blob holds 0x1201 in the older form (``OLDER_FORM_FLAG``). A program file stores a set
+    The blob holds 0x1201 as ``_written_flag`` returns it. A program file stores a set
     flag as an empty value, and the blob holds each other set flag as the encoder writes a set
     flag of the class (``_set_flag``). A tag that CLICK v4 adds (``V4_ADDED_TAGS``) may be
     absent. One such tag is 0x6068, the done bit of a time drum's timer: the v3 form of a time
@@ -1586,12 +1596,12 @@ def assert_writes_saved_tags(grid: str, case: dict[str, Any], instruction: Instr
     T of the TD when it pastes."""
     class_name, _type, _parts, _extra, fields = _decompose_blob(instruction.build_blob())
     written = {tag: value for tag, _sentinel, value in fields}
-    flag, saved_flag, written_flag = OLDER_FORM_FLAG
+    flag, saved_flag, _older = OLDER_FORM_FLAG
     v4_added = V4_ADDED_TAGS.get(class_name, frozenset())
     for tag, value in saved_tags(case).items():
         where = (grid, case["case"], hex(tag))
         if tag == flag:
-            assert (value, written[tag]) == (saved_flag, written_flag), where
+            assert (value, written[tag]) == (saved_flag, _written_flag(instruction)), where
         elif _tag_wire_type(tag) == "flag" and value == "":
             assert written[tag] == _set_flag(class_name), where
         elif tag in v4_added and tag not in written:

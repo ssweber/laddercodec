@@ -776,8 +776,9 @@ def test_a_fill_into_txt_writes_the_tags_that_click_saves(
     """``decode_program`` reads CLICK's save of a Fill of text or of a number into TXT with
     no warning. The blob that the encoder writes for the same Fill holds each tag of the save
     with the same value. The value is UTF-16LE, as in the save. The save sets the text flag
-    0x1201, which CLICK sets in every Fill, and the encoder writes 0 in every Fill. The Fill
-    round-trips through encode, decode, ``write_csv`` and ``read_csv``."""
+    0x1201, which CLICK sets in every Fill. The encoder writes -1 there for quoted text and 0
+    for a number. The Fill round-trips through encode, decode, ``write_csv`` and
+    ``read_csv``."""
     data = (EDITOR_GRIDS / save).read_bytes()
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -794,7 +795,7 @@ def test_a_fill_into_txt_writes_the_tags_that_click_saves(
     written = _tags(want.build_blob())
     for tag, saved_value in saved.items():
         if tag == 0x1201:
-            assert (saved_value, written[tag]) == ("", "0")
+            assert (saved_value, written[tag]) == ("", "-1" if value.startswith('"') else "0")
         elif tag != 0x0000:
             assert written[tag] == saved_value, hex(tag)
 
