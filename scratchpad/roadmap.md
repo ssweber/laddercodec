@@ -40,6 +40,10 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 **0.6.0 is out.** It was tagged and released on 2026-11-26.
 
+**Before the 0.6.1 tag.** 0.6.1 is prepared, and its CHANGELOG section is dated 2026-11-29. AGENTS.md and the
+BOB profile now name v0.6.1 as the release that CHANGELOG entries are stated against. Sam tags v0.6.1 on the
+merged commit. Until he does, `git show v0.6.1:<path>` fails, so read `v0.6.0` instead.
+
 **After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
 needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
 is left.
