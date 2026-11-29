@@ -70,9 +70,10 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
 
 ## Gate
 
-- Before every hand-back, run these locally in the builder's worktree: `make lint`, `make test`
-  and `make docs-build`. `make lint` rewrites files, so commit them. The whole suite takes about
-  20 s.
+- The local gate is `make lint`, `make test` and `make docs-build`, run in the branch's
+  worktree. `make lint` rewrites files, so commit them. The whole suite takes about 20 s.
+- A builder runs its targeted tests and `make lint` before it hands back. The skill says when
+  the full gate runs.
 - CI runs on every PR into `main`. It runs `ci.yml` (read-only lint and `pytest` on Linux,
   Python 3.11 to 3.14, summed up by the `ci` check) and `docs.yml`'s `build`. `main` requires
   both, on a branch that is up to date. CI does not run on Windows, so the local gate is the
@@ -110,5 +111,5 @@ and list them in milestone reports, batched.
 ## Gotcha
 
 Agent `isolation: worktree` may fail here, because the cwd says `documents` and git says
-`Documents`. Always cut the worktree with `R worktree new` or `git worktree add`, and give the
-builder the path in its brief.
+`Documents`. Always cut the worktree with `R worktree new`, and give the builder the path in its
+brief.
