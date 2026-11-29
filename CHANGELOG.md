@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Fixed
+
+- `Fill()` and `read_csv()` now accept text of one character in a Fill into TXT, such as `fill("é",TXT1..TXT10)`, `"€"` or a tab, if the character is in Windows code page 1252 and is not NUL. 0.6.0 raised `FieldError` for any character outside printable ASCII. `decode()` and `decode_program()` no longer give a `RefusedFieldWarning` for such a Fill.
+
 ## 0.6.0 (2026-11-26)
 
 This release adds `check()` for a whole `Program` or `Project`, with the For/Next, Call, Break, Continue, End and Return rules of CLICK's syntax check. Each instruction constructor now accepts `allow=` to keep the refusals that you list, and `FieldError.span` says where in a Math formula a refusal is. `Fill()` now refuses a real with more than 7 significant digits, and `Copy()` now refuses `convert=to_binary` from a DF register or a real into TXT. `check()` now raises for a rung of the wrong shape. Read Breaking changes before you upgrade.

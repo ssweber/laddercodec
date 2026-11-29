@@ -32,6 +32,8 @@ from decimal import Decimal
 from enum import StrEnum
 from typing import NamedTuple
 
+from .._rtf import cp1252_byte
+
 
 class Kind(StrEnum):
     """The kind of a constant."""
@@ -360,11 +362,27 @@ def printable(text: str) -> bool:
     """Return whether ``text`` is printable ASCII only.
 
     This is a limit of some fields, not part of the shared check, which takes any
-    character.  The text of Compare's Data A and of a Fill hold printable ASCII only, and
-    ``$hh`` spells any other code.  A single Copy's text, Compare's Data B and a Search text
-    value take the characters that :func:`kept_text` accepts instead.
+    character.  The text of Compare's Data A holds printable ASCII only, and ``$hh`` spells
+    any other code.  A single Copy's text, Compare's Data B and a Search text value take the
+    characters that :func:`kept_text` accepts instead.  A Fill into TXT takes the characters
+    that :func:`in_txt_table` accepts.
     """
     return PRINTABLE_ASCII.issuperset(text)
+
+
+#: The rule that the text of a Fill into TXT breaks when :func:`in_txt_table` refuses it.
+TXT_TABLE_RULE = "text holds characters of Windows code page 1252 and no NUL"
+
+
+def in_txt_table(text: str) -> bool:
+    """Return whether the TXT byte table holds each character of ``text``, and none is NUL.
+
+    The table is Windows code page 1252. The bytes 81h, 8Dh, 8Fh, 90h and 9Dh have no
+    character in that code page, and the table maps them to the control characters U+0081,
+    U+008D, U+008F, U+0090 and U+009D. A Fill into TXT takes one character that the table
+    holds, such as ``é``, ``€`` or a tab.
+    """
+    return all(0 < ord(c) < 0x80 or cp1252_byte(c) is not None for c in text)
 
 
 #: The rule that text breaks when :func:`kept_text` refuses it.

@@ -14,6 +14,9 @@ in both cases.
 Both readers of comment RTF use this module: ``decode._decode_rtf`` and
 ``undecoded.recover_text``. The writer, ``_comment.rtf_body``, calls :func:`cp1252_byte`
 so that it writes each character as the byte that the readers read back.
+
+The TXT byte table is the same code page. ``operands.constants.in_txt_table`` calls
+:func:`cp1252_byte` to check the character of a Fill into TXT.
 """
 
 from __future__ import annotations

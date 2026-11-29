@@ -227,10 +227,15 @@ Text constants are written with their double quotes (`Copy(source='"Q"', ...)`,
 (`"$00"`). CLICK writes one TXT register per character of a text constant, so an
 empty `""` writes nothing.
 
-`Copy` and `Fill` take 1 to 128 characters in quotes. They raise `FieldError` for
-`""` and for a longer text.
+`Copy` takes 1 to 128 characters in quotes. It raises `FieldError` for `""` and
+for a longer text.
 
-- `Fill` takes printable ASCII, and raises `FieldError` for a quote inside the text.
+- `Fill` takes text into TXT only, and the text is one character:
+  `Fill('"é"', "TXT1", "TXT10")`. The character can be any character of Windows
+  code page 1252 except NUL, such as `"A"`, `"é"`, `"€"` or a tab. `Fill` raises
+  `FieldError` for `""`, for two or more characters, for a quote and for a
+  character outside that code page, such as `"Ā"`. Write NUL as `$00` and a quote
+  as `$22`.
 - `Copy` takes any character from U+0001 to U+FFFF except a surrogate (`"é"`,
   `"€"`, a tab). CLICK keeps these as typed. `Copy` refuses NUL and a character
   above U+FFFF.

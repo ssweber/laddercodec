@@ -299,19 +299,26 @@ def fill_rule(dest: str) -> Callable[[Any, str], None]:
     """Return the rule for the value of a Fill into a ``dest`` range.
 
     The rule accepts a constant of every kind within the shared check's limits, except
-    hex above FFFFh. A Fill into TXT accepts text of one character, a real, or an integer or
-    hex constant of one character. The Fill family checks
-    the pairing itself, and raises AddressError when it refuses one. Text fills TXT only. A
-    numeric register fills the numeric banks only, and a TXT register fills TXT only. A
-    number constant fills every register, TXT included. The rule checks the pairing
-    (``constant_shape``) before a constant's limits, except that it reads a ``$hh`` code
-    first. A real of more than 7 significant digits is refused last, in every bank.
+    hex above FFFFh. A Fill into TXT accepts three kinds of value: text of one character
+    that the TXT byte table holds, other than NUL; a real; and an integer or hex constant of
+    one character. The Fill family checks the pairing itself, and raises AddressError when it
+    refuses one. Text fills TXT only. A numeric register fills the numeric banks only, and a
+    TXT register fills TXT only. A number constant fills every register, TXT included. The
+    rule checks the pairing (``constant_shape``) before a constant's limits, except that it
+    reads a ``$hh`` code first. A real of more than 7 significant digits is refused last, in
+    every bank.
     """
 
     def rule(ns: Any, value: str) -> None:
         text = ns.normalize(value)
-        text_max = 1 if dest == "TXT" else 128
-        constants = ns.constants(hex_sign=True, text_max=text_max, hex_high=0xFFFF)
+        txt = dest == "TXT"
+        constants = ns.constants(
+            hex_sign=True,
+            text_max=1 if txt else 128,
+            hex_high=0xFFFF,
+            printable=not txt,
+            txt_table=txt,
+        )
         shape = ns.checks.constant_shape(text, constants)
         if shape == ns.Kind.CHAR:
             ns.checks.check_constant(text, "Fill.value", constants)

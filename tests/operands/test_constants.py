@@ -9,6 +9,7 @@ from laddercodec.operands.constants import (
     Constant,
     Kind,
     classify,
+    in_txt_table,
     printable,
 )
 
@@ -233,3 +234,17 @@ def test_leading_zeros(text: str, expected: Constant | None) -> None:
 )
 def test_printable(text: str, expected: bool) -> None:
     assert printable(text) is expected
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [("A", True), ("\t", True), ("\x01", True), ("\x7f", True), ("é", True), ("ÿ", True)]
+    + [("€", True), ("Ÿ", True), ("\x81", True), ("\x8d", True), ("\x9d", True), ("", True)]
+    + [("\x00", False), ("\x80", False), ("\x85", False), ("Ā", False), ("٣", False)]
+    + [("中", False), ("\U0001f600", False), ("é\x00", False)],
+)
+def test_in_txt_table(text: str, expected: bool) -> None:
+    """The table is code page 1252. Bytes 81h, 8Dh, 8Fh, 90h and 9Dh map to the control
+    characters of the same number. U+0080 and U+0085 are not in it, because bytes 80h and
+    85h map to € and …. NUL is not in it."""
+    assert in_txt_table(text) is expected

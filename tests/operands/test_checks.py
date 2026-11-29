@@ -200,6 +200,28 @@ def test_text_outside_printable_ascii_passes_when_the_field_allows_it() -> None:
     assert check_constant('"é"', "X.f", Constants(ALL_KINDS, printable=False)) == Constant(T, "é")
 
 
+#: Text of one character of the TXT byte table, as a Fill into TXT takes it.
+TXT_TABLE = Constants(ALL_KINDS, text_max=1, printable=False, txt_table=True)
+
+
+@pytest.mark.parametrize("text", ['"é"', '"€"', '"\t"', '"\x81"', '"A"'])
+def test_text_of_the_txt_table_passes_where_the_field_takes_it(text: str) -> None:
+    assert check_constant(text, "X.f", TXT_TABLE) == Constant(T, text[1:-1])
+
+
+@pytest.mark.parametrize(
+    ("text", "ending"),
+    [('"Ā"', "and no NUL"), ('"٣"', "and no NUL"), ('"\x00"', "Write NUL as $00.")],
+)
+def test_text_outside_the_txt_table_is_refused_where_the_field_takes_only_it(
+    text: str, ending: str
+) -> None:
+    with pytest.raises(FieldError, match="text holds characters of Windows code page 1252") as e:
+        check_constant(text, "X.f", TXT_TABLE)
+    assert e.value.code == "invalid-text-constant"
+    assert str(e.value).endswith(ending)
+
+
 @pytest.mark.parametrize(("value", "code"), [("$1", 1), ("$D", 13), ("$d", 13), ("$41", 0x41)])
 def test_a_one_digit_code_is_a_char_where_the_field_takes_it(value: str, code: int) -> None:
     one_digit = Constants(ALL_KINDS, one_digit_char=True)

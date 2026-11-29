@@ -315,7 +315,8 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
   and are they saved as typed? Data B keeps them. The code still refuses them in Data A.
 - **Which character a code from `$80` to `$9F` names.** A Fill and Compare's Data A accept the bare `$80`,
   `$85` and `$9F`. cp1252 and latin-1 give different characters for these codes, and no capture shows which
-  one CLICK reads. The refusal of text outside printable ASCII names no code from $80 to $9F. On a PLC, fill
+  one CLICK reads. Compare's Data A refuses text outside printable ASCII, and its refusal names no code from
+  $80 to $9F. A Fill into TXT accepts one character of cp1252 in quotes, such as `"€"`. On a PLC, fill
   TXT1 with `$80` and see what the Data View shows in TXT1.
 - **`DH` as a hex constant elsewhere:** CLICK saves Compare's Data B empty when you type `DH`, and the code
   refuses it there opposite a hex Data A. Does CLICK blank a `DH` constant in a Search value, Compare's Data A,
@@ -382,9 +383,6 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
   and with `exponential=1`, such as `copy(1.5,TXT1,convert=to_text(exponential=1,termination_code=$0D))`.
   CLICK has saved neither. The ClickNick runner types both into the Copy dialog, and laddercodec compares
   CLICK's saves with the blobs that the encoder writes.
-- **Fill text outside ASCII (PLC).** CLICK accepts `"é"`, `"€"` and a tab as a Fill into TXT, and saves
-  each as typed. The program file holds `"€"` as the character U+20AC. What does a PLC write into one TXT register for them? The code
-  refuses all three.
 - **A line break inside a text constant:** does CLICK accept LF and CR inside the quotes of a Compare Data B,
   a Copy source or a Search value? The code accepts them, and `read_csv` reads them into the text. CLICK
   accepts a tab in a Compare Data B and in a Fill into TXT.

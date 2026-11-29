@@ -52,9 +52,11 @@ from .constants import (
     INT32_MIN,
     KEPT_TEXT_RULE,
     TEXT_MAX,
+    TXT_TABLE_RULE,
     Constant,
     Kind,
     classify,
+    in_txt_table,
     kept_text,
     printable,
 )
@@ -124,6 +126,10 @@ class Constants:
     text_max: int = TEXT_MAX
     #: Whether a text constant holds printable ASCII only (space to ``~``).
     printable: bool = True
+    #: Whether a text constant holds only characters of the TXT byte table, and no NUL
+    #: (:func:`~laddercodec.operands.constants.in_txt_table`).  A Fill into TXT sets it, and
+    #: sets ``printable`` False.
+    txt_table: bool = False
     #: Whether the refusal of text outside printable ASCII suggests a ``$hh`` code. A field
     #: whose destination takes no character code, such as a Fill into DS, sets it False.
     char_code: bool = True
@@ -521,6 +527,14 @@ def _check_limits(value: str, at: _At, constants: Constants, const: Constant) ->
                 Reason.FORM,
                 code=Code.INVALID_TEXT_CONSTANT,
                 then=then,
+            )
+        if constants.txt_table and not in_txt_table(text):
+            raise at.error(
+                value,
+                says("is refused", "{rule}", rule=TXT_TABLE_RULE),
+                Reason.FORM,
+                code=Code.INVALID_TEXT_CONSTANT,
+                then="Write NUL as $00." if "\x00" in text else "",
             )
     if constants.max_length is not None and len(value) > constants.max_length:
         raise at.error(
