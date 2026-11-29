@@ -1046,10 +1046,12 @@ currently emit:
     text would run past TXT1000 raises `AddressError`.
   - A `copy` of text into a pointer (`TXT[DS1]`) takes 1 to 128 characters.
     CLICK stores no end for it.
-  - A Fill value takes 1 to 128 printable ASCII characters in quotes. When the
-    CSV is read or the instruction is built, it refuses `""`, a longer or
-    non-ASCII text and a quote inside the text. Spell any other character as its
-    `$hh` code, and a quote as `$22`.
+  - A `fill` of text goes into TXT only, and its text is one character in quotes:
+    `fill("é",TXT1..TXT10)`. The character can be any character of Windows code
+    page 1252 except NUL, such as `"A"`, `"€"` or a tab. When the CSV is read or
+    the instruction is built, `fill` refuses `""`, two or more characters, a
+    quote and a character outside that code page, such as `"Ā"`. Spell NUL as
+    `$00`, and a quote as `$22`.
   - A compare's left side takes 1 to 128 printable ASCII characters in quotes,
     and its right side takes 1 to 128 characters. Both refuse `""` and a longer
     text. A compare of text matches consecutive TXT registers (`TXT771=="AB"`

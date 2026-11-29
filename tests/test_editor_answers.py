@@ -1547,8 +1547,9 @@ def saved_rows(case: dict[str, Any]) -> list[str]:
 
 
 #: CLICK v4 sets the flag 0x1201 in every Copy and Fill that it saves. The encoder writes the
-#: older form, 0, except for a termination code or a text constant (roadmap: Open (CLICK
-#: v3.92)). The tag, the value in CLICK's program file and the value that the encoder writes.
+#: older form, 0, except for a termination code or a single Copy of a text constant (roadmap:
+#: Open (CLICK v3.92)). It writes 0 in a Fill of text too. The tag, the value in CLICK's
+#: program file and the value that the encoder writes.
 OLDER_FORM_FLAG = (0x1201, "", "0")
 #: 0x0000 ends the tags in the program file, and the blob has no such tag.
 END_TAG = 0x0000
