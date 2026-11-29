@@ -9,6 +9,7 @@
 ### Fixed
 
 - `Fill()` and `read_csv()` now accept a Fill into TXT of one character of Windows code page 1252 other than NUL, such as `fill("é",TXT1..TXT10)`, `"€"` or a tab. `decode()` and `decode_program()` read such a Fill with no `RefusedFieldWarning`. 0.6.0 raised `FieldError` for any character outside printable ASCII.
+- `encode()` now writes the text flag of a Fill of quoted text, such as `fill("A",TXT1..TXT10)`, as -1, the value that CLICK v4 copies. 0.6.0 wrote 0. CLICK v4 reads the Fill the same either way.
 
 ## 0.6.0 (2026-11-26)
 
