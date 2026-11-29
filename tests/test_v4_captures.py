@@ -1156,9 +1156,10 @@ def test_text_compare_blobs_match_native(tmp_path: Path) -> None:
 
 def test_text_fill_capture_matches_native(tmp_path: Path) -> None:
     """``text_fill_euro.bin`` is a Fill of ``"€"`` into TXT1..TXT3, typed in CLICK v4 after a
-    Contact ``X001``. It decodes with no warning. A Fill built by hand writes CLICK's blob,
-    byte for byte, with the text flag 0x1201 = -1 and the value as U+20AC. The Fill
-    round-trips through encode, decode, ``write_csv`` and ``read_csv``."""
+    Contact ``X001``. It decodes with no warning. A Fill built by hand writes CLICK's blob
+    with the value as U+20AC, except at the text flag 0x1201: CLICK writes -1 there, and the
+    encoder writes 0 in every Fill. The Fill round-trips through encode, decode,
+    ``write_csv`` and ``read_csv``."""
     buf = (CAPTURE_DIR / "text_fill_euro.bin").read_bytes()
     with warnings.catch_warnings():
         warnings.simplefilter("error")
@@ -1166,11 +1167,14 @@ def test_text_fill_capture_matches_native(tmp_path: Path) -> None:
     fill = Fill('"€"', "TXT1", "TXT3")
     assert rung.instructions[0] == fill
     assert not refusals(rung.instructions[0])
-    blob = fill.build_blob()
-    assert _native_blob(buf, "Copy", len(blob)) == blob
-    *_, fields = _decompose_blob(blob)
-    tags = {tag: value for tag, _, value in fields}
-    assert (tags[0x6074], tags[0x1201]) == ('"€"', "-1")
+    *written_head, written = _decompose_blob(fill.build_blob())
+    *native_head, native = _decompose_blob(buf[buf.index("Copy".encode("utf-16-le")) :])
+    assert native_head == written_head
+    flag = {tag: value for tag, _, value in native}[0x1201]
+    assert (flag, {tag: value for tag, _, value in written}[0x1201]) == ("-1", "0")
+    patched = [(tag, mark, flag if tag == 0x1201 else value) for tag, mark, value in written]
+    assert native == patched
+    assert dict((tag, value) for tag, _, value in written)[0x6074] == '"€"'
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         assert decode(encode(rung)) == [rung]

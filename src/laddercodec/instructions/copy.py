@@ -2591,10 +2591,9 @@ class Fill(Instruction, AllowsRefusals):
                 "0",  # [9] termination_flag
                 "0",  # [10] termination_char
                 # [11] text_flag. CLICK v4 sets it in every Fill that it saves, whether the
-                # value is text or a number, and ignores it on load. The encoder writes -1
-                # for quoted text, as in CLICK v4's clipboard of a Fill of "€", and 0 for any
-                # other value. Each recorded clipboard of a Fill of a number holds 0.
-                "-1" if self.value.startswith('"') else "0",
+                # value is text or a number, and its clipboard of a Fill of text holds -1. It
+                # ignores the flag on load. The encoder writes 0 in every Fill.
+                "0",
                 "",  # [12] terminator
             ],
         )

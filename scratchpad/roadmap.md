@@ -262,11 +262,8 @@ encoder keeps the older form and writes 0, except -1 for a termination code and 
 constant source. Paste a single Copy from v4 that has a numeric source and no termination code, so that it holds
 0x1201 = -1. Does v3.92 read it as it reads the same Copy with 0? If it does, the encoder could write -1 in
 every single Copy and Block Copy. That would change 19 golden `.bin` files, and each would need a paste check
-(CLICK). CLICK v4's dialog sets 0x1201 in a Fill too, whether its value is a number or text. The encoder
-writes -1 in a Fill of quoted text, as CLICK v4's clipboard of `fill("€",TXT1..TXT3)` holds, and 0 in a Fill
-of anything else. No capture from CLICK before v4 shows a Fill of text or of a `$hh` code. A runner case on
-v3.92 can save `fill("A",TXT1..TXT2)` and `fill($41,TXT1..TXT2)`, and show what v3.92 writes. No capture shows
-a Pack or Unpack that v4's dialog saved.
+(CLICK). CLICK v4's dialog sets 0x1201 in a Fill too. No capture shows a Pack or Unpack that v4's dialog
+saved.
 
 **Question for CLICK:** what does each other dialog turn `005`, `+5`, `0ffh`, `0FFH`, `1.50` and `1.5E+3` into?
 Ask in Fill, Compare, Search, Timer and Counter presets, OutVariant presets, drum durations and the For count.
