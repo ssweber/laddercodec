@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import warnings
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
@@ -27,10 +28,12 @@ from laddercodec import (
     Send,
     Tee,
     Undecoded,
+    UndecodedRungWarning,
     UnknownCondition,
     UnknownInstruction,
     decode,
     encode,
+    read_bundle,
     read_csv,
     write_bundle,
 )
@@ -67,9 +70,11 @@ def _project(*rungs: Rung, subs: tuple[tuple[str, tuple[Rung, ...]], ...] = ()) 
     )
 
 
-def _written(project: Project, tmp_path: Path, name: str = "out") -> str:
-    """Write *project* with ``strip=True`` and return the text of every file."""
-    write_bundle(tmp_path / name, project, strip=True)
+def _written(
+    project: Project, tmp_path: Path, name: str = "out", strip: bool | Literal["mark"] = True
+) -> str:
+    """Write *project* with *strip* and return the text of every file."""
+    write_bundle(tmp_path / name, project, strip=strip)
     return "\n".join(
         p.read_text(encoding="utf-8") for p in sorted((tmp_path / name).rglob("*.csv"))
     )
@@ -240,6 +245,18 @@ def test_a_secret_in_any_field_is_not_written(tmp_path: Path) -> None:
                     except CsvWriteError as exc:
                         assert secret not in str(exc), (type(inner).__name__, path)
                         raised += 1
+                        with warnings.catch_warnings(record=True) as caught:
+                            warnings.simplefilter("always")
+                            try:
+                                marked = _written(project, tmp_path, "marked", "mark")
+                            except CsvWriteError as marked_exc:
+                                # The writer refuses the rung itself, not strip_cell.
+                                assert "CSV round-trip validation failed" in str(marked_exc)
+                                assert secret not in str(marked_exc)
+                                continue
+                        assert secret not in marked, (type(inner).__name__, path)
+                        assert "undecoded(" in marked
+                        assert not any(secret in str(w.message) for w in caught)
                         continue
                     assert secret not in text_out, (type(inner).__name__, path, text)
                     written += 1
@@ -553,6 +570,88 @@ def test_the_message_names_the_original_program_and_the_rung(tmp_path: Path) -> 
     bad = _rung(Home())
     project = _project(ok, subs=(("Pump", (ok, ok, bad)),))
     _refused(project, tmp_path, r"Subroutine 'Pump', rung 3: ")
+
+
+def _marks() -> list[tuple[Rung, int, int, str]]:
+    """Return rungs that ``strip=True`` refuses, with the row, column and reason of the marker."""
+    with unchecked():
+        compare = CompareContact("==", "DS1", SECRET)
+    say = "The {} may hold project text."
+    raw = RawInstruction("Call", Call(SECRET).build_blob())
+    two_rows = Rung(
+        [[Contact("X1"), *WIRES], ["", Tee(compare), *[""] * 29]], [Coil("Y1"), ""], SECRET
+    )
+    return [
+        (_rung(Home()), 0, 31, say.format("Home")),
+        (_rung(raw), 0, 31, say.format("RawInstruction")),
+        (two_rows, 1, 1, say.format("CompareContact")),
+        (_rung(SECRET), 0, 31, "A cell may hold project text."),
+    ]
+
+
+@pytest.mark.parametrize("case", range(4))
+def test_mark_replaces_the_rung_and_keeps_the_others(tmp_path: Path, case: int) -> None:
+    bad, row, column, reason = _marks()[case]
+    ok = _rung(Coil("Y1"))
+    project = _project(ok, bad, ok, subs=(("Pump", (bad, ok)),))
+    with pytest.warns(UndecodedRungWarning) as caught:
+        text = _written(project, tmp_path, strip="mark")
+    assert SECRET not in text
+    assert "Pump" not in text
+    assert all(w.filename == __file__ for w in caught)
+    assert [str(w.message) for w in caught] == [
+        f"Main program, rung 2 is written as an undecoded marker: {reason}",
+        f"Subroutine 'Pump', rung 1 is written as an undecoded marker: {reason}",
+    ]
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        back = read_bundle(tmp_path / "out")
+    assert [r.instructions[0] for r in back.main.rungs] == [
+        Coil("Y1"),
+        Undecoded(reason, 1, row, column, "end"),
+        Coil("Y1"),
+    ]
+    assert [r.instructions[0] for r in back.subroutines[0].rungs] == [
+        Undecoded(reason, 0, row, column, "return"),
+        Coil("Y1"),
+    ]
+
+
+def test_a_call_in_a_marked_rung_uses_up_no_number(tmp_path: Path) -> None:
+    bad = Rung([[Contact("X1"), *WIRES], [""] * 31], [Call("Ghost"), Home()], None)
+    with pytest.warns(UndecodedRungWarning):
+        text = _written(_project(bad, _rung(Call("Other"))), tmp_path, strip="mark")
+    assert 'call(""Sub1"")' in text
+    assert "Sub2" not in text
+
+
+def test_no_mark_warning_is_issued_when_the_write_raises(tmp_path: Path) -> None:
+    short = Rung([[Contact("X1")]], [Coil("Y1")], None)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(CsvWriteError):
+            write_bundle(tmp_path / "out", _project(_rung(Home()), short), strip="mark")
+    assert not caught
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_mark_warning_turned_into_an_error_writes_nothing(tmp_path: Path) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(UndecodedRungWarning):
+            write_bundle(tmp_path / "out", _project(_rung(Home())), strip="mark")
+    assert not (tmp_path / "out").exists()
+
+
+def test_mark_writes_what_strip_true_writes_when_no_cell_is_refused(tmp_path: Path) -> None:
+    project = _project(_rung(Copy(f'"{SECRET}"', "TXT1")), subs=(("Pump", (_rung(Coil("Y1")),)),))
+    assert _written(project, tmp_path, "a", "mark") == _written(project, tmp_path, "b")
+
+
+def test_another_strip_value_raises(tmp_path: Path) -> None:
+    with pytest.raises(CsvWriteError, match="must be True, False or 'mark'"):
+        write_bundle(tmp_path / "out", _project(), strip="marks")  # type: ignore[arg-type]
+    assert not (tmp_path / "out").exists()
 
 
 def test_the_project_is_not_changed(tmp_path: Path) -> None:

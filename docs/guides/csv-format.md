@@ -68,7 +68,9 @@ project = read_bundle("my_program")
 - with `index=True`, numbers the rungs of each file from `R1`;
 - with `strip=True`, removes the text that laddercodec can find, as listed below,
   or raises `CsvWriteError` and writes nothing. `$hh` codes stay.
-  It does not change `project`.
+  It does not change `project`;
+- with `strip="mark"`, does the same, but writes a marker rung where `strip=True`
+  raises for a cell.
 
 To save a program without its comments, subroutine names, text, target names and IP
 addresses, write it to a new directory:
@@ -115,6 +117,25 @@ With `strip=True`:
 The message names the program (`Main program` or `Subroutine 'Pump'`) and the
 number of the rung, counted from 1 in that program's `rungs`, and says what to
 change.
+
+To write the rest of the program instead, use `strip="mark"`:
+
+```python
+write_bundle("stripped", project, strip="mark")
+```
+
+A marker then replaces each whole rung that `strip=True` would refuse because of a
+cell, and `write_bundle` issues an `UndecodedRungWarning` for each one:
+
+- The marker's reason names the instruction's class, such as `The Home may hold project
+  text.` For a string or a class that laddercodec does not have, it is `A cell may hold
+  project text.` It holds no value from the cell.
+- The marker rung has a comment with the same text. It is the only comment in the files,
+  apart from those of other marker rungs.
+- The marker acts as an End in the main program and as a Return in a subroutine, as
+  [any marker](decoding.md#rungs-that-dont-decode) does. `encode()` refuses it, so remove
+  it before you encode the rungs.
+- The warning holds the original name of the subroutine.
 
 These stay as they are: `$hh` codes, ports, Slave IDs, addresses and numbers. Check
 the `$hh` codes before you share the files. A file in the directory from an earlier

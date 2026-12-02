@@ -2,20 +2,23 @@
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterable, Sequence
 from pathlib import Path
+from typing import Any, Literal
 
 from ..codes import Code
 from ..decode import Rung
 from ..errors import CsvReadError, CsvWriteError, LaddercodecError
 from ..model import FieldError, Program, Project, check_program_name
 from ..refused import warn_refused
-from ..undecoded import UndecodedStop
+from ..topology import CONDITION_COLUMNS
+from ..undecoded import Undecoded, UndecodedRungWarning, UndecodedStop, marker_rung
 from .ast import ProgramBundleAst
 from .location import located_in_file
 from .parser import csv_stem, parse_csv_file
 from .reader import allowed_codes, read_rungs
-from .strip import has_unknown_cell, strip_cell
+from .strip import has_unknown_cell, marker_reason, strip_cell
 from .writer import _csv_rows, write_rows
 
 #: The name that ``read_bundle`` gives the main program. CLICK names it the same.
@@ -210,21 +213,24 @@ def _subroutine_names(paths: Sequence[Path]) -> list[str]:
     return names
 
 
-def _stripped(project: Project) -> Project:
-    """Return *project* without the text that a caller typed.
+def _stripped(project: Project, *, mark: bool) -> tuple[Project, list[UndecodedRungWarning]]:
+    """Return *project* without the text that a caller typed, and a warning for each rung
+    that became a marker.
 
     Rung comments go.  The subroutines become ``Sub1``, ``Sub2`` and so on, in list order,
     and each Call gets the new name of the subroutine that it names.  A Call to a subroutine
     that is not in *project* gets the next unused number.  Names are compared as CLICK
     compares them.  :func:`~laddercodec.csv.strip.strip_cell` removes the text in the cells,
-    and raises ``CsvWriteError`` for a cell that it can't classify.
+    and raises ``CsvWriteError`` for a cell that it can't classify.  With *mark*, a marker
+    rung replaces the rung of that cell instead.
     """
     names: dict[str, str] = {}
+    marked: list[UndecodedRungWarning] = []
 
     def new_name(name: object) -> str:
         return names.setdefault(_same_name_key(str(name).strip()), f"Sub{len(names) + 1}")
 
-    def new_program(program: Program, name: str, label: str) -> Program:
+    def new_program(program: Program, name: str, label: str, stop: UndecodedStop) -> Program:
         rungs = []
         for number, rung in enumerate(program.rungs, 1):
             where = f"{label}, rung {number}"
@@ -232,31 +238,52 @@ def _stripped(project: Project) -> Project:
                 # The writer puts a marker rung in its place and writes none of its cells.
                 rungs.append(Rung(rung.conditions, rung.instructions, None))
                 continue
-            rungs.append(
-                Rung(
-                    [
-                        [strip_cell(cell, where, new_name, af=False) for cell in row]
-                        for row in rung.conditions
-                    ],
-                    [strip_cell(cell, where, new_name, af=True) for cell in rung.instructions],
-                    None,
-                )
-            )
+            known = dict(names)
+            at: tuple[int, int | None] = (0, None)
+            cell: Any = None
+            conditions: list[list[Any]] = []
+            instructions: list[Any] = []
+            try:
+                for row, cells in enumerate(rung.conditions):
+                    conditions.append([])
+                    for column, cell in enumerate(cells):
+                        at = (row, column if column < CONDITION_COLUMNS else None)
+                        conditions[-1].append(strip_cell(cell, where, new_name, af=False))
+                for row, cell in enumerate(rung.instructions):
+                    at = (row, CONDITION_COLUMNS)
+                    instructions.append(strip_cell(cell, where, new_name, af=True))
+            except CsvWriteError:
+                if not mark:
+                    raise
+                # The rung is not written, so its Calls use up no number.
+                names.clear()
+                names.update(known)
+                marker = Undecoded(marker_reason(cell), number - 1, *at, stop)
+                text = f"{where} is written as an undecoded marker: {marker.error}"
+                marked.append(UndecodedRungWarning(marker, text=text))
+                rungs.append(marker_rung(marker))
+                continue
+            rungs.append(Rung(conditions, instructions, None))
         return Program(name, program.prog_idx, rungs)
 
     # Name every subroutine first, so that Calls do not change the order of the numbers.
     sub_names = [new_name(program.name) for program in project.subroutines]
-    return Project(
-        main=new_program(project.main, project.main.name, "Main program"),
+    new = Project(
+        main=new_program(project.main, project.main.name, "Main program", "end"),
         subroutines=[
-            new_program(program, name, f"Subroutine {program.name.strip()!r}")
+            new_program(program, name, f"Subroutine {program.name.strip()!r}", "return")
             for program, name in zip(project.subroutines, sub_names, strict=True)
         ],
     )
+    return new, marked
 
 
 def write_bundle(
-    directory: Path | str, project: Project, *, index: bool = False, strip: bool = False
+    directory: Path | str,
+    project: Project,
+    *,
+    index: bool = False,
+    strip: bool | Literal["mark"] = False,
 ) -> None:
     """Write *project* to *directory* as a bundle that :func:`read_bundle` reads.
 
@@ -297,6 +324,15 @@ def write_bundle(
     and the rung, counted from 1.  A file from an earlier write can still hold comments and
     old names, so write to a new directory.
 
+    ``strip="mark"`` does the same, but it does not raise for a cell that it can't strip.
+    It writes an undecoded marker in place of the whole rung, and issues an
+    ``UndecodedRungWarning`` for each one.  The marker names the instruction's class, or
+    says ``A cell`` for a string or a class that laddercodec does not have.  It holds no
+    value from the cell.  The marker rung has a comment with the same text.  The marker
+    acts as an End in the main program and as a Return in a subroutine.  The warning holds
+    the original name of the subroutine.  ``encode()`` refuses the marker, so remove it
+    before you encode the rungs.
+
     ``write_bundle`` does not write ``prog_idx``, and the files have no order.  When you
     read the bundle back, ``read_bundle`` returns the subroutines sorted by name,
     ignoring case, with ``prog_idx`` 2, 3, 4 and so on.
@@ -316,6 +352,8 @@ def write_bundle(
         of the wrong kind, such as a directory named ``main.csv``.  ``write_bundle``
         also raises it for a rung that the CSV can't hold, as ``write_csv`` does.  With
         ``strip=True``, it raises it for a cell that holds text that it can't replace.
+        ``write_bundle`` also raises ``CsvWriteError`` when *strip* is not True, False or
+        ``"mark"``.
 
     ``write_bundle`` checks the names and the paths, and builds the rows of every file,
     before it writes any file.  If it raises ``FieldError`` or ``CsvWriteError``, it has
@@ -324,6 +362,8 @@ def write_bundle(
     ``OSError`` while it writes, such as a full disk, can leave some files written and
     others not.
     """
+    if not (strip is True or strip is False or strip == "mark"):
+        raise CsvWriteError(f"write_bundle: strip={strip!r} must be True, False or 'mark'")
     directory = Path(directory)
     names: dict[str, str] = {}
     file_names: dict[str, str] = {}
@@ -357,8 +397,9 @@ def write_bundle(
         file_names[file_key] = name
 
     labels = [f"Subroutine {name!r}" for name in names.values()]
+    marked: list[UndecodedRungWarning] = []
     if strip:
-        project = _stripped(project)
+        project, marked = _stripped(project, mark=strip == "mark")
         names = {program.name: program.name for program in project.subroutines}
 
     sub_dir = directory / "subroutines"
@@ -392,6 +433,9 @@ def write_bundle(
             raise
         files.append((path, rows))
 
+    # Every row is built, and a warning that is turned into an error still writes nothing.
+    for warning in marked:
+        warnings.warn(warning, stacklevel=2)
     sub_dir.mkdir(parents=True, exist_ok=True)
     for path, rows in files:
         write_rows(path, rows)

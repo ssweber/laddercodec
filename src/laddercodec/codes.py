@@ -214,7 +214,7 @@ class Code(StrEnum):
     SHORTED_CONTACT = "shorted-contact"
     """A wire that joins a contact's two sides."""
     UNDECODED_RUNG = "undecoded-rung"
-    """A rung that holds an ``Undecoded`` marker. The marker stands in for a rung that a decoder could not decode or that ``write_csv`` could not write."""
+    """A rung that holds an ``Undecoded`` marker. The marker stands in for a rung that a decoder could not decode, that ``write_csv`` could not write or that ``write_bundle`` could not strip."""
     COMMENT_TOO_LONG = "comment-too-long"
     """A rung comment whose RTF body is longer than the 1400 bytes that ``encode()`` accepts."""
 
