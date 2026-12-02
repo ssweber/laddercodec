@@ -70,8 +70,8 @@ project = read_bundle("my_program")
   or raises `CsvWriteError` and writes nothing. `$hh` codes stay.
   It does not change `project`.
 
-To save a program without its comments, subroutine names and text, write it to a
-new directory:
+To save a program without its comments, subroutine names, text, target names and IP
+addresses, write it to a new directory:
 
 ```python
 write_bundle("stripped", project, strip=True)
@@ -87,7 +87,7 @@ With `strip=True`:
   `T:` cell, becomes `x` of the same length. A Copy of `"hello"` becomes a Copy
   of `"xxxxx"`, so it fills the same TXT addresses. A `$41` code stays;
 - the name of a Send or Receive target becomes `x`, and its IP address becomes
-  `0.0.0.0`. Two targets with different names then have the same name;
+  `0.0.0.0`. All targets then have the same name;
 - the text of an Email becomes `x` of the same length, in the subject, the
   encoded subject, the body and the encoded body, if the Email meets all of these:
   - `2237`, `2238` and `2206` are `0`;

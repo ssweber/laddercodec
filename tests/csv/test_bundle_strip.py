@@ -326,7 +326,8 @@ def test_ip_becomes_zeros_and_the_rest_stays(tmp_path: Path) -> None:
 
 
 def test_targets_with_different_names_all_become_x(tmp_path: Path) -> None:
-    """The shared name changes nothing else, so the rungs read back and encode as the targets do."""
+    """The shared name changes nothing else.  The rungs read back with the same ports and
+    Slave IDs, and they encode."""
     other = ModbusTcpTarget(name="boiler", ip="10.1.2.3", port=503, device_id=9)
     rtu = ModbusRtuTarget(name="press", com_port="cpu2", device_id=3)
     sends = [
@@ -344,6 +345,25 @@ def test_targets_with_different_names_all_become_x(tmp_path: Path) -> None:
         ModbusRtuTarget(name="x", com_port="cpu2", device_id=3),
     ]
     assert len(decode(encode(back))) == 3
+
+
+@pytest.mark.parametrize("kind", ["tcp", "rtu"])
+def test_a_name_that_equals_x_and_prints_as_another_text_becomes_x(
+    tmp_path: Path, kind: str
+) -> None:
+    class Name(str):
+        def __str__(self) -> str:
+            return SECRET
+
+    target: ModbusTcpTarget | ModbusRtuTarget = (
+        ModbusTcpTarget(Name("x"), "192.168.1.10", 502, 7)
+        if kind == "tcp"
+        else ModbusRtuTarget(Name("x"), "cpu2", 3)
+    )
+    send = Send(target, ModbusAddress("400001"), "DS1", 1, "C1", "C2", "C3", "DS9")
+    text = _written(_project(_rung(send)), tmp_path)
+    assert SECRET not in text
+    assert 'name=""x""' in text
 
 
 # ---------------------------------------------------------------------------

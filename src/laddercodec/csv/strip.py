@@ -6,6 +6,7 @@ a class is not.  A new class therefore has to be classified before ``strip=True`
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Callable
 from dataclasses import fields
@@ -231,10 +232,19 @@ def _strip_instruction(inner: Any, rule: Rule, new_name: NewName) -> Any:
         assert isinstance(inner, (Send, Receive))
         target = inner.target
         if isinstance(target, ModbusTcpTarget):
-            return replace(inner, target=replace(target, name="x", ip="0.0.0.0"))
-        if isinstance(target, ModbusRtuTarget):
-            return replace(inner, target=replace(target, name="x"))
-        return inner  # a blank target
+            # Build the target again.  ``replace`` keeps a value that equals the new one, and an
+            # object that equals "x" may print as another text.
+            new = ModbusTcpTarget(
+                "x", "0.0.0.0", target.port, target.device_id, com_port=target.com_port
+            )
+        elif isinstance(target, ModbusRtuTarget):
+            new = ModbusRtuTarget("x", target.com_port, target.device_id)
+        else:
+            raise CsvWriteError(
+                f"laddercodec can't tell whether the target of the {type(inner).__name__} holds "
+                f"project text. Remove the {type(inner).__name__}."
+            )
+        return dataclasses.replace(inner, target=new)
     if rule == "email":
         assert isinstance(inner, Email)
         return _strip_email(inner)
