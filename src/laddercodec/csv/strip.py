@@ -30,6 +30,7 @@ from ..instructions import (
     ForLoop,
     Home,
     Math,
+    ModbusRtuTarget,
     ModbusTcpTarget,
     Next,
     OutVariant,
@@ -60,7 +61,7 @@ Rule = Literal["keep", "call", "text", "send", "email", "undecoded", "marker", "
 #: - ``keep``: every field is an address, a number or a choice, so no field holds text.
 #: - ``call``: the subroutine name is renamed.
 #: - ``text``: the fields in :data:`TEXT_FIELDS` may hold quoted text, which becomes ``x``.
-#: - ``send``: the IP address of the target becomes ``0.0.0.0``.
+#: - ``send``: the name of the target becomes ``x``, and its IP address ``0.0.0.0``.
 #: - ``email``: the subject and body text of an Email become ``x`` (see :func:`_strip_email`).
 #: - ``undecoded``: the reason is replaced.  The other fields are numbers and a choice.
 #: - ``marker``: the writer puts a marker rung with a fixed reason in its place.
@@ -230,8 +231,10 @@ def _strip_instruction(inner: Any, rule: Rule, new_name: NewName) -> Any:
         assert isinstance(inner, (Send, Receive))
         target = inner.target
         if isinstance(target, ModbusTcpTarget):
-            return replace(inner, target=replace(target, ip="0.0.0.0"))
-        return inner
+            return replace(inner, target=replace(target, name="x", ip="0.0.0.0"))
+        if isinstance(target, ModbusRtuTarget):
+            return replace(inner, target=replace(target, name="x"))
+        return inner  # a blank target
     if rule == "email":
         assert isinstance(inner, Email)
         return _strip_email(inner)

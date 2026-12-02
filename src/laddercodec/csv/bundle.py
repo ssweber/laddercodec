@@ -280,13 +280,13 @@ def write_bundle(
     ``stop="return"``.  With ``index=True``, each file numbers its rungs from ``R1``.
 
     With ``strip=True``, ``write_bundle`` removes the text that laddercodec can find, or it
-    raises ``CsvWriteError`` and writes nothing.  Target names and ``$hh`` codes stay, so
-    check them before you share the files.  It does not change *project*.  It writes no
+    raises ``CsvWriteError`` and writes nothing.  ``$hh`` codes stay, so check them before you
+    share the files.  It does not change *project*.  It writes no
     rung comment.  It renames the subroutines ``Sub1``, ``Sub2`` and so on, in the order of
     ``project.subroutines``, in the file names and in each Call.  A Call to a subroutine that
     is not in *project* gets the next unused number.  Quoted text in a Copy, Fill, Search or
-    compare contact becomes ``x`` of the same length.  The IP address of a Send or Receive
-    target becomes ``0.0.0.0``.  The text of an Email becomes ``x``, if the Email's fields
+    compare contact becomes ``x`` of the same length.  The name of a Send or Receive
+    target becomes ``x``, and its IP address becomes ``0.0.0.0``.  The text of an Email becomes ``x``, if the Email's fields
     allow it.  The reason of an undecoded marker becomes fixed text.  Ports, Slave IDs,
     addresses and numbers stay.  It raises for a ``RawInstruction`` (which includes an
     Email read from CSV), a Home, a PositionMove, a VelocityMove, an instruction or
@@ -294,8 +294,7 @@ def write_bundle(
     string other than a wire token, ``NOP`` or blank.  A rung with an unknown condition or
     instruction is not checked, because the writer puts a marker rung in its place and writes
     none of its cells.  The message names the program and the rung, counted from 1.  A file
-    from an earlier write can still hold comments and old names, so
-    write to a new directory.
+    from an earlier write can still hold comments and old names, so write to a new directory.
 
     ``write_bundle`` does not write ``prog_idx``, and the files have no order.  When you
     read the bundle back, ``read_bundle`` returns the subroutines sorted by name,

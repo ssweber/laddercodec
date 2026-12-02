@@ -29,6 +29,8 @@ from laddercodec import (
     Undecoded,
     UnknownCondition,
     UnknownInstruction,
+    decode,
+    encode,
     read_csv,
     write_bundle,
 )
@@ -114,9 +116,6 @@ def test_every_instruction_class_is_classified() -> None:
 # ---------------------------------------------------------------------------
 # A secret in every field of every class
 # ---------------------------------------------------------------------------
-
-#: The paths of the fields that stay by design: the name of a Modbus target.
-STAYS = {("target", "name")}
 
 
 def _shape(cell: object) -> tuple:
@@ -219,8 +218,6 @@ def test_a_secret_in_any_field_is_not_written(tmp_path: Path) -> None:
     for rung, token in _samples():
         inner = _inner(token)
         for path, value in _variants(inner):
-            if path in STAYS:
-                continue
             secrets = (SECRET, *ACCEPTED_SECRETS)
             for secret, text in [(s, t) for s in secrets for t in (s, f'"{s}"')]:
                 new_value = (text,) * max(len(value), 1) if isinstance(value, tuple) else text
@@ -321,10 +318,32 @@ def test_ip_becomes_zeros_and_the_rest_stays(tmp_path: Path) -> None:
     text = _written(_project(_rung(send), _rung(recv)), tmp_path)
     assert "192.168.1.10" not in text
     assert text.count('ip=""0.0.0.0""') == 2
-    assert 'name=""pump""' in text
+    assert "pump" not in text
+    assert text.count('name=""x""') == 2
     assert "port=502" in text
     assert "device_id=7" in text
     assert "400001" in text
+
+
+def test_targets_with_different_names_all_become_x(tmp_path: Path) -> None:
+    """The shared name changes nothing else, so the rungs read back and encode as the targets do."""
+    other = ModbusTcpTarget(name="boiler", ip="10.1.2.3", port=503, device_id=9)
+    rtu = ModbusRtuTarget(name="press", com_port="cpu2", device_id=3)
+    sends = [
+        Send(t, ModbusAddress("400001"), "DS1", 1, "C1", "C2", "C3", "DS9")
+        for t in (TCP, other, rtu)
+    ]
+    text = _written(_project(*(_rung(send) for send in sends)), tmp_path)
+    for name in ("pump", "boiler", "press", "192.168.1.10", "10.1.2.3"):
+        assert name not in text
+    back = read_csv(tmp_path / "out" / "main.csv")
+    targets = [rung.instructions[0].target for rung in back]  # type: ignore[union-attr]
+    assert targets == [
+        ModbusTcpTarget(name="x", ip="0.0.0.0", port=502, device_id=7),
+        ModbusTcpTarget(name="x", ip="0.0.0.0", port=503, device_id=9),
+        ModbusRtuTarget(name="x", com_port="cpu2", device_id=3),
+    ]
+    assert len(decode(encode(back))) == 3
 
 
 # ---------------------------------------------------------------------------
