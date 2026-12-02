@@ -8,7 +8,7 @@
 
 ### Fixed
 
-- `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in its indexed arrays, such as an address in the message. 0.6.1 returned an `Email` without the entries, so `encode()` and `write_csv()` lost them.
+- `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in an indexed array, and `encode()` and `write_csv()` keep the entry. 0.6.1 returned an `Email` without the entry, so `encode()` and `write_csv()` lost it.
 
 ## 0.6.1 (2026-11-29)
 
