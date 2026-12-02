@@ -161,6 +161,16 @@ def _held(token: object) -> str:
     return ", ".join(names)
 
 
+def marker_reason(token: Any) -> str:
+    """Return the reason of the marker that replaces a rung whose cell *token* can't be stripped.
+
+    It names the class of *token* only if :data:`RULES` lists the class, and it holds no value.
+    """
+    inner = token.contact if isinstance(token, Tee) else token
+    name = f"The {type(inner).__name__}" if type(inner) in RULES else "A cell"
+    return f"{name} may hold project text."
+
+
 def strip_cell(token: Any, where: str, new_name: NewName, *, af: bool) -> Any:
     """Return *token* with the text that a caller typed removed.
 
