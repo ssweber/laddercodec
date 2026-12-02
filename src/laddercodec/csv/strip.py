@@ -6,6 +6,7 @@ a class is not.  A new class therefore has to be classified before ``strip=True`
 
 from __future__ import annotations
 
+import dataclasses
 import re
 from collections.abc import Callable
 from dataclasses import fields
@@ -30,6 +31,7 @@ from ..instructions import (
     ForLoop,
     Home,
     Math,
+    ModbusRtuTarget,
     ModbusTcpTarget,
     Next,
     OutVariant,
@@ -60,7 +62,7 @@ Rule = Literal["keep", "call", "text", "send", "email", "undecoded", "marker", "
 #: - ``keep``: every field is an address, a number or a choice, so no field holds text.
 #: - ``call``: the subroutine name is renamed.
 #: - ``text``: the fields in :data:`TEXT_FIELDS` may hold quoted text, which becomes ``x``.
-#: - ``send``: the IP address of the target becomes ``0.0.0.0``.
+#: - ``send``: the name of the target becomes ``x``, and its IP address ``0.0.0.0``.
 #: - ``email``: the subject and body text of an Email become ``x`` (see :func:`_strip_email`).
 #: - ``undecoded``: the reason is replaced.  The other fields are numbers and a choice.
 #: - ``marker``: the writer puts a marker rung with a fixed reason in its place.
@@ -230,8 +232,19 @@ def _strip_instruction(inner: Any, rule: Rule, new_name: NewName) -> Any:
         assert isinstance(inner, (Send, Receive))
         target = inner.target
         if isinstance(target, ModbusTcpTarget):
-            return replace(inner, target=replace(target, ip="0.0.0.0"))
-        return inner
+            # Build the target again.  ``replace`` keeps a value that equals the new one, and an
+            # object that equals "x" may print as another text.
+            new = ModbusTcpTarget(
+                "x", "0.0.0.0", target.port, target.device_id, com_port=target.com_port
+            )
+        elif isinstance(target, ModbusRtuTarget):
+            new = ModbusRtuTarget("x", target.com_port, target.device_id)
+        else:
+            raise CsvWriteError(
+                f"laddercodec can't tell whether the target of the {type(inner).__name__} holds "
+                f"project text. Remove the {type(inner).__name__}."
+            )
+        return dataclasses.replace(inner, target=new)
     if rule == "email":
         assert isinstance(inner, Email)
         return _strip_email(inner)

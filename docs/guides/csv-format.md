@@ -67,11 +67,11 @@ project = read_bundle("my_program")
   and others not;
 - with `index=True`, numbers the rungs of each file from `R1`;
 - with `strip=True`, removes the text that laddercodec can find, as listed below,
-  or raises `CsvWriteError` and writes nothing. Target names and `$hh` codes stay.
+  or raises `CsvWriteError` and writes nothing. `$hh` codes stay.
   It does not change `project`.
 
-To save a program without its comments, subroutine names and text, write it to a
-new directory:
+To save a program without its comments, subroutine names, text, target names and IP
+addresses, write it to a new directory:
 
 ```python
 write_bundle("stripped", project, strip=True)
@@ -86,7 +86,8 @@ With `strip=True`:
 - quoted text in a Copy, Fill, Search or compare contact, on either side and in a
   `T:` cell, becomes `x` of the same length. A Copy of `"hello"` becomes a Copy
   of `"xxxxx"`, so it fills the same TXT addresses. A `$41` code stays;
-- the IP address of a Send or Receive target becomes `0.0.0.0`;
+- the name of a Send or Receive target becomes `x`, and its IP address becomes
+  `0.0.0.0`. All targets then have the same name;
 - the text of an Email becomes `x` of the same length, in the subject, the
   encoded subject, the body and the encoded body, if the Email meets all of these:
   - `2237`, `2238` and `2206` are `0`;
@@ -115,10 +116,9 @@ The message names the program (`Main program` or `Subroutine 'Pump'`) and the
 number of the rung, counted from 1 in that program's `rungs`, and says what to
 change.
 
-These stay as they are: the name of a target, `$hh` codes, ports, Slave IDs, addresses
-and numbers. Check the target names before you share the files. A
-file in the directory from an earlier write stays too, so write to a new
-directory.
+These stay as they are: `$hh` codes, ports, Slave IDs, addresses and numbers. Check
+the `$hh` codes before you share the files. A file in the directory from an earlier
+write stays too, so write to a new directory.
 
 `read_bundle(directory, *, strict=True, unchecked=False, allow=())`:
 
