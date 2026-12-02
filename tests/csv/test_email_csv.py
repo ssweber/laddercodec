@@ -22,6 +22,8 @@ def _rung(email: Email) -> Rung:
         Email(tag_60a6="1,2,3", tag_60a7="4,5"),
         Email(tag_6235='"a"b"', tag_6236='"a, b"'),
         Email(tag_6235="DS1, DS2"),
+        Email(tag_622a='"one\ntwo, three"'),
+        Email(tag_6217=" é漢 "),
     ],
 )
 def test_an_email_that_the_fields_form_cannot_hold_is_written(email: Email, tmp_path: Path) -> None:
