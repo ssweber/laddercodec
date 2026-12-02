@@ -172,38 +172,35 @@ def strip_cell(token: Any, where: str, new_name: NewName, *, af: bool) -> Any:
         if token in (NO_INSTRUCTION if af else WIRES):
             return token
         raise CsvWriteError(
-            f"{where}: a cell holds text that is not a wire token or NOP, so strip=True can't "
-            "tell whether it holds project text. Replace the text with a wire token or an "
-            "instruction, then write the bundle again."
+            f"{where}: a cell holds text that is not a wire token or NOP, and it may be project "
+            "text. Replace the text with a wire token or an instruction."
         )
     inner = token.contact if isinstance(token, Tee) else token
     rule = RULES.get(type(inner))
     name = type(inner).__name__
     if rule is None:
         raise CsvWriteError(
-            f"{where}: a cell holds a {name}, which strip=True does not know, so it can't tell "
-            "whether the cell holds project text. Replace the cell with a wire token or an "
-            "instruction, then write the bundle again."
+            f"{where}: a cell holds a {name}, which laddercodec can't strip, and it may hold "
+            "project text. Replace the cell with a wire token or an instruction."
         )
     if rule == "marker":
         return token
     if rule == "raw":
         raise CsvWriteError(
-            f"{where}: a raw(...) instruction holds bytes that laddercodec can't read, so "
-            "strip=True can't tell whether it holds project text. Replace it with an "
-            "instruction that laddercodec reads, then write the bundle again."
+            f"{where}: a raw(...) instruction holds bytes that laddercodec can't read, and "
+            "they may hold project text. Replace it with an instruction that laddercodec reads, "
+            "or remove it."
         )
     if rule == "refuse":
         raise CsvWriteError(
-            f"{where}: strip=True can't strip a {name}, because its text is not separate from "
-            f"its other values. Remove the {name}, or write the bundle without strip=True."
+            f"{where}: laddercodec can't tell which values of a {name} are project text. "
+            f"Remove the {name}."
         )
     held = _held(inner)
     if held:
         raise CsvWriteError(
-            f"{where}: the {name} holds a value that laddercodec's checks refuse (in {held}), so strip=True "
-            f"can't tell whether it holds project text. Correct the value and build the "
-            f"{name} again, then write the bundle again."
+            f"{where}: the {name} holds a value that laddercodec's checks refuse "
+            f"(in {held}), and it may be project text. Correct the value."
         )
     if rule == "keep":
         return token
@@ -214,8 +211,7 @@ def strip_cell(token: Any, where: str, new_name: NewName, *, af: bool) -> Any:
     except FieldError as exc:
         raise CsvWriteError(
             f"{where}: with its text replaced by x, the {name} is refused: {exc.short()} "
-            "Change the text so that x is accepted, or remove the instruction, then write "
-            "the bundle again."
+            "Change the text so that x is accepted, or remove the instruction."
         ) from None
     return Tee(new) if isinstance(token, Tee) else new
 
@@ -288,8 +284,8 @@ def _strip_email(email: Email) -> Email:
     name = _email_unsafe(email)
     if name is not None:
         raise CsvWriteError(
-            f"strip=True can't tell whether the Email field {name} holds project text. "
-            "Remove the Email, or write the bundle without strip=True."
+            f"the Email may hold project text that laddercodec can't replace (field {name}). "
+            "Remove the Email."
         )
     return replace(
         email,

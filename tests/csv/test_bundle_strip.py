@@ -74,8 +74,9 @@ def _written(project: Project, tmp_path: Path, name: str = "out") -> str:
 
 
 def _refused(project: Project, tmp_path: Path, match: str) -> None:
-    with pytest.raises(CsvWriteError, match=match):
+    with pytest.raises(CsvWriteError, match=match) as info:
         write_bundle(tmp_path / "out", project, strip=True)
+    assert "strip" not in str(info.value)  # the message may be shown to a CLICK user
     assert not (tmp_path / "out").exists()
 
 
@@ -476,7 +477,7 @@ def test_an_opaque_instruction_raises(tmp_path: Path, opaque: object) -> None:
     _refused(
         _project(_rung(opaque)),
         tmp_path,
-        rf"rung 1: strip=True can't strip a {type(opaque).__name__}",
+        rf"rung 1: laddercodec can't tell which values of a {type(opaque).__name__} are project text",
     )
 
 
