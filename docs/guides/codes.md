@@ -156,7 +156,7 @@ Compare, Search, Out variants, Drum, Send and Receive, For, and laddercodec's ow
 | `inputs-share-contacts` | A box input whose circuit shares contacts with another box input. |  |
 | `unpowered-box` | A box that no rail or contact reaches. | C0202 |
 | `shorted-contact` | A wire that joins a contact's two sides. | C0002 |
-| `undecoded-rung` | A rung that holds an `Undecoded` marker. The marker stands in for a rung that a decoder could not decode or that `write_csv` could not write. |  |
+| `undecoded-rung` | A rung that holds an `Undecoded` marker. The marker stands in for a rung that a decoder could not decode, that `write_csv` could not write or that `write_bundle` could not strip. |  |
 | `comment-too-long` | A rung comment whose RTF body is longer than the 1400 bytes that `encode()` accepts. |  |
 
 ## Program findings

@@ -617,6 +617,32 @@ def test_mark_replaces_the_rung_and_keeps_the_others(tmp_path: Path, case: int) 
     ]
 
 
+def test_a_call_in_a_marked_rung_uses_up_no_number(tmp_path: Path) -> None:
+    bad = Rung([[Contact("X1"), *WIRES], [""] * 31], [Call("Ghost"), Home()], None)
+    with pytest.warns(UndecodedRungWarning):
+        text = _written(_project(bad, _rung(Call("Other"))), tmp_path, strip="mark")
+    assert 'call(""Sub1"")' in text
+    assert "Sub2" not in text
+
+
+def test_no_mark_warning_is_issued_when_the_write_raises(tmp_path: Path) -> None:
+    short = Rung([[Contact("X1")]], [Coil("Y1")], None)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        with pytest.raises(CsvWriteError):
+            write_bundle(tmp_path / "out", _project(_rung(Home()), short), strip="mark")
+    assert not caught
+    assert not (tmp_path / "out").exists()
+
+
+def test_a_mark_warning_turned_into_an_error_writes_nothing(tmp_path: Path) -> None:
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(UndecodedRungWarning):
+            write_bundle(tmp_path / "out", _project(_rung(Home())), strip="mark")
+    assert not (tmp_path / "out").exists()
+
+
 def test_mark_writes_what_strip_true_writes_when_no_cell_is_refused(tmp_path: Path) -> None:
     project = _project(_rung(Copy(f'"{SECRET}"', "TXT1")), subs=(("Pump", (_rung(Coil("Y1")),)),))
     assert _written(project, tmp_path, "a", "mark") == _written(project, tmp_path, "b")

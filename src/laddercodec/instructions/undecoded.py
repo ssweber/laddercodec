@@ -1,4 +1,5 @@
-"""The ``Undecoded`` marker, which stands in for a rung that laddercodec could not decode.
+"""The ``Undecoded`` marker, which stands in for a rung that laddercodec could not decode,
+write or strip.
 
 The marker is not a CLICK instruction.  It has no binary form, and ``encode()`` refuses it.
 """
@@ -31,7 +32,7 @@ _STOPS: tuple[UndecodedStop, ...] = get_args(UndecodedStop)
 
 @dataclass(frozen=True)
 class Undecoded(Instruction, AllowsRefusals):
-    """A marker for a rung that laddercodec could not decode, with the reason.
+    """A marker for a rung that laddercodec could not decode, write or strip, with the reason.
 
     When a decoder cannot read a rung, it puts a marker rung in its place.  The marker rung
     is one row, wired from the rail, with this marker as its output.  The marker acts as
@@ -42,11 +43,11 @@ class Undecoded(Instruction, AllowsRefusals):
     Attributes
     ----------
     error:
-        Why the rung could not be decoded, on one line.
+        Why the rung could not be decoded, written or stripped, on one line.
     rung:
         Index of the rung it stands for, from 0.
     row, column:
-        Where in that rung decoding failed, both from 0 (column 0 is A, 31 is AF), or
+        Where in that rung the failure is, both from 0 (column 0 is A, 31 is AF), or
         ``None`` when the failure is not at one row or cell.
     stop:
         What the marker acts as: ``"end"`` in the main program, ``"return"`` in a subroutine.
@@ -141,7 +142,7 @@ class Undecoded(Instruction, AllowsRefusals):
     def refusal(self) -> str:
         """Return why ``encode()`` refuses the marker."""
         return (
-            f"an undecoded marker stands in for a rung laddercodec could not decode "
+            f"an undecoded marker stands in for a rung laddercodec could not decode, write or strip "
             f"({self.headline}); it can't be pasted into CLICK. Replace the marker rung "
             "with the rung's logic, or remove it."
         )

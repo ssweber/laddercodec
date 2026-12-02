@@ -124,11 +124,18 @@ To write the rest of the program instead, use `strip="mark"`:
 write_bundle("stripped", project, strip="mark")
 ```
 
-An `undecoded(...)` marker then replaces each whole rung that holds such a cell.
-`write_bundle` issues an `UndecodedRungWarning` for each one. The marker's reason names
-the class of the instruction, such as `The Home may hold project text.`, and holds none
-of its values. The warning holds the original name of the subroutine. `encode()`
-refuses a marker, so remove it before you encode the rungs.
+A marker then replaces each whole rung that `strip=True` would refuse because of a
+cell, and `write_bundle` issues an `UndecodedRungWarning` for each one:
+
+- The marker's reason names the instruction's class, such as `The Home may hold project
+  text.` For a string or a class that laddercodec does not have, it is `A cell may hold
+  project text.` It holds no value from the cell.
+- The marker rung has a comment with the same text. It is the only comment in the files,
+  apart from those of other marker rungs.
+- The marker acts as an End in the main program and as a Return in a subroutine, as
+  [any marker](decoding.md#rungs-that-dont-decode) does. `encode()` refuses it, so remove
+  it before you encode the rungs.
+- The warning holds the original name of the subroutine.
 
 These stay as they are: `$hh` codes, ports, Slave IDs, addresses and numbers. Check
 the `$hh` codes before you share the files. A file in the directory from an earlier

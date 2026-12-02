@@ -238,6 +238,7 @@ def _stripped(project: Project, *, mark: bool) -> tuple[Project, list[UndecodedR
                 # The writer puts a marker rung in its place and writes none of its cells.
                 rungs.append(Rung(rung.conditions, rung.instructions, None))
                 continue
+            known = dict(names)
             at: tuple[int, int | None] = (0, None)
             cell: Any = None
             conditions: list[list[Any]] = []
@@ -254,6 +255,9 @@ def _stripped(project: Project, *, mark: bool) -> tuple[Project, list[UndecodedR
             except CsvWriteError:
                 if not mark:
                     raise
+                # The rung is not written, so its Calls use up no number.
+                names.clear()
+                names.update(known)
                 marker = Undecoded(marker_reason(cell), number - 1, *at, stop)
                 text = f"{where} is written as an undecoded marker: {marker.error}"
                 marked.append(UndecodedRungWarning(marker, text=text))
@@ -322,9 +326,12 @@ def write_bundle(
 
     ``strip="mark"`` does the same, but it does not raise for a cell that it can't strip.
     It writes an undecoded marker in place of the whole rung, and issues an
-    ``UndecodedRungWarning`` for each one.  The marker names the class of the cell's
-    instruction and holds none of its values.  The warning holds the original name of the
-    subroutine.  ``encode()`` refuses the marker, so remove it before you encode the rungs.
+    ``UndecodedRungWarning`` for each one.  The marker names the instruction's class, or
+    says ``A cell`` for a string or a class that laddercodec does not have.  It holds no
+    value from the cell.  The marker rung has a comment with the same text.  The marker
+    acts as an End in the main program and as a Return in a subroutine.  The warning holds
+    the original name of the subroutine.  ``encode()`` refuses the marker, so remove it
+    before you encode the rungs.
 
     ``write_bundle`` does not write ``prog_idx``, and the files have no order.  When you
     read the bundle back, ``read_bundle`` returns the subroutines sorted by name,
@@ -344,8 +351,9 @@ def write_bundle(
         *directory*, ``subroutines/``, ``main.csv`` or a subroutine's file exists and is
         of the wrong kind, such as a directory named ``main.csv``.  ``write_bundle``
         also raises it for a rung that the CSV can't hold, as ``write_csv`` does.  With
-        ``strip=True``, it raises it for a cell that holds text that it can't replace.  It
-        is also raised when *strip* is not True, False or ``"mark"``.
+        ``strip=True``, it raises it for a cell that holds text that it can't replace.
+        ``write_bundle`` also raises ``CsvWriteError`` when *strip* is not True, False or
+        ``"mark"``.
 
     ``write_bundle`` checks the names and the paths, and builds the rows of every file,
     before it writes any file.  If it raises ``FieldError`` or ``CsvWriteError``, it has
@@ -354,7 +362,7 @@ def write_bundle(
     ``OSError`` while it writes, such as a full disk, can leave some files written and
     others not.
     """
-    if strip not in (True, False, "mark"):
+    if not (strip is True or strip is False or strip == "mark"):
         raise CsvWriteError(f"write_bundle: strip={strip!r} must be True, False or 'mark'")
     directory = Path(directory)
     names: dict[str, str] = {}
@@ -389,10 +397,9 @@ def write_bundle(
         file_names[file_key] = name
 
     labels = [f"Subroutine {name!r}" for name in names.values()]
+    marked: list[UndecodedRungWarning] = []
     if strip:
         project, marked = _stripped(project, mark=strip == "mark")
-        for warning in marked:
-            warnings.warn(warning, stacklevel=2)
         names = {program.name: program.name for program in project.subroutines}
 
     sub_dir = directory / "subroutines"
@@ -426,6 +433,9 @@ def write_bundle(
             raise
         files.append((path, rows))
 
+    # Every row is built, and a warning that is turned into an error still writes nothing.
+    for warning in marked:
+        warnings.warn(warning, stacklevel=2)
     sub_dir.mkdir(parents=True, exist_ok=True)
     for path, rows in files:
         write_rows(path, rows)

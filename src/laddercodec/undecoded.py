@@ -1,5 +1,5 @@
-"""Marker rungs, which stand in for a rung that a decoder cannot decode or ``write_csv``
-cannot write.
+"""Marker rungs, which stand in for a rung that a decoder cannot decode, that ``write_csv``
+cannot write or that ``write_bundle(strip="mark")`` cannot strip.
 
 A marker always replaces a whole rung, because the rows of a rung share wires. If a rung
 fails, the decoder puts one marker rung (:func:`marker_rung`) in its place and warns with
@@ -29,11 +29,11 @@ if TYPE_CHECKING:
 
 
 class UndecodedRungWarning(UserWarning):
-    """Issued when a rung can't be decoded or written, or when ``addresses()`` can't read
+    """Issued when a rung can't be decoded, written or stripped, or when ``addresses()`` can't read
     part of the bytes.
 
-    ``decode()``, ``decode_program()`` and ``write_csv`` put an undecoded marker in the
-    rung's place. ``addresses()`` puts no marker anywhere. Its list lacks the addresses of
+    ``decode()``, ``decode_program()``, ``write_csv`` and ``write_bundle`` put an undecoded
+    marker in the rung's place. ``addresses()`` puts no marker anywhere. Its list lacks the addresses of
     a cell whose fields it can't read, or of a row that it can't walk and every row after
     that row.
 
@@ -47,7 +47,7 @@ class UndecodedRungWarning(UserWarning):
         :func:`laddercodec.decode_program`, else ``None``.
     text:
         The warning's message when the caller gave one, else ``None``. ``addresses()``
-        passes one.
+        and ``write_bundle(strip="mark")`` pass one.
     """
 
     def __reduce__(self):

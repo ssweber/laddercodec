@@ -8,8 +8,7 @@
 
 ### Added
 
-- `write_bundle()` now accepts `strip=True`, which removes rung comments, subroutine names, quoted text, target names and IP addresses. If it can't tell what is text, it raises `CsvWriteError` and writes nothing. `$hh` codes stay, so check them and [the other things that stay](https://pyrung.com/laddercodec/guides/csv-format/#bundle-layout) before you share the files.
-- `write_bundle()` also accepts `strip="mark"`. Where `strip=True` raises for a cell, it writes an `undecoded(...)` marker in place of the whole rung, with an `UndecodedRungWarning`, and writes the rest of the program. `encode()` refuses a marker, so remove it before you encode the rungs.
+- `write_bundle()` now accepts `strip=True`, which removes rung comments, subroutine names, quoted text, target names and IP addresses, and raises `CsvWriteError` if it can't tell what is text. With `strip="mark"`, it writes an `undecoded(...)` marker in place of a rung that it can't strip, and issues an `UndecodedRungWarning`. `$hh` codes stay, so check them and [the other things that stay](https://pyrung.com/laddercodec/guides/csv-format/#bundle-layout) before you share the files.
 
 ### Fixed
 
