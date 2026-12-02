@@ -15,6 +15,7 @@ from .ast import ProgramBundleAst
 from .location import located_in_file
 from .parser import csv_stem, parse_csv_file
 from .reader import allowed_codes, read_rungs
+from .strip import has_unknown_cell, strip_cell
 from .writer import _csv_rows, write_rows
 
 #: The name that ``read_bundle`` gives the main program. CLICK names it the same.
@@ -209,7 +210,54 @@ def _subroutine_names(paths: Sequence[Path]) -> list[str]:
     return names
 
 
-def write_bundle(directory: Path | str, project: Project, *, index: bool = False) -> None:
+def _stripped(project: Project) -> Project:
+    """Return *project* without the text that a caller typed.
+
+    Rung comments go.  The subroutines become ``Sub1``, ``Sub2`` and so on, in list order,
+    and each Call gets the new name of the subroutine that it names.  A Call to a subroutine
+    that is not in *project* gets the next unused number.  Names are compared as CLICK
+    compares them.  :func:`~laddercodec.csv.strip.strip_cell` removes the text in the cells,
+    and raises ``CsvWriteError`` for a cell that it can't classify.
+    """
+    names: dict[str, str] = {}
+
+    def new_name(name: object) -> str:
+        return names.setdefault(_same_name_key(str(name).strip()), f"Sub{len(names) + 1}")
+
+    def new_program(program: Program, name: str, label: str) -> Program:
+        rungs = []
+        for number, rung in enumerate(program.rungs, 1):
+            where = f"{label}, rung {number}"
+            if has_unknown_cell(rung):
+                # The writer puts a marker rung in its place and writes none of its cells.
+                rungs.append(Rung(rung.conditions, rung.instructions, None))
+                continue
+            rungs.append(
+                Rung(
+                    [
+                        [strip_cell(cell, where, new_name, af=False) for cell in row]
+                        for row in rung.conditions
+                    ],
+                    [strip_cell(cell, where, new_name, af=True) for cell in rung.instructions],
+                    None,
+                )
+            )
+        return Program(name, program.prog_idx, rungs)
+
+    # Name every subroutine first, so that Calls do not change the order of the numbers.
+    sub_names = [new_name(program.name) for program in project.subroutines]
+    return Project(
+        main=new_program(project.main, project.main.name, "Main program"),
+        subroutines=[
+            new_program(program, name, f"Subroutine {program.name.strip()!r}")
+            for program, name in zip(project.subroutines, sub_names, strict=True)
+        ],
+    )
+
+
+def write_bundle(
+    directory: Path | str, project: Project, *, index: bool = False, strip: bool = False
+) -> None:
     """Write *project* to *directory* as a bundle that :func:`read_bundle` reads.
 
     ``write_bundle`` writes these files and creates the directories that are missing::
@@ -231,6 +279,24 @@ def write_bundle(directory: Path | str, project: Project, *, index: bool = False
     ``main.csv`` is written with ``stop="end"`` and each subroutine with
     ``stop="return"``.  With ``index=True``, each file numbers its rungs from ``R1``.
 
+    With ``strip=True``, ``write_bundle`` removes the text that laddercodec can find, or it
+    raises ``CsvWriteError`` and writes nothing.  Target names and ``$hh`` codes stay, so
+    check them before you share the files.  It does not change *project*.  It writes no
+    rung comment.  It renames the subroutines ``Sub1``, ``Sub2`` and so on, in the order of
+    ``project.subroutines``, in the file names and in each Call.  A Call to a subroutine that
+    is not in *project* gets the next unused number.  Quoted text in a Copy, Fill, Search or
+    compare contact becomes ``x`` of the same length.  The IP address of a Send or Receive
+    target becomes ``0.0.0.0``.  The text of an Email becomes ``x``, if the Email's fields
+    allow it.  The reason of an undecoded marker becomes fixed text.  Ports, Slave IDs,
+    addresses and numbers stay.  It raises for a ``RawInstruction`` (which includes an
+    Email read from CSV), a Home, a PositionMove, a VelocityMove, an instruction or
+    condition that holds a value that laddercodec's checks refuse, and a cell that holds a
+    string other than a wire token, ``NOP`` or blank.  A rung with an unknown condition or
+    instruction is not checked, because the writer puts a marker rung in its place and writes
+    none of its cells.  The message names the program and the rung, counted from 1.  A file
+    from an earlier write can still hold comments and old names, so
+    write to a new directory.
+
     ``write_bundle`` does not write ``prog_idx``, and the files have no order.  When you
     read the bundle back, ``read_bundle`` returns the subroutines sorted by name,
     ignoring case, with ``prog_idx`` 2, 3, 4 and so on.
@@ -248,7 +314,8 @@ def write_bundle(directory: Path | str, project: Project, *, index: bool = False
         U+0000 to U+001F or U+007F, anywhere in the name.  It is raised when
         *directory*, ``subroutines/``, ``main.csv`` or a subroutine's file exists and is
         of the wrong kind, such as a directory named ``main.csv``.  ``write_bundle``
-        also raises it for a rung that the CSV can't hold, as ``write_csv`` does.
+        also raises it for a rung that the CSV can't hold, as ``write_csv`` does.  With
+        ``strip=True``, it raises it for a cell that holds text that it can't replace.
 
     ``write_bundle`` checks the names and the paths, and builds the rows of every file,
     before it writes any file.  If it raises ``FieldError`` or ``CsvWriteError``, it has
@@ -289,12 +356,17 @@ def write_bundle(directory: Path | str, project: Project, *, index: bool = False
         names[key] = name
         file_names[file_key] = name
 
+    labels = [f"Subroutine {name!r}" for name in names.values()]
+    if strip:
+        project = _stripped(project)
+        names = {program.name: program.name for program in project.subroutines}
+
     sub_dir = directory / "subroutines"
     programs: list[tuple[Path, Program, UndecodedStop, str]] = [
         (directory / "main.csv", project.main, "end", "Main program")
     ]
-    for name, program in zip(names.values(), project.subroutines, strict=True):
-        programs.append((sub_dir / f"{name}.csv", program, "return", f"Subroutine {name!r}"))
+    for name, program, label in zip(names.values(), project.subroutines, labels, strict=True):
+        programs.append((sub_dir / f"{name}.csv", program, "return", label))
 
     for folder in (directory, sub_dir):
         if folder.exists() and not folder.is_dir():

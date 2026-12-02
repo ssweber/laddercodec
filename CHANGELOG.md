@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Added
+
+- `write_bundle()` now accepts `strip=True`, which removes rung comments, subroutine names, quoted text and IP addresses. If it can't tell what is text, it raises `CsvWriteError` and writes nothing. Target names and `$hh` codes stay, so check them and [the other things that stay](https://pyrung.com/laddercodec/guides/csv-format/#bundle-layout) before you share the files.
+
 ### Fixed
 
 - `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in an indexed array, and `encode()` and `write_csv()` keep the entry. 0.6.1 returned an `Email` without the entry, so `encode()` and `write_csv()` lost it.
