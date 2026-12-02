@@ -417,6 +417,21 @@ def test_email_text_becomes_x(tmp_path: Path) -> None:
     assert "607c=C1" in text
 
 
+def test_an_email_in_hex_form_holds_no_original_text(tmp_path: Path) -> None:
+    """Two recipients make the writer use the hex form, where a text search finds nothing, so
+    compare the bytes."""
+    texts = ("tag_6235", "tag_6236", "tag_6217", "tag_622a")
+    email = _email(tag_60a5="1,2", **dict.fromkeys(texts, f'"{SECRET}"'))
+    text = _written(_project(_rung(email)), tmp_path)
+    assert "60a5=" not in text  # the hex form
+    [rung] = read_csv(tmp_path / "out" / "main.csv")
+    box = rung.instructions[0]
+    assert isinstance(box, RawInstruction)
+    masked = _email(tag_60a5="1,2", **dict.fromkeys(texts, '"' + "x" * len(SECRET) + '"'))
+    assert box.blob == masked.build_blob()
+    assert SECRET.encode("utf-16-le") not in box.blob
+
+
 def test_an_empty_email_is_written(tmp_path: Path) -> None:
     assert "6235=," in _written(_project(_rung(_email())), tmp_path)
 
