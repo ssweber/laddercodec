@@ -538,7 +538,8 @@ def _from_tags(
     - a refusal that no instruction can keep, such as text CLICK never writes like ``x1``
       or ``C001`` (see :mod:`laddercodec.operands.unchecked`);
     - the parser fails on a value that the checks refused;
-    - the instruction holds a refusal, and its CSV token does not read back to it.
+    - the instruction holds a refusal, and its CSV token does not read back to it;
+    - the instruction is an Email with a filled entry in an indexed array.
     """
     for spec in specs:
         if spec.from_tags is None:
@@ -558,10 +559,17 @@ def _from_tags(
                 raise
             if result is None:
                 continue
+            if isinstance(result, Email) and _any_filled(variant_string_tags):
+                return None  # an Email has no field for its array entries
             if refusals(result) and not _reads_back(result):
                 return None
             return result
     return None
+
+
+def _any_filled(variant_string_tags: dict[int, dict[int, str]] | None) -> bool:
+    """Return True if any indexed array of strings has an entry that is not empty."""
+    return any(value for array in (variant_string_tags or {}).values() for value in array.values())
 
 
 def _reads_back(token: object) -> bool:
