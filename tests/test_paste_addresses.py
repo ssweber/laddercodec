@@ -13,6 +13,7 @@ from laddercodec import (
     CompareContact,
     Contact,
     Copy,
+    Email,
     End,
     FieldError,
     Math,
@@ -27,8 +28,10 @@ from laddercodec import (
     decode,
     encode,
     read_csv,
+    write_csv,
 )
 from laddercodec.binary_helpers import _build_blob, _tagged_field, _variant_tagged_field
+from laddercodec.decode_program import _scr_box
 from laddercodec.instructions.math_formula import parse
 from laddercodec.instructions.raw import _decompose_blob
 from laddercodec.operands.address import parse_address, read_as_typed
@@ -198,6 +201,55 @@ def test_lists_the_outputs_and_done_bit_of_a_time_drum() -> None:
     expected = ["C205", "DS185", "TD4", "T4", "C208", "C206", "C207", "C209"]
     assert addresses(rungs) == expected
     assert addresses(encode(rungs)) == expected
+
+
+def test_an_email_with_a_filled_array_decodes_raw_and_unchanged() -> None:
+    """Decoding keeps the array entries, so the bytes and the addresses come back the same."""
+    data = encode(_rung(RawInstruction("Email", _EMAIL_BLOB)))
+    rungs = decode(data)
+    assert isinstance(rungs[0].instructions[0], RawInstruction)
+    assert encode(rungs) == data
+    assert addresses(encode(rungs)) == addresses(data)
+
+
+@pytest.mark.parametrize("tag", [0x68B0, 0x68B1])
+def test_the_csv_of_a_decoded_email_keeps_a_filled_array(tag: int, tmp_path: Path) -> None:
+    """The entry survives ``decode``, ``write_csv`` and ``read_csv``."""
+    blob = _tagged_array_email(tag)
+    rungs = decode(encode(_rung(RawInstruction("Email", blob))))
+    write_csv(tmp_path / "m.csv", rungs)
+    (box, *_) = read_csv(tmp_path / "m.csv")[0].instructions
+    assert isinstance(box, RawInstruction)
+    assert box.blob == blob
+
+
+def _tagged_array_email(tag: int) -> bytes:
+    """Return an Email's blob with TXT5 at index 7 of the array *tag*."""
+    blob = Email().build_blob()
+    empty = _variant_tagged_field(tag, struct.pack("<I", 7), "")
+    assert blob.count(empty) == 1
+    return blob.replace(empty, _variant_tagged_field(tag, struct.pack("<I", 7), "TXT5"))
+
+
+@pytest.mark.parametrize("tag", [0x68B0, 0x68B1])
+def test_a_program_file_email_keeps_a_filled_array(tag: int) -> None:
+    """The program-file decoder builds CLICK's whole Email with the entry in its place."""
+    box = _scr_box("Email", 0x2737, {0x6235: '"Hi"'}, b"\x00", {}, {tag: {7: "TXT5"}}, b"\x03\x03")
+    assert isinstance(box, RawInstruction)
+    stored = _decompose_blob(box.blob)[4]
+    expected = [
+        (t, s, "TXT5" if (t, s) == (tag, struct.pack("<I", 7)) else v)
+        for t, s, v in _decompose_blob(Email(tag_6235='"Hi"').build_blob())[4]
+    ]
+    assert stored == expected
+
+
+def test_an_email_with_empty_arrays_decodes_as_an_email() -> None:
+    """Both decoders return an ``Email`` when no entry is filled."""
+    box = _scr_box("Email", 0x2737, {}, b"\x00", {}, {0x68B0: {0: ""}}, b"\x03\x03")
+    assert isinstance(box, Email)
+    rungs = decode(encode(_rung(Email())))
+    assert rungs[0].instructions[0] == Email()
 
 
 def test_lists_the_addresses_in_an_email_array() -> None:

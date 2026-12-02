@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Fixed
+
+- `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in an indexed array, and `encode()` and `write_csv()` keep the entry. 0.6.1 returned an `Email` without the entry, so `encode()` and `write_csv()` lost it.
+
 ## 0.6.1 (2026-11-29)
 
 A bug fix for a Fill into TXT. Upgrade if you write or read a Fill of one character such as `é`, `€` or a tab. `check()` also gives CLICK's id for two more checked projects. You need to change nothing.

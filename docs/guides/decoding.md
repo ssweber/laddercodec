@@ -47,7 +47,8 @@ Unrecognised cells fall back to `RawInstruction` with the raw bytes preserved. T
 
 CLICK's Email, Home, Position and Velocity instructions decode as `Email`, `Home`,
 `PositionMove` and `VelocityMove`. Each field holds the text that its tag stores, and
-`write_csv` writes each instruction as a `raw(...)` token.
+`write_csv` writes each instruction as a `raw(...)` token. An Email with a filled entry in
+its indexed arrays decodes as a `RawInstruction`, which keeps the entries.
 
 ### Legacy encodings
 

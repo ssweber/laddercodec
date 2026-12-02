@@ -476,4 +476,5 @@ Email, Home, Position and Velocity boxes span 3 rows; the editor stores `03 03`.
 A box whose stored row span (+0x09) is not the height of the typed instruction decodes as `raw(...)` and keeps its stored bytes, in both decoders. In the native captures only the 1-row Email, Home, Position and Velocity copy-backs do this. Its CSV token holds the stored height (`rows=1,sub=1`), so it reads back as stored.
 
 `Email`, `Home`, `PositionMove` and `VelocityMove` keep each field as the text that its
-tag stores. Their CSV form is a `raw(...)` token.
+tag stores. Their CSV form is a `raw(...)` token. An Email with a filled entry in an indexed
+array (0x68B0 or 0x68B1) decodes as a `RawInstruction`, because `Email` has no field for it.
