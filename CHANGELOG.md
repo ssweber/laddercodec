@@ -13,6 +13,7 @@
 ### Fixed
 
 - `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in an indexed array, and `encode()` and `write_csv()` keep the entry. 0.6.1 returned an `Email` without the entry, so `encode()` and `write_csv()` lost it.
+- `write_csv()` now writes an Email that has a comma in a field outside quotes, such as two recipients. It writes the hex form of the `raw(...)` token. 0.6.1 raised `CsvWriteError`.
 
 ## 0.6.1 (2026-11-29)
 

@@ -16,7 +16,6 @@ from ..operands.unchecked import AllowsRefusals
 from .family import (
     EMAIL_MOTION_CELL_PARAMS,
     AfInstructionFamilySpec,
-    cell_rows_spec,
     fixed_cell_params,
 )
 
@@ -146,34 +145,14 @@ class Email(Instruction, AllowsRefusals):
         return bytes(out)
 
     def to_csv(self) -> str:
-        specs = [
-            f"60a5={self.tag_60a5}",
-            f"60a6={self.tag_60a6}",
-            f"60a7={self.tag_60a7}",
-            f"2237={self.tag_2237}",
-            f"6235={self.tag_6235}",
-            f"6236={self.tag_6236}",
-            f"60ae={self.tag_60ae}",
-            f"60af={self.tag_60af}",
-            f"2206={self.tag_2206}",
-            f"2238={self.tag_2238}",
-            f"6217={self.tag_6217}",
-            f"622a={self.tag_622a}",
-            f"6081={self.tag_6081}",
-            f"6082={self.tag_6082}",
-            f"607c={self.tag_607c}",
-            f"607b={self.tag_607b}",
-            f"607d={self.tag_607d}",
-            f"6083={self.tag_6083}",
-            f"2239={self.tag_2239}",
-            f"68b1[{_ARRAY_COUNT}]=",
-            f"68b0[{_ARRAY_COUNT}]=",
-            f"20ca={self.tag_20ca}",
-            f"3218={self.tag_3218}",
-            "0000=",
-        ]
-        rows = cell_rows_spec(EMAIL_MOTION_CELL_PARAMS)
-        return f"raw({_CLASS_NAME},0x{_TYPE_CODE:04x},1,{rows},{','.join(specs)})"
+        """Return the ``raw(Email,...)`` token, as ``RawInstruction.to_csv`` returns it.
+
+        A field that the decoded-fields form can't hold, such as two recipients separated by
+        a comma, makes it the hex form.
+        """
+        from .raw import RawInstruction
+
+        return RawInstruction(_CLASS_NAME, self.build_blob()).to_csv()
 
     @classmethod
     def from_csv_token(cls, token: str) -> Email:
