@@ -17,6 +17,7 @@ from laddercodec import (
     CLICK_IDS,
     CSV_HEADER,
     AddressError,
+    Call,
     Code,
     Coil,
     Contact,
@@ -170,6 +171,49 @@ class TestRoundTrip:
             first = next(row for row in _read_rows(path) if row[0].startswith("R"))
             assert first[0] == "R1"
         assert sorted(p.name for p in bundle.iterdir()) == ["main.csv", "subroutines"]
+
+    def test_strip_changes_only_comments_and_names(self, tmp_path: Path) -> None:
+        """Each file equals the plain file less its comment rows, with the Calls renamed."""
+        project = _tumbler()
+        before = copy.deepcopy(project)
+        new = {sub.name: f"Sub{n}" for n, sub in enumerate(project.subroutines, start=1)}
+        write_bundle(tmp_path / "plain", project)
+        write_bundle(tmp_path / "strip", project, strip=True)
+
+        dropped = calls = 0
+        for old, name in [(None, "main"), *new.items()]:
+            plain = tmp_path / "plain" / (f"subroutines/{old}.csv" if old else "main.csv")
+            strip = tmp_path / "strip" / (f"subroutines/{name}.csv" if old else "main.csv")
+            expected = []
+            for row in _read_rows(plain):
+                if row[0] == "#":
+                    dropped += 1
+                    continue
+                if row[-1].startswith('call("'):
+                    calls += 1
+                    row = [*row[:-1], f'call("{new[row[-1][6:-2]]}")']
+                expected.append(row)
+            assert _read_rows(strip) == expected
+        files = {p.stem for p in (tmp_path / "strip" / "subroutines").iterdir()}
+        assert files == set(new.values())
+        assert dropped > 0
+        assert calls > 0
+        assert project == before
+
+    def test_strip_maps_names_as_click_compares_them(self, tmp_path: Path) -> None:
+        """A name that is already ``Sub1`` is renamed too, and a Call to a missing
+        subroutine gets the next number, the same one each time."""
+        project = _project(" Pump ", "Sub1")
+        row = [Contact("X1"), *["-"] * 30]
+        for name in ("pump", "SUB1", "Gone", "GONE", "Lost"):
+            project.main.rungs.append(Rung([row], [Call(name)], "secret"))
+        write_bundle(tmp_path, project, strip=True)
+        afs = [r[-1] for r in _read_rows(tmp_path / "main.csv")]
+        assert [af for af in afs if af.startswith("call")] == [
+            f'call("Sub{n}")' for n in (1, 2, 3, 3, 4)
+        ]
+        files = sorted(p.name for p in (tmp_path / "subroutines").iterdir())
+        assert files == ["Sub1.csv", "Sub2.csv"]
 
     def test_names_are_stripped(self, tmp_path: Path) -> None:
         write_bundle(tmp_path, _project("  Pump  "))

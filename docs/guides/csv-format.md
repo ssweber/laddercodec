@@ -8,7 +8,7 @@ Relevant entry points:
 - `laddercodec.read_csv(path, *, strict=True, unchecked=False, allow=())`
 - `laddercodec.write_csv(path, rungs, *, index=False, stop="end")`
 - `laddercodec.csv_rows(rungs, *, index=False, stop="end")`
-- `laddercodec.write_bundle(directory, project, *, index=False)`
+- `laddercodec.write_bundle(directory, project, *, index=False, strip=False)`
 - `laddercodec.read_bundle(directory, *, strict=True, unchecked=False, allow=())`
 - `laddercodec.csv.bundle.parse_bundle(directory)`
 
@@ -43,7 +43,7 @@ write_bundle("my_program", project)
 project = read_bundle("my_program")
 ```
 
-`write_bundle(directory, project, *, index=False)`:
+`write_bundle(directory, project, *, index=False, strip=False)`:
 
 - writes `main.csv` with `stop="end"` and `subroutines/<name>.csv` with
   `stop="return"`, as `write_csv` writes each file. `<name>` is the
@@ -65,7 +65,60 @@ project = read_bundle("my_program")
   file. A `FieldError` or `CsvWriteError` leaves the directory as it was. An
   `OSError` while it writes, such as a full disk, can leave some files written
   and others not;
-- with `index=True`, numbers the rungs of each file from `R1`.
+- with `index=True`, numbers the rungs of each file from `R1`;
+- with `strip=True`, removes the text that laddercodec can find, as listed below,
+  or raises `CsvWriteError` and writes nothing. Target names and `$hh` codes stay.
+  It does not change `project`.
+
+To save a program without its comments, subroutine names and text, write it to a
+new directory:
+
+```python
+write_bundle("stripped", project, strip=True)
+```
+
+With `strip=True`:
+
+- no rung comment is written;
+- the subroutines are renamed `Sub1`, `Sub2` and so on, in the order of
+  `project.subroutines`, in the file names and in each `call(...)`. A Call to a
+  subroutine that is not in the project gets the next unused number;
+- quoted text in a Copy, Fill, Search or compare contact, on either side and in a
+  `T:` cell, becomes `x` of the same length. A Copy of `"hello"` becomes a Copy
+  of `"xxxxx"`, so it fills the same TXT addresses. A `$41` code stays;
+- the IP address of a Send or Receive target becomes `0.0.0.0`;
+- the text of an Email becomes `x` of the same length, in the subject, the
+  encoded subject, the body and the encoded body, if the Email meets all of these:
+  - `2237`, `2238` and `2206` are `0`;
+  - each of the four text fields is empty or one quoted text with no other quote;
+  - every other field is empty, a number or an address. `60a5`, `60a6` and
+    `60a7` may also be a list of numbers separated by commas.
+
+  An Email read from CSV is a `raw(...)` token, so it raises;
+- the reason in an `undecoded(...)` token becomes `The rung could not be decoded.`
+  The rung, row, column, stop and `to_the_end` stay;
+- an unknown condition or instruction is written as a marker rung with a fixed
+  reason and a count of bytes. The other cells of that rung are not checked,
+  because none of them are written.
+
+`write_bundle` raises `CsvWriteError` where it can't tell what is text:
+
+- a `raw(...)` instruction;
+- a Home, PositionMove or VelocityMove, because laddercodec does not know which
+  of its fields hold text;
+- an instruction or condition that holds a value that laddercodec's checks
+  refuse, in any field, in a target or in a Modbus address. The message names
+  the fields and not their values;
+- a cell that holds a string that is not a wire token, `NOP` or blank.
+
+The message names the program (`Main program` or `Subroutine 'Pump'`) and the
+number of the rung, counted from 1 in that program's `rungs`, and says what to
+change.
+
+These stay as they are: the name of a target, `$hh` codes, ports, Slave IDs, addresses
+and numbers. Check the target names before you share the files. A
+file in the directory from an earlier write stays too, so write to a new
+directory.
 
 `read_bundle(directory, *, strict=True, unchecked=False, allow=())`:
 

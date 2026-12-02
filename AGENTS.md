@@ -117,6 +117,7 @@ src/laddercodec/
 ├── csv/                  # ast.py, contract.py, parser.py, token_parser.py, converter.py (RungAst to Rung, uses _layout),
 │                         #   writer.py (Rung to CSV), reader.py (one file to rungs, for read_csv and read_bundle),
 │                         #   bundle.py (read_bundle, write_bundle: main.csv + subroutines/*.csv),
+│                         #   strip.py (write_bundle(strip=True): the rule for each instruction class),
 │                         #   location.py (CsvLocation: the file, line, rung, row and column a read error names)
 └── resources/
     ├── empty_multirow_rule_minimal.scaffold.bin  # Template for multi-row synthesis
