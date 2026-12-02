@@ -9,7 +9,7 @@ sandbox runner or Sam. **PLC** means a real PLC. **Sam** means his judgment. **a
 in a sibling repo. Work that needs nothing is never queued behind work that needs Sam.
 
 
-Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-11-29.
+Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-12-02.
 
 ## How work runs here
 
@@ -38,11 +38,10 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.6.0 is out.** It was tagged and released on 2026-11-26.
+**0.6.1 is out.** It was released on 2026-11-29. CHANGELOG entries are stated against it.
 
-**Before the 0.6.1 tag.** 0.6.1 is prepared, and its CHANGELOG section is dated 2026-11-29. AGENTS.md and the
-BOB profile now name v0.6.1 as the release that CHANGELOG entries are stated against. Sam tags v0.6.1 on the
-merged commit. Until he does, `git show v0.6.1:<path>` fails, so read `v0.6.0` instead.
+**The next release.** The ClickNick session said on 2026-12-02 that its stripped export waits for a
+laddercodec release that has `write_bundle(strip=True)`. Sam decides when to release.
 
 **After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
 needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
@@ -130,7 +129,9 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
   `1.2345678e15` as `1.234568E+15`. The rules refuse both.
 - **Captures for motion and Email:** native Home, Velocity and Position, one per mode, and an Email with To,
   Cc, Bcc, Subject and both body modes filled, each field a distinct value. Their field maps are inferred and
-  stay `raw(...)`.
+  stay `raw(...)`. Include an Email with an address in its message, an ON/OFF message, a dynamic subject and a
+  dynamic body. No capture has a filled array (0x68B0 or 0x68B1), and the tests use Emails built by hand.
+- **Paste a stripped program into CLICK.** Nobody has pasted the output of `write_bundle(strip=True)`.
 - **ASCII Send and Receive** (static, dynamic, fixed, variable), and Home, Velocity, Position and Email with
   every status field set to a distinct address: native blobs to model later.
 - **Other non-pinned boxes in a compact OR layout.** `read_csv` lays them out as it does stacked 2-row
@@ -599,9 +600,11 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **The `clip_error` text in `risky_compare.answers.json`.** It came from a laddercodec older than #128, for the
   rows `compare TXT1 == "\t"` and `compare TXT1 == "é"`. No test or devtool reads it. A runner rerun with the
   current laddercodec would replace it.
-- **A quote inside an Email field.** `write_csv` raises `CsvWriteError` for a decoded Email whose tag 0x6235
-  holds `"a"b"`, `"""` or `"a",b"`. CLICK stores the subject in quotes, so a subject with a comma, such as
-  `"Alarm, tank 1"`, round-trips. Only a quote inside the quotes fails.
+- **A compare that becomes a marker under `strip=True`.** `write_csv` writes a marker rung for a compare that
+  does not read back. The `strip=True` list in `docs/guides/csv-format.md` does not say that this can also
+  happen after the compare's text becomes `x`. The review of #199 found no such compare.
+- **The Email field in a strip error.** The message names a tag, such as `tag_2237`, that a CLICK user does not
+  know. Nobody has decided to name the fields.
 - **CLICK's saves of hand-built Copy and Search rungs with quoted text.** `Scr1.tmp`, `quote_rungs2.bin` and
   `quote_rungs2.csv` in `../laddercodec-wt/buildbot/jobs/scr-clipboard/sam_save/` are Sam's save, and no fixture
   holds them. The folder holds a `KEEP` file. Sam decides whether they become a fixture.
