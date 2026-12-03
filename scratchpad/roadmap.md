@@ -397,9 +397,9 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **`-00` in a Copy.** `copy(-00,DS1)` writes `0`. CLICK stores `-0` as `0`, and has not answered `-00`.
 - **`$0d` as a Copy source.** `copy($0d,TXT1)` keeps the lower case. CLICK has not answered whether it stores
   `$0d` or `$0D`.
-- **Hex Copy sources with `E` (Sam).** Sam has ruled that `Eh` and `1Eh` as Copy sources into TXT are to be
-  accepted, in a later branch, and stay refused elsewhere. The code refuses both everywhere, and no other.
-  Every answer here is from CLICK 4.00.
+- **Hex Copy sources with `E` (Sam).** Sam has ruled that `Eh` and `1Eh` as Copy sources into TXT are
+  accepted, and stay refused elsewhere. The code does this. CLICK has not answered a paste into CLICK 3.92, a
+  Copy Binary of either, or a pointer destination. Every answer here is from CLICK 4.00.
   - In the Copy dialog, with TXT as the destination, OK changed each of these to a real. CLICK saved `0.0` for
     `Eh`, `0Eh`, `00Eh`, `000Eh`, `E0h`, `AEh`, `00AEh`, `FEh`, `FFFEh`, `CAFEh` and `BE5h`. It saved `1.0` for
     `1Eh`, `001Eh` and `1AEh`, `2.0` for `2E0h` and `100000.0` for `1E5h`. The runner set the text of the field,
@@ -412,6 +412,10 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   - In a Fill into TXT, CLICK saves `Eh` as `0.0`, and the code refuses `Eh`. CLICK has not answered
     `fill(AEh,TXT1..TXT2)`, which the code refuses with OBJ-023, or `fill(0Eh,TXT1..TXT2)`, which it refuses
     with no id. CLICK has not answered `fill(Eh,DS1..DS2)`, which the code accepts.
+- **Speed on a large project.** On a made-up project of 1,200 rungs on a busy machine, decode took 0.8 s,
+  `csv_rows` one rung at a time 1.7 s, `write_csv` 1.8 s and `read_csv` 0.9 s. 42% of the profiled time was the
+  check that rebuilds each rung from its rows (`_validate_roundtrip`). Keep that check. ClickNick first removes
+  its own repeated calls.
 - **Constants that CLICK 4.00 accepts and CLICK 3.92 refuses (Sam, 2026-12-03).** laddercodec reads and writes
   them, and `find_v4_only()` reports them. A Fill of a hex digit into TXT is the only one known. Sam entered it
   by hand: 4.00 accepts it, and 3.92 refuses it with OBJ-024. By hand, a Copy of `Fh` as text with `$0D`, and a

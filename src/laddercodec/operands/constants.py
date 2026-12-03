@@ -13,7 +13,8 @@ are constants.  It tries these forms in order:
 - Hex: hex digits then ``H``.  A value up to FFFFh is 16-bit.  Above that, hex of at most
   eight digits is 32-bit (:attr:`Constant.wide`), and longer text is no constant.  Hex
   comes before an address, so ``DH``, ``EH`` and ``ABCH`` are hex constants.  A single
-  Copy refuses ``EH`` and ``1EH``.  CLICK's Copy stores them as the reals 0.0 and 1.0.
+  Copy refuses ``EH`` and ``1EH`` into any bank except TXT.  CLICK's Copy dialog stores
+  them as the reals 0.0 and 1.0.
 - Text: ``"..."``.  The value is the text between the outer quotes, as typed (see
   :data:`TEXT_MAX`).  A quote inside it is one character of the text.
 - An address.  An address is no constant, and :func:`classify` returns ``None``.

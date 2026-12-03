@@ -341,10 +341,10 @@ def _source_display(source: str, kind: Kind) -> str:
     return source
 
 
-#: Hex constants that a single Copy refuses, in uppercase, each mapped to the real that
-#: CLICK's dialog saves for it. CLICK's dialog also saves a real for other hex constants
-#: with an E, such as 0EH, AEH and 1E5H into TXT. A paste keeps them as hex. A single Copy
-#: accepts those.
+#: Hex constants that a single Copy refuses into any bank except TXT, in uppercase, each
+#: mapped to the real that CLICK's dialog saves for it. CLICK's dialog also saves a real
+#: for other hex constants with an E, such as 0EH, AEH and 1E5H into TXT. A single Copy
+#: accepts those. A paste into TXT keeps EH, 1EH and the others as hex.
 _REAL_HEX_WORDS = {"EH": "0.0", "1EH": "1.0"}
 
 
@@ -1753,7 +1753,9 @@ class Copy(Instruction, AllowsRefusals):
                 # A single Copy accepts $ and one hex digit as a character code. CLICK
                 # stores it with two digits, so $1 becomes $01.
                 object.__setattr__(self, "source", f"$0{self.source[1]}")
-            elif (why := _real_hex_refusal(self.source)) is not None:
+            elif (why := _real_hex_refusal(self.source)) is not None and (
+                not isinstance(self.dest, str) or bank_prefix(self.dest.upper()) != "TXT"
+            ):
                 check.refuse("source", why, Reason.FORM, code=Code.COPY_HEX_READS_AS_REAL)
             if not is_choice(self.convert, _VALID_CONVERTS):
                 check.refuse(

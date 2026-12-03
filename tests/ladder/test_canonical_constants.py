@@ -16,8 +16,9 @@ from pathlib import Path
 import pytest
 
 from laddercodec import FieldError, Rung, decode, decode_program, encode, read_csv, write_csv
+from laddercodec.codes import Code
 from laddercodec.csv import CSV_HEADER
-from laddercodec.instructions.copy import Copy, Fill
+from laddercodec.instructions.copy import Copy, CopyConvert, Fill
 from laddercodec.instructions.math import Math
 from laddercodec.instructions.raw import _decompose_blob
 from laddercodec.operands.unchecked import refusals
@@ -180,6 +181,68 @@ def test_copy_source_hex_word_read_as_a_real_is_refused(source: str, fix: str) -
     with pytest.raises(FieldError, match=fix) as caught:
         Copy(source, "DH1")
     assert caught.value.field == "Copy.source"
+
+
+@pytest.mark.parametrize("dest", ["TXT1", "TXT[DS1]"])
+@pytest.mark.parametrize("convert", ["to_text", "to_binary"])
+@pytest.mark.parametrize(
+    ("source", "held"),
+    [("Eh", "Eh"), ("EH", "Eh"), ("eh", "Eh"), ("1Eh", "1Eh"), ("1eh", "1Eh")],
+)
+def test_copy_of_a_hex_word_into_txt_stays_hex(
+    source: str, held: str, convert: CopyConvert, dest: str
+) -> None:
+    # A paste into TXT keeps these as hex.
+    copy = Copy(source, dest, convert=convert)
+    assert copy.source == held
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert decode(encode(_rung(copy)))[0].instructions[0] == copy
+
+
+@pytest.mark.parametrize("source", ["Eh", "1Eh"])
+@pytest.mark.parametrize("dest", ["DS1", "DD1", "DF1", "DH1", "DS[DS1]", "Y001", "C1"])
+def test_copy_of_a_hex_word_into_a_register_is_refused(source: str, dest: str) -> None:
+    with pytest.raises(FieldError) as caught:
+        Copy(source, dest)
+    assert Code.COPY_HEX_READS_AS_REAL in [err.code for err in caught.value.errors]
+
+
+@pytest.mark.parametrize("dest", ["TXT0", "TXT1001", "TXT[Y1]", "txt[y1]"])
+def test_copy_of_a_hex_word_into_a_wrong_txt_address_names_only_the_address(dest: str) -> None:
+    with pytest.raises(FieldError) as caught:
+        Copy("Eh", dest, convert="to_text")
+    assert Code.COPY_HEX_READS_AS_REAL not in [err.code for err in caught.value.errors]
+
+
+@pytest.mark.parametrize(("source", "last"), [("Eh", 999), ("1Eh", 998)])
+def test_copy_of_a_hex_word_past_txt1000_is_refused(source: str, last: int) -> None:
+    Copy(source, f"TXT{last}", convert="to_text")
+    with pytest.raises(FieldError, match="OBJ-003"):
+        Copy(source, f"TXT{last + 1}", convert="to_text")
+
+
+@pytest.mark.parametrize("source", ["Eh", "eh", "1Eh"])
+def test_a_stored_hex_word_into_txt_decodes_with_no_warning(source: str) -> None:
+    # Each stored text is the same length as Fh or FFh, so it can replace that text.
+    like = "F" * (len(source) - 1) + "h"
+    built = encode(_rung(Copy(like, "TXT1", convert="to_text")))
+    old = (like + "\0").encode("utf-16-le")
+    assert built.count(old) == 1
+    stored = built.replace(old, (source + "\0").encode("utf-16-le"))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        [rung] = decode(stored)
+    [copy] = [i for i in rung.instructions if isinstance(i, Copy)]
+    assert copy.source == f"{source[:-1].upper()}h"
+    assert encode(rung) == stored
+
+
+def test_a_hex_word_into_txt_is_read_back_from_csv(tmp_path: Path) -> None:
+    copy = Copy("1Eh", "TXT1", convert="to_text", termination_code="$0D")
+    path = tmp_path / "main.csv"
+    write_csv(path, [_rung(copy)])
+    assert copy in read_csv(path)[0].instructions
 
 
 def test_fill_keeps_its_value_as_typed() -> None:
