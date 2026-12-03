@@ -961,8 +961,11 @@ currently emit:
     copies only to DD or CTD.
   - A `copy` source takes a 32-bit integer and unsigned hex up to `FFFFFFFFh`, with at
     most 8 digits above `FFFFh`. A `fill` value takes a 32-bit integer and unsigned hex
-    up to `FFFFh`. A `fill` into TXT takes an integer or hex constant of one character
-    (`5`) and a real (`1.5`). It rejects `-5`, `123` and `10h`.
+    up to `FFFFh`. A `fill` into TXT takes an integer or hex constant of one digit
+    (`5` or `Fh`) and a real (`1.5`). It rejects `-5`, `123`, `10h` and `Eh`.
+    CLICK's dialog saves `Eh` there as the real `0.0`. A lowercase digit is written in
+    uppercase (`fh` is `Fh`). CLICK 4.00 accepts a hex digit there, and CLICK 3.92 refuses
+    it, so [`find_v4_only()`](decoding.md#check-for-click-v4-instructions) reports it.
   - A `search` value takes a 32-bit integer and unsigned hex up to `FFFFh` (`+1h` is
     rejected).
 - A single `copy` source and a `math` constant are written as CLICK stores them,
@@ -1173,8 +1176,12 @@ currently emit:
     - an integer constant outside int16 into DF
     - a pointer on either side of any of these (`copy(DF[DS1],CTD1,convert=to_binary)`)
   - `convert=to_binary(termination_code=$XX)` gives a Copy Binary into TXT a termination
-    code. It is accepted for a number register other than DF. `none` is accepted and
-    writes plain `to_binary`. Any other keyword raises `FieldError`.
+    code. It is accepted for a number register other than DF, and for an integer or hex
+    constant. `none` is accepted and writes plain `to_binary`. Any other keyword raises
+    `FieldError`.
+  - CLICK counts one TXT register for each character of an integer or hex constant, for
+    `to_binary` as for `to_text`. If the last of them is past TXT1000, the `copy` raises
+    `AddressError`. For example, `copy(10h,TXT1000,convert=to_binary)` ends in TXT1002.
   - A termination code is `none`, `0`, or `$` and two hex digits (`$0D`). Anything
     else, `$D` included, raises `FieldError`.
   - `convert=to_text(exponential=<0|1>,termination_code=<none|$XX>)` for a DF address
@@ -1190,10 +1197,11 @@ currently emit:
   `copy(TXT1,TXT21,termination_code=$0D)`, and for a range
   `blockcopy(TXT1..TXT2,TXT11..TXT12,termination_code=$0D)`.
   - Quoted text copied to TXT takes one the same way: `copy("AB",TXT1,termination_code=$0D)`.
-    A decimal integer or a real copied to TXT takes one inside `to_text(...)`:
-    `copy(5,TXT1,convert=to_text(suppress_zero=1,termination_code=$0D))`. The code adds
-    no TXT register to the end that the constant fills. A hex constant or a `$hh` code
-    with a code raises `FieldError`.
+    A number constant copied to TXT takes one inside `to_text(...)`:
+    `copy(5,TXT1,convert=to_text(suppress_zero=1,termination_code=$0D))`. An integer or
+    hex constant also takes one inside `to_binary(...)`. The code adds no TXT register to
+    the end that CLICK counts for the constant. A `$hh` code with a termination
+    code raises `FieldError`.
   - `none`, `0` or no keyword means no code, and any copy takes that.
   - A code for any other copy raises `FieldError`. So does a code beside a
     `convert=` kwarg. Inside `to_binary(...)` or `to_text(...)`, it is the converter's

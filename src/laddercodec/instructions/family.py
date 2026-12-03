@@ -40,6 +40,10 @@ AfFromTagsParser = Callable[
     Instruction | None,
 ]
 
+#: A hook that returns a blob's tags without each flag that the clipboard stores empty and
+#: that the family reads as clear. The last argument holds the tags of the empty flags.
+AfWithoutEmptyFlags = Callable[[str, int, dict[int, str], frozenset[int]], dict[int, str]]
+
 #: A hook that returns the cell kwargs (``visual_rows``, ``sub_rows``) of a box from its
 #: blob alone: its class name, type code and tags. It returns None when the box is not of
 #: the family, or when the blob does not hold enough to give the box's height.
@@ -98,3 +102,10 @@ class AfInstructionFamilySpec:
     #: cell header from CLICK, such as one read from CSV. A family whose height comes
     #: from its pin rows leaves it None.
     cell_params_from_tags: AfCellParamsFromTags | None = None
+    #: A hook like ``from_tags`` that also builds an instruction from tags that
+    #: ``from_tags`` leaves raw. ``decode_program`` reads only the list of tags from the
+    #: blob that the instruction builds, and writes the stored values over it.
+    form_from_tags: AfFromTagsParser | None = None
+    #: A hook that ``from_tags_af`` runs on the tags of a clipboard blob before
+    #: ``from_tags``. Without it, a flag stored empty reads as set.
+    without_empty_flags: AfWithoutEmptyFlags | None = None

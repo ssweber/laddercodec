@@ -1,4 +1,4 @@
-"""find_v4_only() and is_v4_only() flag exactly the instructions that an older CLICK mangles."""
+"""find_v4_only() and is_v4_only() flag exactly the instructions that need CLICK v4."""
 
 from __future__ import annotations
 
@@ -6,10 +6,14 @@ from pathlib import Path
 
 import pytest
 
-from laddercodec import Break, Continue, Math, find_v4_only, is_v4_only
+from laddercodec import Break, Continue, Copy, Fill, Math, find_v4_only, is_v4_only
+from laddercodec.binary_helpers import _build_blob
 from laddercodec.decode import Rung, decode
+from laddercodec.encode import encode
+from laddercodec.instructions import parse_af_blob
+from laddercodec.instructions.copy import _COPY_TAGS
 from laddercodec.instructions.raw import RawInstruction
-from laddercodec.operands.unchecked import refusals
+from laddercodec.operands.unchecked import refusals, unchecked
 
 FIXTURES = Path(__file__).parent / "fixtures"
 V3_BINS = sorted(
@@ -118,3 +122,109 @@ def test_single_rung_and_loop_exits() -> None:
     rung = Rung(conditions=[["-"] * 31], instructions=[Break()], comment=None)
     assert find_v4_only(rung) == [(0, Break())]
     assert is_v4_only(Continue())
+
+
+@pytest.mark.parametrize("value", ["0h", "9h", "Ah", "Fh", "fh", "FH"])
+def test_a_fill_of_a_hex_digit_into_txt_is_v4_only(value: str) -> None:
+    """CLICK 4.00's dialog accepts it, and CLICK 3.92's dialog refuses it with OBJ-024."""
+    fill = Fill(value, "TXT1", "TXT4")
+    assert is_v4_only(fill)
+    assert is_v4_only(parse_af_blob(fill.build_blob()))
+    rung = Rung(conditions=[["-"] * 31], instructions=[fill], comment=None)
+    assert find_v4_only(rung) == [(0, fill)]
+
+
+@pytest.mark.parametrize(
+    "fill",
+    [
+        Fill("5", "TXT1", "TXT4"),
+        Fill("0.0", "TXT1", "TXT4"),
+        Fill('"F"', "TXT1", "TXT4"),
+        Fill('"h"', "TXT1", "TXT4"),
+        Fill("$46", "TXT1", "TXT4"),
+        Fill("TXT9", "TXT1", "TXT4"),
+        Fill("Fh", "DS1", "DS4"),
+        Fill("Fh", "DH1", "DH4"),
+        Fill("FFFFh", "DD1", "DD4"),
+        # the constructor refuses these two, so the check says nothing about them
+        Fill("Eh", "TXT1", "TXT4", allow=["copy-hex-reads-as-real"]),
+        Fill("10h", "TXT1", "TXT4", allow=["constant-out-of-range"]),
+    ],
+    ids=lambda fill: fill.to_csv(),
+)
+def test_any_other_fill_is_not_v4_only(fill: Fill) -> None:
+    assert not is_v4_only(fill)
+
+
+@pytest.mark.parametrize("value", ["fh", "Fh", "0h"])
+@pytest.mark.parametrize(
+    ("start", "end"), [("TXT1", "TXT1"), ("TXT4", "TXT1"), ("TXT999", "TXT1001")]
+)
+def test_a_fill_of_a_hex_digit_counts_when_its_range_is_refused(
+    value: str, start: str, end: str
+) -> None:
+    """The value is not refused, so an older CLICK still refuses it."""
+    with unchecked():
+        fill = Fill(value, start, end)
+    assert refusals(fill)
+    assert is_v4_only(fill)
+
+
+@pytest.mark.parametrize("value", ["Eh", "10h", 5, None])
+@pytest.mark.parametrize("start", ["TXT1", "TXT1001"])
+def test_a_fill_of_a_refused_value_is_not_v4_only(value: str, start: str) -> None:
+    with unchecked():
+        fill = Fill(value, start, "TXT1002")
+    assert not is_v4_only(fill)
+
+
+def _raw_fill(value: str, dest: str, kind: str = "2", code: int = 0x2721) -> RawInstruction:
+    """Return a raw Fill that stores the termination code $0D, which Fill can't hold."""
+    values = {
+        0x6074: value, 0x6076: dest, 0x6077: "TXT4", 0x2223: kind, 0x3218: "8976",
+        0x1221: "-1", 0x3216: "13",
+    }  # fmt: skip
+    blob = _build_blob("Copy", code, _COPY_TAGS, [values.get(tag, "") for tag in _COPY_TAGS])
+    assert parse_af_blob(blob) is None
+    return RawInstruction("Copy", blob)
+
+
+@pytest.mark.parametrize("value", ["Fh", "fH", "0h"])
+def test_a_raw_fill_of_a_hex_digit_into_txt_is_v4_only(value: str) -> None:
+    raw = _raw_fill(value, "TXT1")
+    assert is_v4_only(raw)
+    rung = Rung(conditions=[["-"] * 31], instructions=[raw], comment=None)
+    assert find_v4_only(decode(encode(rung)))
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        _raw_fill("5", "TXT1"),
+        _raw_fill('"F"', "TXT1"),
+        _raw_fill("Eh", "TXT1"),
+        _raw_fill("10h", "TXT1"),
+        _raw_fill("Fh", "DS1"),
+        _raw_fill("Fh", "TXT1", kind="abc"),
+        RawInstruction("Copy", b"\x00"),
+        RawInstruction("Copy", b""),
+        RawInstruction("Copy", "Copy".encode("utf-16-le") + b"\x00\x00"),
+        RawInstruction("Copy", Math("DS1 + 1", "DS2").build_blob()),
+    ],
+)
+def test_any_other_raw_copy_is_not_v4_only(raw: RawInstruction) -> None:
+    assert not is_v4_only(raw)
+
+
+@pytest.mark.parametrize(
+    "copy",
+    [
+        Copy("Fh", "TXT1", convert="to_text", suppress_zero=True),
+        Copy("Fh", "TXT1", convert="to_text", termination_code="$0D"),
+        Copy("Fh", "TXT1", convert="to_binary"),
+        Copy("15", "TXT1", convert="to_binary", termination_code="$0D"),
+    ],
+    ids=lambda copy: copy.to_csv(),
+)
+def test_a_copy_of_a_number_into_txt_is_not_v4_only(copy: Copy) -> None:
+    assert not is_v4_only(copy)

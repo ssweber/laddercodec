@@ -381,8 +381,8 @@ A marker never reaches CLICK. `encode()` refuses it, and `check()` reports it as
 
 ## Check for CLICK v4 instructions
 
-A pre-v4 CLICK pastes v4 rungs without complaint and then changes them. Break and
-Continue come back as plain Next, which closes the loop early. Check before
+A pre-v4 CLICK pastes most v4 instructions without complaint and then changes them.
+Break and Continue come back as plain Next, which closes the loop early. Check before
 pasting into a pre-v4 CLICK:
 
 ```python
@@ -399,6 +399,8 @@ for index, instruction in find_v4_only(rungs):
 - a time `Drum` with a duration from a register
 - `Math` using MAX, MIN, MDN, AVG, ABS, RAND, SUM over a bit range, or ranges past
   500 interior addresses
+- `Fill` of a hex digit into TXT, such as `fill(Fh,TXT1..TXT4)`. CLICK 3.92's Fill dialog
+  refuses it with OBJ-024.
 
 `is_v4_only()` checks a single instruction.
 

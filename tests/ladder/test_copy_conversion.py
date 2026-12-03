@@ -389,6 +389,7 @@ def test_a_hex_constant_above_ffffh_into_df_is_refused(destination: str) -> None
         ("1.5", "TXT3", "1", False),  # a real's end with an integer's type
         ("-5", "TXT2", "2", True),  # zeros kept
         ("-5", "TXT2", "0", False),
+        ("1.5", "TXT3", "8", False),  # a real has no Copy Binary into TXT
         ("5", "TXT1", "1", False),  # one character has no end
     ],
 )

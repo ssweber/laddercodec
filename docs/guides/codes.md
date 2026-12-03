@@ -81,8 +81,8 @@ Copy, Block Copy, Fill, Pack and Unpack.
 | `constant-into-bit` | A single Copy of a constant into a bit address. | OBJ-004, OBJ-024 |
 | `copy-converter-bank` | A converter the source and destination kinds don't offer. |  |
 | `copy-txt-needs-convert` | A single Copy between TXT and a number, or a Block Copy from TXT into numbers, with no converter. |  |
-| `copy-hex-reads-as-real` | A Copy source `EH` or `1EH`. CLICK reads either one as a real. |  |
-| `text-past-bank` | Text a Copy writes that runs past TXT1000. | OBJ-003 |
+| `copy-hex-reads-as-real` | A Copy source `EH` or `1EH`, or a Fill of `EH` into TXT. CLICK reads each as a real. |  |
+| `text-past-bank` | Text a Copy writes that runs past TXT1000, or a Copy Binary of a constant whose end is past it. | OBJ-003 |
 | `block-copy-end-mismatch` | A Block Copy `dest_end` that is not where the copy ends. |  |
 | `pack-kind-mismatch` | A Pack or Unpack kind (bits, words or text) that doesn't match the bank. |  |
 | `pack-too-many` | A Pack source or Unpack destination past its count limit. | OBJ-003, OBJ-027, OBJ-032, OBJ-039, OBJ-040, OBJ-041, OBJ-042 |

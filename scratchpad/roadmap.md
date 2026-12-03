@@ -38,12 +38,8 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.6.1 is out.** It was released on 2026-11-29.
-
-**Before the 0.7.0 tag.** 0.7.0 is prepared, and its CHANGELOG section is dated 2026-12-02. AGENTS.md and the
-BOB profile now name v0.7.0 as the release that CHANGELOG entries are stated against. Sam tags v0.7.0 on the
-merged commit. Until he does, `git show v0.7.0:<path>` fails, so read `v0.6.1` instead. ClickNick's stripped
-export waits for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
+**0.7.0 is out.** It was released on 2026-12-02. CHANGELOG entries are stated against it. ClickNick's
+stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
 **After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
 needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
@@ -68,11 +64,9 @@ is left.
 
 The question for Sam about a rung of wires alone (`read_csv` returns it as drawn, with no `NOP`) is on the shelf.
 
-**Waiting on Sam (asked 2026-11-28): local paths in the fixtures.** 322 tracked `.bin`, `.tmp` and `.scr`
-fixtures hold a `C:\Users\<name>\...` path, which names a Windows user. 321 of them name one user, and one
-names another. 63 fixtures also hold, after the rung, bytes of folder names from the machine that saved them.
-Sam decides whether a branch scrubs them. Until he does, nobody changes them. The path in the scaffold resource
-is settled (Settled).
+**Settled by Sam (2026-12-03): local paths in the fixtures.** Folder paths, the name Sam and any `sswe*` name
+may stay in the fixtures, and in new captures. They are already public. Nobody scrubs the old files, and nobody
+asks Sam about this again. The PLC's IP address and Sam's work programs still stay out of the repo.
 
 ## 1. The field error's follow-ups (nothing, except where marked Sam)
 
@@ -365,9 +359,9 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   refused with no id, and CLICK has not answered them.
 - **A Fill range in two banks.** `fill(0,DS1..TXT1)` and `fill(0,DS1..C1)` get no id. CLICK answers OBJ-008, or
   OBJ-004 for a range from SD and OBJ-024 for one from TXT.
-- **A Fill into TXT of a number of more than one character.** `fill(+5,TXT1..TXT2)`, a leading zero, `-0` and a
-  one-digit hex constant get no id, and have no answer. Quoted text of several characters gets no id either, and
-  CLICK answers it with OBJ-023.
+- **A Fill into TXT of a number of more than one character.** `fill(+5,TXT1..TXT2)`, a decimal with a leading
+  zero, `-0` and a hex constant of only zeros (`00h`) get no id, and have no answer. Quoted text of several
+  characters gets no id either, and CLICK answers it with OBJ-023.
 - **A Receive into TXT from an even start.** `receive(..., dest=TXT2..TXT3)` is accepted. A Send refuses such a
   start with OBJ-028.
 - **A Block Copy source across two X/Y modules.** `blockcopy(X015..X102,C1..C4)` gets no id. CLICK answers a Pack
@@ -403,8 +397,28 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **`-00` in a Copy.** `copy(-00,DS1)` writes `0`. CLICK stores `-0` as `0`, and has not answered `-00`.
 - **`$0d` as a Copy source.** `copy($0d,TXT1)` keeps the lower case. CLICK has not answered whether it stores
   `$0d` or `$0D`.
-- **Hex Copy sources with `E`.** `copy(0EH,DS1)`, `01EH`, `E0H`, `EEH` and `1E3H` read as hex. CLICK stores `EH`
-  and `1Eh` as reals, so these may be reals too. The code refuses only `EH` and `1EH`.
+- **Hex Copy sources with `E` (Sam).** Sam has ruled that `Eh` and `1Eh` as Copy sources into TXT are to be
+  accepted, in a later branch, and stay refused elsewhere. The code refuses both everywhere, and no other.
+  Every answer here is from CLICK 4.00.
+  - In the Copy dialog, with TXT as the destination, OK changed each of these to a real. CLICK saved `0.0` for
+    `Eh`, `0Eh`, `00Eh`, `000Eh`, `E0h`, `AEh`, `00AEh`, `FEh`, `FFFEh`, `CAFEh` and `BE5h`. It saved `1.0` for
+    `1Eh`, `001Eh` and `1AEh`, `2.0` for `2E0h` and `100000.0` for `1E5h`. The runner set the text of the field,
+    and nobody typed it. A run that sent `Eh` and `AEh` one character at a time also saved `0.0`.
+  - Pasted, `Eh`, `1Eh`, `0Eh`, `AEh` and `00AEh` stayed hex. CLICK saved the text unchanged, and the PLC wrote
+    the hex digits. `000Eh`, `001Eh`, `01Eh`, `1E5h`, `01E5h`, `E0h`, `00E0h`, `2E0h`, `02E0h`, `1AEh`, `CAFEh`
+    and `FFFEh` stayed hex when pasted from laddercodec's encoding.
+  - Pasted `Eh`, `0Eh`, `AEh` and `00AEh` also stayed hex after their dialog was reopened and OK was pressed
+    with no edit.
+  - In a Fill into TXT, CLICK saves `Eh` as `0.0`, and the code refuses `Eh`. CLICK has not answered
+    `fill(AEh,TXT1..TXT2)`, which the code refuses with OBJ-023, or `fill(0Eh,TXT1..TXT2)`, which it refuses
+    with no id. CLICK has not answered `fill(Eh,DS1..DS2)`, which the code accepts.
+- **Constants that CLICK 4.00 accepts and CLICK 3.92 refuses (Sam, 2026-12-03).** laddercodec reads and writes
+  them, and `find_v4_only()` reports them. A Fill of a hex digit into TXT is the only one known. Sam entered it
+  by hand: 4.00 accepts it, and 3.92 refuses it with OBJ-024. By hand, a Copy of `Fh` as text with `$0D`, and a
+  Copy Binary of `Fh` and of `15` with `$0D`, work the same in both. CLICK 3.92 has not answered these three:
+  - a Copy Binary of a number constant into TXT with no termination code
+  - a Copy Binary whose end is past TXT1000, which 4.00 refuses with OBJ-003
+  - a paste of a Fill of a hex digit into TXT
 - **Typed `1E3h` in a hex Math.** `math(1E3h,DH1,mode=hex)` is accepted. CLICK's dialog has not answered it.
 - **The id of `MAX ( DS1 , DS2 )`.** `math(MAX ( DS1 , DS2 ),DS3,mode=decimal)` is refused with no id.
 - **Reals that the Copy and Math grids answered.** CLICK has answered these forms. `math(1E5,DF1,mode=decimal)`

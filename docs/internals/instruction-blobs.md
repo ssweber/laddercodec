@@ -146,8 +146,9 @@ v4 adds it.
 ## Single Copy conversion type
 
 A single Copy (class `Copy`, type 0x2721, `0x2223` = 0) holds its conversion in tag
-`0x2227` and, for text into TXT, the last TXT the text fills in tag `0x6077`. Source:
-`copy.py`.
+`0x2227`. If the source is quoted text or a number constant of two or more characters, and
+the destination is a TXT address, tag `0x6077` holds the last TXT that CLICK counts for the
+source. Source file: `copy.py`.
 
 | `0x2227` | Copy |
 |---|---|
@@ -204,8 +205,14 @@ One character (`5`) and a pointer (`TXT[DS1]`) have no end, as for quoted text. 
 TXT1000 is refused (OBJ-003), as for quoted text. For example, `-5` into TXT1000 would end
 in TXT1001.
 
-The type is `1` or `2` for an integer or hex constant. It is `3` (real numbering) or `4`
-(exponential numbering, with `0x2206` = 1) for a real. `1.5` into TXT1 ends in TXT3 either
+CLICK saves the same end for a Copy Binary (type `8`, `0x2206` = 2) of an integer or hex
+constant: `15` and `Fh` into TXT1 end in TXT2. A termination code adds nothing to the end.
+CLICK refuses an end past TXT1000 here too (OBJ-003): `10h` into TXT1000 would end in
+TXT1002. Decode reads a Copy Binary with its end or with none. Captures:
+`tests/fixtures/v4_captures/copy_number_txt/`.
+
+As text, the type is `1` or `2` for an integer or hex constant. It is `3` (real numbering)
+or `4` (exponential numbering, with `0x2206` = 1) for a real. `1.5` into TXT1 ends in TXT3 either
 way, and `3.402823E+38` ends in TXT12. `123` into TXT1 with zeros kept saves type `2`,
 `0x2206` = 1 and end TXT3. The encoder writes the same. Decode reads a number with its end
 or with none.
@@ -227,12 +234,13 @@ For TXT copied to TXT, the dialog offers a termination code alone. Tag `0x1221` 
 and `0x3216` is the code in decimal (`$0D` is `13`). The clipboard holds `0x3216` = `0` for
 `$00`. The program file leaves `0x3216` out, and decode reads a set flag with no `0x3216` as
 `$00`. A Block Copy (`0x2223` = 1) of TXT into TXT holds its code in the same two tags. So
-does a single Copy of quoted text, a decimal integer or a real into TXT (`0x1221` = -1,
+does a single Copy of quoted text or a number constant into TXT (`0x1221` = -1,
 `0x3216` = `13` for `$0D`). Its end `0x6077` counts only the constant's characters.
 
 CLICK v4 sets the text flag `0x1201` on every Copy it saves, and ignores it on load. The
 encoder sets it for a termination code and for a single Copy of a text constant. The
-encoder writes `0` in every Fill. CLICK v4's clipboard holds `-1` in a Fill of text. Captures:
+encoder writes `0` in every Fill. CLICK v4's clipboard holds `-1` in a Fill of text. A Fill
+with the flag `0x1221` set stays raw, because `Fill` has no termination code. Captures:
 `tests/fixtures/v4_captures/copy_txt/` and `tests/fixtures/v4_captures/text_fill_euro.bin`.
 
 Quoted text keeps its characters as typed. It can be any 16-bit character except NUL and a

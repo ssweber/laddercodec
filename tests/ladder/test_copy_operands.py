@@ -466,7 +466,10 @@ _FILL_VALUE_REFUSED = [
     ("-5", "TXT2", "TXT5", r"takes one \(OBJ-023\)\. Write one character"),
     ("123", "TXT2", "TXT5", r"takes one \(OBJ-023\)\. Write one character"),
     ("10h", "TXT2", "TXT5", r"takes one \(OBJ-023\)\. Write one character"),
-    ("5h", "TXT2", "TXT5", r"takes one\. Write one character"),
+    ("000Fh", "TXT2", "TXT5", r"takes one \(OBJ-023\)\. Write one character"),
+    ("0Eh", "TXT2", "TXT5", r"takes one\. Write one character"),
+    ("Eh", "TXT2", "TXT5", "reads it as the real 0.0"),
+    ("eH", "TXT2", "TXT5", "reads it as the real 0.0"),
     ("+5", "TXT2", "TXT5", r"takes one\. Write one character"),
     ("05", "TXT2", "TXT5", r"takes one\. Write one character"),
     ("FFFFh", "TXT2", "TXT5", r"takes one \(OBJ-023\)\. Write one character"),
@@ -479,6 +482,16 @@ def test_fill_value_refuses_what_the_constant_check_refuses(
 ) -> None:
     with pytest.raises(FieldError, match=rf"^Fill.value: .* {message}"):
         Fill(value, start, end)
+
+
+@pytest.mark.parametrize(
+    ("value", "saved"),
+    [("0h", "0h"), ("5h", "5h"), ("Ah", "Ah"), ("Fh", "Fh"), ("fh", "Fh"), ("fH", "Fh")],
+)
+def test_a_fill_into_txt_takes_one_hex_digit(value: str, saved: str) -> None:
+    fill = Fill(value, "TXT2", "TXT5")
+    assert fill.value == saved
+    assert parse_af_blob(fill.build_blob()) == fill
 
 
 @pytest.mark.parametrize(
@@ -810,21 +823,24 @@ def test_copy_csv_paths_agree(tmp_path: Path) -> None:
 
 def test_termination_code_needs_a_copy_into_txt() -> None:
     """A termination code needs a copy into TXT: of a number register copied to text, of a
-    TXT register, of a decimal integer or real constant copied to text, or of quoted text."""
+    TXT register, of a number constant copied to text, of an integer or hex constant copied
+    as binary, or of quoted text."""
     Copy("DS1", "TXT1", convert="to_text", termination_code="$0D")
     Copy("DS1", "TXT1", convert="to_binary", termination_code="$0D")
     Copy("TXT1", "TXT2", termination_code="$0D")
     Copy("5", "TXT1", convert="to_text", termination_code="$0D")
     Copy("1.5", "TXT1", convert="to_text", termination_code="$0D")
+    Copy("FFh", "TXT1", convert="to_text", termination_code="$0D")
+    Copy("FFh", "TXT1", convert="to_binary", termination_code="$0D")
+    Copy("5", "TXT1", convert="to_binary", termination_code="$0D")
     Copy('"AB"', "TXT1", termination_code="$0D")
     for source, destination, fmt in [
         ("DS1", "DD1", None),
         ("TXT1", "DF1", None),
         ("TXT1", "DS1", "to_value"),
         ("DD1", "DF1", "to_binary"),
-        ("5", "TXT1", "to_binary"),
-        # What CLICK saves for these with a termination code is not known.
-        ("FFh", "TXT1", "to_text"),
+        ("65536", "DF1", "to_binary"),
+        # What CLICK saves for a $hh code with a termination code is not known.
         ("$41", "TXT1", None),
     ]:
         with pytest.raises(FieldError, match=r"Copy.termination_code: '\$0D'"):
