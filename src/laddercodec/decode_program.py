@@ -580,11 +580,12 @@ def _af_form(entry: _ScrEntry) -> Instruction | None:
     from .instructions import AF_FAMILY_SPECS
 
     for spec in AF_FAMILY_SPECS:
-        if spec.from_tags is None:
+        form_from_tags = spec.form_from_tags or spec.from_tags
+        if form_from_tags is None:
             continue
         try:
             with unchecked():
-                built = spec.from_tags(
+                built = form_from_tags(
                     entry.class_name,
                     entry.type_code,
                     entry.tags,

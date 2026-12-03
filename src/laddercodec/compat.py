@@ -27,7 +27,6 @@ from .instructions.math import (
 from .instructions.out_variant import OutVariant
 from .instructions.raw import RawInstruction
 from .operands.address import bank_prefix
-from .operands.unchecked import refusals
 
 if TYPE_CHECKING:
     from .decode import Rung
@@ -35,6 +34,10 @@ if TYPE_CHECKING:
 #: Math functions added in CLICK v4.  SUM is older, but SUM over a range of bits needs v4.
 _V4_MATH_RE = re.compile(r"\b(?:MAX|MIN|MDN|AVG|ABS|RAND)\s*\(")
 _V4_BIT_SUM_RE = re.compile(r"\bSUM\s*\(\s*(?:X|Y|C|T|CT|SC)[0-9]+\s*:")
+
+
+#: A hex constant of one digit that a Fill into TXT accepts.  It refuses Eh.
+_HEX_DIGIT_RE = re.compile(r"[0-9A-DFa-df][Hh]")
 
 
 def is_v4_only(instruction: object) -> bool:
@@ -50,12 +53,11 @@ def is_v4_only(instruction: object) -> bool:
         # Time & Event drums are v4, and so are time drum durations read from a register.
         return instruction.v4_blob
     if isinstance(instruction, Fill):
-        # A Fill into TXT that holds no refusal has one hex digit.  Only a hex constant
-        # ends in h: text ends in a quote, and an address in a digit or a u.
+        # A Fill whose range is refused counts too.  Its value is the same.
         return (
-            instruction.value.endswith("h")
+            isinstance(instruction.value, str)
+            and _HEX_DIGIT_RE.fullmatch(instruction.value) is not None
             and bank_prefix(instruction.dest_start) == "TXT"
-            and not refusals(instruction)
         )
     if isinstance(instruction, Math):
         expression = instruction.expression

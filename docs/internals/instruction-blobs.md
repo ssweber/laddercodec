@@ -239,7 +239,8 @@ does a single Copy of quoted text or a number constant into TXT (`0x1221` = -1,
 
 CLICK v4 sets the text flag `0x1201` on every Copy it saves, and ignores it on load. The
 encoder sets it for a termination code and for a single Copy of a text constant. The
-encoder writes `0` in every Fill. CLICK v4's clipboard holds `-1` in a Fill of text. Captures:
+encoder writes `0` in every Fill. CLICK v4's clipboard holds `-1` in a Fill of text. A Fill
+with the flag `0x1221` set stays raw, because `Fill` has no termination code. Captures:
 `tests/fixtures/v4_captures/copy_txt/` and `tests/fixtures/v4_captures/text_fill_euro.bin`.
 
 Quoted text keeps its characters as typed. It can be any 16-bit character except NUL and a

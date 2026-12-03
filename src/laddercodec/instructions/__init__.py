@@ -338,6 +338,7 @@ def parse_af_blob(raw: bytes) -> Instruction | None:
     except (ValueError, struct.error):
         return None
     tags, variant_u16, variant_string = _fields_to_tag_dicts(fields)
+    tags = copy_mod.clear_empty_fill_code(class_name, fields, tags)
     built = from_tags_af(class_name, type_marker, tags, variant_u16, variant_string)
     parsed = _with_pin_rows(built, extra)
     if parsed is None:

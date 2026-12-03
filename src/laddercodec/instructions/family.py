@@ -98,3 +98,7 @@ class AfInstructionFamilySpec:
     #: cell header from CLICK, such as one read from CSV. A family whose height comes
     #: from its pin rows leaves it None.
     cell_params_from_tags: AfCellParamsFromTags | None = None
+    #: A hook like ``from_tags`` that also builds an instruction from tags that
+    #: ``from_tags`` leaves raw. ``decode_program`` reads only the list of tags from the
+    #: blob that the instruction builds, and writes the stored values over it.
+    form_from_tags: AfFromTagsParser | None = None

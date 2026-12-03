@@ -340,9 +340,10 @@ def _source_display(source: str, kind: Kind) -> str:
     return source
 
 
-#: Hex constants that a single Copy reads as a real, in uppercase, each mapped to the real
-#: that CLICK stores for it. It is not known whether CLICK reads any other hex constant
-#: with an E (0EH, 01EH, E0H) as a real.
+#: Hex constants that a single Copy refuses, in uppercase, each mapped to the real that
+#: CLICK's dialog saves for it. CLICK's dialog also saves a real for other hex constants
+#: with an E, such as 0EH, AEH and 1E5H into TXT. A paste keeps them as hex. A single Copy
+#: accepts those.
 _REAL_HEX_WORDS = {"EH": "0.0", "1EH": "1.0"}
 
 
@@ -1443,16 +1444,17 @@ def _fill_txt_number_id(value: str, const: Constant) -> str | None:
 
     CLICK refuses three shapes with OBJ-023: a negative integer (``-5``), an integer of
     several digits (``123``) and a hex constant of several digits (``FFh``, ``000Fh``). A
-    ``+``, a decimal leading zero, ``-0`` and a hex constant that has a leading zero and
-    an ``E`` (``0Eh``) get no id.
+    ``+``, a decimal leading zero and ``-0`` get no id. A hex constant that has a leading
+    zero gets no id if it holds an ``E`` (``0Eh``) or only zeros (``00h``).
     """
     digits = value.removeprefix("-")
+    zero = digits.startswith("0")
     if const.kind is Kind.HEX:
         digits = digits[:-1]
         several = len(digits) > 1
+        zero = zero and ("E" in digits.upper() or not digits.strip("0"))
     else:
         several = len(digits) > 1 or value.startswith("-")
-    zero = digits.startswith("0") and (const.kind is not Kind.HEX or "E" in digits.upper())
     if value.startswith("+") or zero or not several:
         return None
     return "OBJ-023"
@@ -3006,14 +3008,61 @@ def from_tags(
     variant_string_tags: dict[int, dict[int, str]] | None = None,
 ) -> Copy | BlockCopy | Fill | Pack | Unpack | None:
     """Construct a Copy-family instruction from tag data (shared by both decoders)."""
+    if _is_fill(tags) and tag_flag(tags, 0x1221):
+        # A Fill has no field for a termination code. Return None so that the blob stays
+        # raw() and keeps its code.
+        return None
     built = _from_tags(class_name, type_code, tags)
-    if built is not None and _read_destination(tags) != tag_value(tags, 0x6076):
+    if built is None:
+        return None
+    if _read_destination(tags) != tag_value(tags, 0x6076) or (
+        isinstance(built, Fill) and built.value != tag_value(tags, 0x6074)
+    ):
         # The destination was read in a different form from the stored text: without a
-        # space at its edge, or in display form. Mark the instruction so that, while it is
-        # unchanged, it encodes as the bytes CLICK stored, with the space and the text as
-        # typed.
+        # space at its edge, or in display form. Or the hex digit of a Fill was read in
+        # uppercase. Mark the instruction so that, while it is unchanged, it encodes as
+        # the bytes CLICK stored, with the space and the text as typed.
         read_in_another_form(built)
     return built
+
+
+def form_from_tags(
+    class_name: str,
+    type_code: int,
+    tags: dict[int, str],
+    variant_u16_tags: dict[int, dict[int, int]] | None = None,
+    variant_string_tags: dict[int, dict[int, str]] | None = None,
+) -> Copy | BlockCopy | Fill | Pack | Unpack | None:
+    """Construct the instruction whose blob lists every tag of a Copy-family entry.
+
+    A program file leaves out default tags, and the clipboard form of an entry that stays
+    raw needs them. This differs from :func:`from_tags` only for a Fill that has a
+    termination code: it builds the Fill without the code.
+    """
+    if _is_fill(tags):
+        tags = {tag: value for tag, value in tags.items() if tag != 0x1221}
+    return from_tags(class_name, type_code, tags, variant_u16_tags, variant_string_tags)
+
+
+def clear_empty_fill_code(
+    class_name: str, fields: Sequence[tuple[int, bytes, str]], tags: dict[int, str]
+) -> dict[int, str]:
+    """Return *tags* without the termination flag of a clipboard Fill, if the flag is stored
+    empty and the blob holds no code. Return *tags* itself for any other blob.
+
+    CLICK runs an empty flag as clear. In *tags* an empty flag looks the same as a set one,
+    so *fields*, the fields of the blob, show which it is.
+    """
+    if class_name != "Copy" or not _is_fill(tags) or tag_value(tags, 0x3216) not in ("", "0"):
+        return tags
+    if not any(tag == 0x1221 and value == "" for tag, _sentinel, value in fields):
+        return tags
+    return {tag: value for tag, value in tags.items() if tag != 0x1221}
+
+
+def _is_fill(tags: dict[int, str]) -> bool:
+    """Return whether the blob is a Fill."""
+    return tag_int(tags, 0x2223) == 2
 
 
 def _edge_trimmed(tags: dict[int, str]) -> bool:
@@ -3372,6 +3421,7 @@ SPEC = AfInstructionFamilySpec(
     instruction_types=(Copy, BlockCopy, Fill, Pack, Unpack),
     binary_class_names=("Copy",),
     from_tags=from_tags,
+    form_from_tags=form_from_tags,
     csv_names=(
         "copy",
         "blockcopy",

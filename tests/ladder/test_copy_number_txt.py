@@ -5,6 +5,7 @@ The captures are in ``tests/fixtures/v4_captures/copy_number_txt/``.
 
 from __future__ import annotations
 
+import struct
 import warnings
 from pathlib import Path
 
@@ -22,8 +23,13 @@ from laddercodec import (
     decode,
     decode_program,
     encode,
+    read_csv,
+    replace,
+    write_csv,
 )
-from laddercodec.instructions import parse_af_blob
+from laddercodec.binary_helpers import _build_blob
+from laddercodec.instructions import RawInstruction, parse_af_blob
+from laddercodec.instructions.copy import _COPY_TAGS
 from laddercodec.instructions.raw import _decompose_blob
 from laddercodec.operands.unchecked import refusals, unchecked
 
@@ -182,3 +188,164 @@ def test_a_fill_of_eh_into_txt_is_refused_as_a_real() -> None:
     )
     assert Fill('"E"', "TXT1", "TXT4").value == '"E"'
     assert Fill("0.0", "TXT1", "TXT4").value == "0.0"
+
+
+def _fill_blob(value: str, stored: dict[int, str] | None = None) -> bytes:
+    """Return the blob of a Fill of *value* into TXT1..TXT4, with the tags in *stored*."""
+    tags = dict.fromkeys(_COPY_TAGS, "0") | {
+        0x6074: value, 0x6075: "", 0x6076: "TXT1", 0x6077: "TXT4",
+        0x2223: "2", 0x3218: "8976", 0x0000: "",
+    }  # fmt: skip
+    return _build_blob("Copy", 0x2721, _COPY_TAGS, list((tags | (stored or {})).values()))
+
+
+def _clipboard(instruction: object) -> bytes:
+    return encode(Rung([["-"] * 31], [instruction], None))
+
+
+def _program_file(value: str, code: bytes = b"") -> bytes:
+    """Return case11's program file with *value* as its Fill's value, and the tags in *code*."""
+    data = (CAPTURES / "case11.scr").read_bytes()
+    utf16 = value.encode("utf-16-le")
+    stored = bytes([len(utf16) + 1]) + utf16 + b"\x00"
+    # The end of the blob is an absolute offset, 8 bytes after the type code.
+    name = "Copy".encode("utf-16-le") + b"\x00\x21\x27"
+    end_at = data.index(name) + len(name) + 8
+    old_value = b"\x74\x60\x05F\x00h\x00\x00"
+    assert data.count(old_value) == 1
+    fill = b"\x23\x22\x02"
+    out = data.replace(old_value, b"\x74\x60" + stored).replace(fill, fill + code)
+    grown = len(out) - len(data)
+    [end] = struct.unpack_from("<I", data, end_at)
+    return out[:end_at] + struct.pack("<I", end + grown) + out[end_at + 4 :]
+
+
+#: The tags of a termination code $0D in a program file.
+_CODE_0D = b"\x21\x12\x16\x32\x0d\x00"
+
+
+# Each test below holds the Fill to one rule: a decoded Fill that is left unchanged writes the
+# bytes it was read from, except tag 0x1201.
+
+
+@pytest.mark.parametrize("value", ["Fh", "5", '"A"', "$41", "0.0", "TXT9", "fh"])
+@pytest.mark.parametrize("char", ["13", "0"])
+def test_a_fill_stored_with_a_termination_code_keeps_it(
+    value: str, char: str, tmp_path: Path
+) -> None:
+    """Fill has no field for the code, so the blob stays raw in the clipboard and the CSV."""
+    raw = RawInstruction("Copy", _fill_blob(value, {0x1221: "-1", 0x3216: char}), rows=2, sub=2)
+    assert parse_af_blob(raw.blob) is None
+    payload = _clipboard(raw)
+    [rung] = decode(payload)
+    [found] = rung.instructions
+    assert isinstance(found, RawInstruction)
+    assert found.blob == raw.blob
+    assert encode(rung) == payload
+    path = tmp_path / "fill.csv"
+    write_csv(path, [rung])
+    [again] = decode(encode(read_csv(path)))
+    [kept] = [t for t in again.instructions if not isinstance(t, str)]
+    assert isinstance(kept, RawInstruction)
+    assert kept.blob == raw.blob
+
+
+@pytest.mark.parametrize("value", ["Fh", "5", '"A"', "fh"])
+def test_a_program_file_fill_with_a_termination_code_keeps_it(value: str) -> None:
+    """The raw blob is the clipboard form, with the func code that the file leaves out."""
+    [rung] = decode_program(_program_file(value, _CODE_0D)).rungs
+    [found] = [t for t in rung.instructions if not isinstance(t, str)]
+    assert isinstance(found, RawInstruction)
+    assert found.blob == _fill_blob(value, {0x1221: "-1", 0x3216: "13", 0x1201: "-1"})
+
+
+@pytest.mark.parametrize("value", ["fh", "fH", "FH", "ah", "0H"])
+def test_a_stored_hex_digit_in_another_case_keeps_its_bytes(value: str) -> None:
+    blob = _fill_blob(value)
+    parsed = parse_af_blob(blob)
+    written = f"{value[0].upper()}h"
+    assert parsed == Fill(written, "TXT1", "TXT4")
+    assert not refusals(parsed)
+    assert parsed.build_blob() == blob
+    assert replace(parsed).build_blob() == blob
+    payload = _clipboard(parsed)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert encode(decode(payload)) == payload
+    # A changed Fill writes the form that CLICK's dialog saves.
+    changed = replace(parsed, dest_end="TXT5")
+    assert _tags(changed.build_blob())[0x6074] == written
+    assert _tags(replace(parsed, oneshot=True).build_blob())[0x6074] == written
+
+
+@pytest.mark.parametrize("value", ["fh", "fH", "FH"])
+def test_a_program_file_hex_digit_in_another_case_keeps_its_text(value: str) -> None:
+    [found] = [
+        t for t in decode_program(_program_file(value)).rungs[0].instructions if isinstance(t, Fill)
+    ]
+    assert found == Fill("Fh", "TXT1", "TXT4")
+    assert found.build_blob() == _fill_blob(value, {0x1201: "-1"})
+    assert _tags(replace(found, dest_end="TXT5").build_blob())[0x6074] == "Fh"
+
+
+@pytest.mark.parametrize("value", ["Fh", "9h", "5", "0.0", '"A"', "$41", "TXT9"])
+def test_a_fill_drops_only_the_text_flag(value: str) -> None:
+    """CLICK v4 sets 0x1201 in each Fill that it saves, and ignores it on load. A decoded Fill
+    writes it as 0."""
+    assert parse_af_blob(_fill_blob(value)).build_blob() == _fill_blob(value)
+    flagged = parse_af_blob(_fill_blob(value, {0x1201: "-1"}))
+    assert flagged == Fill(value, "TXT1", "TXT4")
+    assert flagged.build_blob() == _fill_blob(value)
+
+
+def test_a_fill_whose_termination_flag_is_stored_empty() -> None:
+    """CLICK runs an empty flag as clear. With no code, the blob is a Fill. With a code, it
+    stays raw, so the code is kept."""
+    assert parse_af_blob(_fill_blob("5", {0x1221: ""})) == Fill("5", "TXT1", "TXT4")
+    assert parse_af_blob(_fill_blob("5", {0x1221: "", 0x3216: "13"})) is None
+
+
+def test_a_program_file_fill_with_the_code_00_stays_raw() -> None:
+    """The file leaves the code out when it is $00, and stores the set flag alone."""
+    [rung] = decode_program(_program_file("5", b"\x21\x12")).rungs
+    [found] = [t for t in rung.instructions if not isinstance(t, str)]
+    assert isinstance(found, RawInstruction)
+    assert found.blob == _fill_blob("5", {0x1221: "-1", 0x1201: "-1"})
+
+
+def test_a_kept_blob_keeps_the_text_flag() -> None:
+    blob = _fill_blob("fh", {0x1201: "-1"})
+    assert parse_af_blob(blob).build_blob() == blob
+
+
+@pytest.mark.parametrize(
+    ("source", "dest", "end"),
+    [("10h", "TXT[DS1]", ""), ("-5", "TXT1", "TXT2"), ("+5", "TXT1", "TXT2")],
+)
+def test_a_copy_binary_with_a_termination_code_is_accepted(
+    source: str, dest: str, end: str
+) -> None:
+    copy = Copy(source, dest, convert="to_binary", termination_code="$0D")
+    tags = _tags(copy.build_blob())
+    assert (tags[0x6077], tags[0x1221], tags[0x3216]) == (end, "-1", "13")
+    assert parse_af_blob(copy.build_blob()) == copy
+    assert Copy.from_csv_token(copy.to_csv()) == copy
+
+
+@pytest.mark.parametrize(
+    ("value", "click_id"),
+    [
+        ("10h", "OBJ-023"),
+        ("0Fh", "OBJ-023"),
+        ("000Fh", "OBJ-023"),
+        ("00Ah", "OBJ-023"),
+        ("00h", None),
+        ("0000h", None),
+        ("0Eh", None),
+    ],
+)
+def test_the_id_of_a_fill_of_several_hex_digits(value: str, click_id: str | None) -> None:
+    with pytest.raises(FieldError) as raised:
+        Fill(value, "TXT1", "TXT4")
+    [error] = raised.value.errors
+    assert (error.code, error.click_id) == (Code.CONSTANT_OUT_OF_RANGE, click_id)

@@ -10,7 +10,7 @@ from laddercodec import Break, Continue, Copy, Fill, Math, find_v4_only, is_v4_o
 from laddercodec.decode import Rung, decode
 from laddercodec.instructions import parse_af_blob
 from laddercodec.instructions.raw import RawInstruction
-from laddercodec.operands.unchecked import refusals
+from laddercodec.operands.unchecked import refusals, unchecked
 
 FIXTURES = Path(__file__).parent / "fixtures"
 V3_BINS = sorted(
@@ -150,6 +150,28 @@ def test_a_fill_of_a_hex_digit_into_txt_is_v4_only(value: str) -> None:
     ids=lambda fill: fill.to_csv(),
 )
 def test_any_other_fill_is_not_v4_only(fill: Fill) -> None:
+    assert not is_v4_only(fill)
+
+
+@pytest.mark.parametrize("value", ["fh", "Fh", "0h"])
+@pytest.mark.parametrize(
+    ("start", "end"), [("TXT1", "TXT1"), ("TXT4", "TXT1"), ("TXT999", "TXT1001")]
+)
+def test_a_fill_of_a_hex_digit_counts_when_its_range_is_refused(
+    value: str, start: str, end: str
+) -> None:
+    """The value is not refused, so an older CLICK still refuses it."""
+    with unchecked():
+        fill = Fill(value, start, end)
+    assert refusals(fill)
+    assert is_v4_only(fill)
+
+
+@pytest.mark.parametrize("value", ["Eh", "10h", 5, None])
+@pytest.mark.parametrize("start", ["TXT1", "TXT1001"])
+def test_a_fill_of_a_refused_value_is_not_v4_only(value: str, start: str) -> None:
+    with unchecked():
+        fill = Fill(value, start, "TXT1002")
     assert not is_v4_only(fill)
 
 

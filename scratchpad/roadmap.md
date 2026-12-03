@@ -360,8 +360,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **A Fill range in two banks.** `fill(0,DS1..TXT1)` and `fill(0,DS1..C1)` get no id. CLICK answers OBJ-008, or
   OBJ-004 for a range from SD and OBJ-024 for one from TXT.
 - **A Fill into TXT of a number of more than one character.** `fill(+5,TXT1..TXT2)`, a decimal with a leading
-  zero and `-0` get no id, and have no answer. Quoted text of several characters gets no id either, and CLICK
-  answers it with OBJ-023.
+  zero, `-0` and a hex constant of only zeros (`00h`) get no id, and have no answer. Quoted text of several
+  characters gets no id either, and CLICK answers it with OBJ-023.
 - **A Receive into TXT from an even start.** `receive(..., dest=TXT2..TXT3)` is accepted. A Send refuses such a
   start with OBJ-028.
 - **A Block Copy source across two X/Y modules.** `blockcopy(X015..X102,C1..C4)` gets no id. CLICK answers a Pack
@@ -397,7 +397,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **`-00` in a Copy.** `copy(-00,DS1)` writes `0`. CLICK stores `-0` as `0`, and has not answered `-00`.
 - **`$0d` as a Copy source.** `copy($0d,TXT1)` keeps the lower case. CLICK has not answered whether it stores
   `$0d` or `$0D`.
-- **Hex Copy sources with `E` (Sam).** Sam has not ruled on `Eh` and `1Eh`. The code refuses only those two.
+- **Hex Copy sources with `E` (Sam).** Sam has ruled that `Eh` and `1Eh` as Copy sources into TXT are to be
+  accepted, in a later branch, and stay refused elsewhere. The code refuses both everywhere, and no other.
   Every answer here is from CLICK 4.00.
   - In the Copy dialog, with TXT as the destination, OK changed each of these to a real. CLICK saved `0.0` for
     `Eh`, `0Eh`, `00Eh`, `000Eh`, `E0h`, `AEh`, `00AEh`, `FEh`, `FFFEh`, `CAFEh` and `BE5h`. It saved `1.0` for
