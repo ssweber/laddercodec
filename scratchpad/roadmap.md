@@ -42,8 +42,7 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 BOB profile now name v0.7.1 as the release that CHANGELOG entries are stated against. Sam decides when to tag
 v0.7.1 on the merged commit. Until then, `git show v0.7.1:<path>` fails, so read `v0.7.0` instead.
 
-**0.7.0 is out.** It was released on 2026-12-02. ClickNick's
-stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
+**0.7.0 is out.** It was released on 2026-12-02. ClickNick's stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
 **After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
 needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
