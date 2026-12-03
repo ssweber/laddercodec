@@ -16,8 +16,9 @@ from pathlib import Path
 import pytest
 
 from laddercodec import FieldError, Rung, decode, decode_program, encode, read_csv, write_csv
+from laddercodec.codes import Code
 from laddercodec.csv import CSV_HEADER
-from laddercodec.instructions.copy import Copy, Fill
+from laddercodec.instructions.copy import Copy, CopyConvert, Fill
 from laddercodec.instructions.math import Math
 from laddercodec.instructions.raw import _decompose_blob
 from laddercodec.operands.unchecked import refusals
@@ -180,6 +181,31 @@ def test_copy_source_hex_word_read_as_a_real_is_refused(source: str, fix: str) -
     with pytest.raises(FieldError, match=fix) as caught:
         Copy(source, "DH1")
     assert caught.value.field == "Copy.source"
+
+
+@pytest.mark.parametrize("dest", ["TXT1", "TXT[DS1]"])
+@pytest.mark.parametrize("convert", ["to_text", "to_binary"])
+@pytest.mark.parametrize(
+    ("source", "held"),
+    [("Eh", "Eh"), ("EH", "Eh"), ("eh", "Eh"), ("1Eh", "1Eh"), ("1eh", "1Eh")],
+)
+def test_copy_of_a_hex_word_into_txt_stays_hex(
+    source: str, held: str, convert: CopyConvert, dest: str
+) -> None:
+    # A paste into TXT keeps these as hex.
+    copy = Copy(source, dest, convert=convert)
+    assert copy.source == held
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        assert decode(encode(_rung(copy)))[0].instructions[0] == copy
+
+
+@pytest.mark.parametrize("source", ["Eh", "1Eh"])
+@pytest.mark.parametrize("dest", ["DS1", "DD1", "DF1", "DH1", "DS[DS1]"])
+def test_copy_of_a_hex_word_into_a_register_is_refused(source: str, dest: str) -> None:
+    with pytest.raises(FieldError) as caught:
+        Copy(source, dest)
+    assert Code.COPY_HEX_READS_AS_REAL in [err.code for err in caught.value.errors]
 
 
 def test_fill_keeps_its_value_as_typed() -> None:

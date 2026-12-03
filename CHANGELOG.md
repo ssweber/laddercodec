@@ -19,6 +19,7 @@
 - A `Copy` of a number constant into TXT now accepts a termination code in two more cases: a hex constant with `to_text`, and an integer or hex constant with `to_binary`. 0.7.0 refused both, and `decode()` warned about a hex constant with `to_text`.
 - A `Fill` into TXT now accepts a hex constant of one digit except `Eh`, such as `fill(Fh,TXT1..TXT4)`, and writes `fh` as `Fh` when you build the `Fill`. 0.7.0 refused it. `find_v4_only()` reports it, because CLICK 4.00 accepts it and CLICK 3.92's Fill dialog refuses it.
 - `encode()` now writes back the stored bytes of a decoded `Copy` of a constant into TXT that you leave unchanged, when the constant is stored in another form, such as `00015`. 0.7.0 wrote `15`.
+- A `Copy` into TXT now accepts the sources `Eh` and `1Eh`, such as `copy(Eh,TXT1,convert=to_text)`, because CLICK 4.00 keeps them as hex when you paste the rung. 0.7.0 refused both. They are still refused into every other bank.
 
 ## 0.7.0 (2026-12-02)
 

@@ -100,7 +100,7 @@ class Code(StrEnum):
     COPY_TXT_NEEDS_CONVERT = "copy-txt-needs-convert"
     """A single Copy between TXT and a number, or a Block Copy from TXT into numbers, with no converter."""
     COPY_HEX_READS_AS_REAL = "copy-hex-reads-as-real"
-    """A Copy source ``EH`` or ``1EH``, or a Fill of ``EH`` into TXT. CLICK reads each as a real."""
+    """A Copy source ``EH`` or ``1EH`` into any bank except TXT, or a Fill of ``EH`` into TXT. CLICK reads each as a real."""
     TEXT_PAST_BANK = "text-past-bank"
     """Text a Copy writes that runs past TXT1000, or a Copy Binary of a constant whose end is past it."""
     BLOCK_COPY_END_MISMATCH = "block-copy-end-mismatch"

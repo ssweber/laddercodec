@@ -1003,7 +1003,10 @@ currently emit:
 
   `copy(EH,DH1)` and `copy(1Eh,DH1)` are rejected. CLICK's Copy stores `EH` as
   the real `0.0` and `1Eh` as `1.0`, not as hex. Write the real, or write the hex
-  value as a decimal integer (`14` for `Eh`, `30` for `1Eh`).
+  value as a decimal integer (`14` for `Eh`, `30` for `1Eh`). A `copy` into TXT
+  accepts both, such as `copy(Eh,TXT1,convert=to_text)`. CLICK keeps them as hex
+  when you paste the rung. In CLICK 4.00's Copy dialog, a hex constant that
+  contains an `E`, such as `Eh` or `AEh`, was observed to become a real.
 
   `constant_text()` writes a Python int, float or str as text that builds a `math`
   or a `copy` holding that value (`constant_text(255, hex=True)` is `FFh`). A `copy`

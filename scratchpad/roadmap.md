@@ -397,9 +397,13 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **`-00` in a Copy.** `copy(-00,DS1)` writes `0`. CLICK stores `-0` as `0`, and has not answered `-00`.
 - **`$0d` as a Copy source.** `copy($0d,TXT1)` keeps the lower case. CLICK has not answered whether it stores
   `$0d` or `$0D`.
-- **Hex Copy sources with `E` (Sam).** Sam has ruled that `Eh` and `1Eh` as Copy sources into TXT are to be
-  accepted, in a later branch, and stay refused elsewhere. The code refuses both everywhere, and no other.
-  Every answer here is from CLICK 4.00.
+- **Hex Copy sources with `E` (Sam).** Sam has ruled that `Eh` and `1Eh` as Copy sources into TXT are
+  accepted, and stay refused elsewhere. The code does this. CLICK has not answered a paste into CLICK 3.92, a
+  Copy Binary of either, or a pointer destination. Every answer here is from CLICK 4.00.
+- **Speed on a large project.** On a made-up project of 1,200 rungs on a busy machine, decode took 0.8 s,
+  `csv_rows` one rung at a time 1.7 s, `write_csv` 1.8 s and `read_csv` 0.9 s. 42% of the profiled time was the
+  check that rebuilds each rung from its rows (`_validate_roundtrip`). Keep that check. ClickNick first removes
+  its own repeated calls.
   - In the Copy dialog, with TXT as the destination, OK changed each of these to a real. CLICK saved `0.0` for
     `Eh`, `0Eh`, `00Eh`, `000Eh`, `E0h`, `AEh`, `00AEh`, `FEh`, `FFFEh`, `CAFEh` and `BE5h`. It saved `1.0` for
     `1Eh`, `001Eh` and `1AEh`, `2.0` for `2E0h` and `100000.0` for `1E5h`. The runner set the text of the field,
