@@ -4,7 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.7.0 (2026-12-02)
+
+You can now save a project without its comments, names and text, to share it or to ask for help. Upgrade for that, or if your programs hold an Email. You need to change nothing.
 
 ### Added
 

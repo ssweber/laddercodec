@@ -38,10 +38,12 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.6.1 is out.** It was released on 2026-11-29. CHANGELOG entries are stated against it.
+**0.6.1 is out.** It was released on 2026-11-29.
 
-**The next release.** The ClickNick session said on 2026-12-02 that its stripped export waits for a
-laddercodec release that has `write_bundle(strip=True)`. Sam decides when to release.
+**Before the 0.7.0 tag.** 0.7.0 is prepared, and its CHANGELOG section is dated 2026-12-02. AGENTS.md and the
+BOB profile now name v0.7.0 as the release that CHANGELOG entries are stated against. Sam tags v0.7.0 on the
+merged commit. Until he does, `git show v0.7.0:<path>` fails, so read `v0.6.1` instead. ClickNick's stripped
+export waits for this release. Sam said on 2026-12-02 that ClickNick uses `strip="mark"`.
 
 **After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
 needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
