@@ -1754,7 +1754,7 @@ class Copy(Instruction, AllowsRefusals):
                 # stores it with two digits, so $1 becomes $01.
                 object.__setattr__(self, "source", f"$0{self.source[1]}")
             elif (why := _real_hex_refusal(self.source)) is not None and (
-                bank_of(self.dest, "Copy.dest", pointer=True) != "TXT"
+                not isinstance(self.dest, str) or bank_prefix(self.dest.upper()) != "TXT"
             ):
                 check.refuse("source", why, Reason.FORM, code=Code.COPY_HEX_READS_AS_REAL)
             if not is_choice(self.convert, _VALID_CONVERTS):
