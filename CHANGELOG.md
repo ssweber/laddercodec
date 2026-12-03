@@ -4,7 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.7.1 (2026-12-03)
+
+Bug fixes for a Copy or a Fill of a constant into TXT. Upgrade if your programs copy a hex constant into TXT, or hold a Copy Binary of a constant or a Fill with a termination code. If your code looks for `RawInstruction` or for refusal codes, read Breaking changes first.
 
 ### Breaking changes
 
