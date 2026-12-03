@@ -306,8 +306,7 @@ def fill_rule(dest: str) -> Callable[[Any, str], None]:
     numeric banks only, and a TXT register fills TXT only. A number constant fills every
     register, TXT included. The rule checks the pairing (``constant_shape``) before a
     constant's limits, except that it reads a ``$hh`` code first. A real of more than 7
-    significant digits is refused last, in
-    every bank.
+    significant digits is refused last, in every bank.
     """
 
     def rule(ns: Any, value: str) -> None:

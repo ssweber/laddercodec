@@ -44,6 +44,7 @@ from ..operands.address import (
     ReadAddress,
     address_shape,
     bank_prefix,
+    digits_value,
     example_end,
     example_start,
     is_pointer,
@@ -1679,7 +1680,7 @@ def _read_termination_tags(tags: dict[int, str]) -> str | None:
         return "0"
     if not (term_char.isascii() and term_char.isdigit()):
         return None
-    return _ascii_code(int(term_char))
+    return _ascii_code(digits_value(term_char))
 
 
 def _termination_csv(termination_code: str) -> list[str]:
@@ -3008,6 +3009,8 @@ def from_tags(
     variant_string_tags: dict[int, dict[int, str]] | None = None,
 ) -> Copy | BlockCopy | Fill | Pack | Unpack | None:
     """Construct a Copy-family instruction from tag data (shared by both decoders)."""
+    if not _is_family(class_name, type_code):
+        return None
     if _is_fill(tags) and tag_flag(tags, 0x1221):
         # A Fill has no field for a termination code. Return None so that the blob stays
         # raw() and keeps its code.
@@ -3039,25 +3042,32 @@ def form_from_tags(
     raw needs them. This differs from :func:`from_tags` only for a Fill that has a
     termination code: it builds the Fill without the code.
     """
-    if _is_fill(tags):
+    if _is_family(class_name, type_code) and _is_fill(tags):
         tags = {tag: value for tag, value in tags.items() if tag != 0x1221}
     return from_tags(class_name, type_code, tags, variant_u16_tags, variant_string_tags)
 
 
-def clear_empty_fill_code(
-    class_name: str, fields: Sequence[tuple[int, bytes, str]], tags: dict[int, str]
+def without_empty_flags(
+    class_name: str, type_code: int, tags: dict[int, str], empty_flags: frozenset[int]
 ) -> dict[int, str]:
-    """Return *tags* without the termination flag of a clipboard Fill, if the flag is stored
-    empty and the blob holds no code. Return *tags* itself for any other blob.
+    """Return *tags* without the termination flag of a clipboard Fill, if the flag is in
+    *empty_flags* and the blob holds no code. Return *tags* itself for any other blob.
 
-    CLICK runs an empty flag as clear. In *tags* an empty flag looks the same as a set one,
-    so *fields*, the fields of the blob, show which it is.
+    CLICK runs a flag that the clipboard stores empty as clear.
     """
-    if class_name != "Copy" or not _is_fill(tags) or tag_value(tags, 0x3216) not in ("", "0"):
-        return tags
-    if not any(tag == 0x1221 and value == "" for tag, _sentinel, value in fields):
+    if (
+        0x1221 not in empty_flags
+        or not _is_family(class_name, type_code)
+        or not _is_fill(tags)
+        or tag_value(tags, 0x3216) not in ("", "0")
+    ):
         return tags
     return {tag: value for tag, value in tags.items() if tag != 0x1221}
+
+
+def _is_family(class_name: str, type_code: int) -> bool:
+    """Return whether a blob of this class and type code is of the Copy family."""
+    return class_name == "Copy" and type_code == _COPY_TYPE_CODE
 
 
 def _is_fill(tags: dict[int, str]) -> bool:
@@ -3095,7 +3105,7 @@ def _read_destination(tags: dict[int, str]) -> str:
 def _from_tags(
     class_name: str, type_code: int, tags: dict[int, str]
 ) -> Copy | BlockCopy | Fill | Pack | Unpack | None:
-    if class_name != "Copy" or type_code != _COPY_TYPE_CODE:
+    if not _is_family(class_name, type_code):
         return None
 
     source = tag_value(tags, 0x6074)
@@ -3164,12 +3174,14 @@ def _from_tags(
             (conv_type, destination_end) != (int(written[0x2227]), written[0x6077])
             or (conv_type in (7, 8) and _other_type_7(source, destination))
             or (number_end is not None and destination_end)
+            or (copy.source != source and bank_prefix(copy.dest) == "TXT")
         ):
             # Mark the Copy so that, while it is unchanged, it encodes as the blob it was
-            # decoded from. This is needed in three cases:
+            # decoded from. This is needed in four cases:
             # - the encoder writes another conversion type or end for these fields;
             # - the save is type 7 or 8, and the pair is not a DD address and a DF address;
-            # - the save stores the end of a number copied into TXT.
+            # - the save stores the end of a number copied into TXT;
+            # - the decoder reads a constant copied into TXT in another form (02 as 2).
             read_in_another_form(copy)
         return copy
 
@@ -3422,6 +3434,7 @@ SPEC = AfInstructionFamilySpec(
     binary_class_names=("Copy",),
     from_tags=from_tags,
     form_from_tags=form_from_tags,
+    without_empty_flags=without_empty_flags,
     csv_names=(
         "copy",
         "blockcopy",

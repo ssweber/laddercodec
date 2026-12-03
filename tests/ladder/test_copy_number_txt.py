@@ -13,13 +13,18 @@ import pytest
 
 from laddercodec import (
     AddressError,
+    BlockCopy,
     Code,
     Copy,
     FieldError,
     Fill,
+    LegacyEncodingWarning,
+    Pack,
     Reason,
     RefusedFieldWarning,
     Rung,
+    UndecodedRungWarning,
+    Unpack,
     decode,
     decode_program,
     encode,
@@ -224,8 +229,11 @@ def _program_file(value: str, code: bytes = b"") -> bytes:
 _CODE_0D = b"\x21\x12\x16\x32\x0d\x00"
 
 
-# Each test below holds the Fill to one rule: a decoded Fill that is left unchanged writes the
-# bytes it was read from, except tag 0x1201.
+# A decoded Fill that is left unchanged writes the tags it was read from. The exceptions are in
+# a Fill that keeps no blob:
+# - the text flag (0x1201) is written 0;
+# - an empty termination flag (0x1221) is written 0, and an empty one-shot flag -1;
+# - a code (0x3216) that is left over with a clear termination flag is written 0.
 
 
 @pytest.mark.parametrize("value", ["Fh", "5", '"A"', "$41", "0.0", "TXT9", "fh"])
@@ -298,11 +306,84 @@ def test_a_fill_drops_only_the_text_flag(value: str) -> None:
     assert flagged.build_blob() == _fill_blob(value)
 
 
-def test_a_fill_whose_termination_flag_is_stored_empty() -> None:
-    """CLICK runs an empty flag as clear. With no code, the blob is a Fill. With a code, it
-    stays raw, so the code is kept."""
-    assert parse_af_blob(_fill_blob("5", {0x1221: ""})) == Fill("5", "TXT1", "TXT4")
-    assert parse_af_blob(_fill_blob("5", {0x1221: "", 0x3216: "13"})) is None
+@pytest.mark.parametrize("value", ["Fh", "5", '"A"'])
+def test_a_fill_whose_termination_flag_is_stored_empty(value: str) -> None:
+    """CLICK runs an empty flag as clear. With no code, the blob is a Fill that writes the flag
+    as 0. With a code, it stays raw, so the code is kept."""
+    parsed = parse_af_blob(_fill_blob(value, {0x1221: ""}))
+    assert parsed == Fill(value, "TXT1", "TXT4")
+    assert parsed.build_blob() == _fill_blob(value)
+    assert parse_af_blob(_fill_blob(value, {0x1221: "", 0x3216: "13"})) is None
+
+
+@pytest.mark.parametrize("value", ["Fh", "5", '"A"'])
+def test_a_fill_drops_a_code_whose_termination_flag_is_clear(value: str) -> None:
+    parsed = parse_af_blob(_fill_blob(value, {0x1221: "0", 0x3216: "13"}))
+    assert parsed == Fill(value, "TXT1", "TXT4")
+    assert parsed.build_blob() == _fill_blob(value)
+
+
+def test_a_fill_writes_an_empty_one_shot_flag_set() -> None:
+    parsed = parse_af_blob(_fill_blob("Fh", {0x11F8: ""}))
+    assert parsed == Fill("Fh", "TXT1", "TXT4", oneshot=True)
+    assert _tags(parsed.build_blob())[0x11F8] == "-1"
+
+
+@pytest.mark.parametrize(("stored", "source"), [("02", "2"), ("fh", "Fh")])
+@pytest.mark.parametrize("dest", ["TXT1", "TXT[DS1]"])
+def test_a_stored_constant_in_another_form_keeps_its_bytes(
+    stored: str, source: str, dest: str
+) -> None:
+    """A Copy Binary with a code and no end, whose constant is not in the form CLICK saves."""
+    copy = Copy(source, dest, convert="to_binary", termination_code="$0D")
+    tags = _tags(copy.build_blob()) | {0x6074: stored, 0x6077: ""}
+    blob = _build_blob("Copy", 0x2721, _COPY_TAGS, [tags[tag] for tag in _COPY_TAGS])
+    parsed = parse_af_blob(blob)
+    assert parsed == copy
+    assert parsed.build_blob() == blob
+    assert _tags(replace(parsed, oneshot=True).build_blob())[0x6074] == source
+
+
+#: A blob of each Copy type, by its value in tag 0x2223.
+_EACH_TYPE = {
+    "0": Copy("Fh", "TXT1", convert="to_binary", termination_code="$0D"),
+    "1": BlockCopy("TXT1", "TXT4", "TXT5", "TXT8", termination_code="$0D"),
+    "2": Fill("Fh", "TXT1", "TXT4"),
+    "3": Pack("C1", "C16", "DH1", kind="pack_bits"),
+    "4": Unpack("DH1", "C1", "C16", kind="unpack_to_bits"),
+}
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["abc", "", "\u00b2", "9" * 5000, "0" * 5000 + "9", "-1", "2.0"],
+    ids=["abc", "empty", "superscript", "long", "zeros", "negative", "real"],
+)
+@pytest.mark.parametrize("flag", ["0", "-1", ""])
+@pytest.mark.parametrize("tag", _COPY_TAGS[:-1], ids=hex)
+@pytest.mark.parametrize("kind", _EACH_TYPE)
+def test_a_copy_blob_never_costs_the_rung(kind: str, tag: int, flag: str, text: str) -> None:
+    """Whatever text a tag holds, the blob decodes or stays raw with its bytes."""
+    tags = _tags(_EACH_TYPE[kind].build_blob())
+    assert tags[0x2223] == kind
+    stored = [(tags | {0x1221: flag, tag: text})[t] for t in _COPY_TAGS]
+    blob = _build_blob("Copy", 0x2721, _COPY_TAGS, stored)
+    raw = RawInstruction("Copy", blob, rows=2, sub=2)
+    payload = _clipboard(raw)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UndecodedRungWarning)
+        warnings.simplefilter("ignore", RefusedFieldWarning)
+        warnings.simplefilter("ignore", LegacyEncodingWarning)
+        [rung] = decode(payload)
+        again = encode(rung)
+    [found] = rung.instructions
+    if isinstance(found, RawInstruction):
+        assert found.blob == blob
+        assert again == payload
+    else:
+        assert isinstance(found, type(_EACH_TYPE[kind])) or tag == 0x2223
+    if tag == 0x2223 and text in ("abc", "\u00b2", "2.0"):
+        assert isinstance(found, RawInstruction)
 
 
 def test_a_program_file_fill_with_the_code_00_stays_raw() -> None:

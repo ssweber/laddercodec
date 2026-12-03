@@ -331,6 +331,7 @@ def parse_af_blob(raw: bytes) -> Instruction | None:
     """Try to parse an AF-column instruction blob."""
     import struct
 
+    from ..binary_helpers import _STANDARD_SENTINEL
     from .raw import _decompose_blob, _fields_to_tag_dicts
 
     try:
@@ -338,8 +339,16 @@ def parse_af_blob(raw: bytes) -> Instruction | None:
     except (ValueError, struct.error):
         return None
     tags, variant_u16, variant_string = _fields_to_tag_dicts(fields)
-    tags = copy_mod.clear_empty_fill_code(class_name, fields, tags)
-    built = from_tags_af(class_name, type_marker, tags, variant_u16, variant_string)
+    empty_flags = frozenset(
+        tag for tag, sentinel, value in fields if sentinel == _STANDARD_SENTINEL and value == ""
+    )
+
+    def build(stored: dict[int, str]) -> Instruction | None:
+        return from_tags_af(
+            class_name, type_marker, stored, variant_u16, variant_string, empty_flags
+        )
+
+    built = build(tags)
     parsed = _with_pin_rows(built, extra)
     if parsed is None:
         return None
@@ -348,7 +357,7 @@ def parse_af_blob(raw: bytes) -> Instruction | None:
         built,
         fields,
         tags,
-        lambda cleared: from_tags_af(class_name, type_marker, cleared, variant_u16, variant_string),
+        build,
         raw,
     )
     return _keeping_blob(parsed, raw)
@@ -507,13 +516,20 @@ def from_tags_af(
     tags: dict[int, str],
     variant_u16_tags: dict[int, dict[int, int]] | None = None,
     variant_string_tags: dict[int, dict[int, str]] | None = None,
+    empty_flags: frozenset[int] = frozenset(),
 ) -> Instruction | None:
     """Build an AF instruction from tag data through the registered specs.
 
-    See :func:`_from_tags`.
+    *empty_flags* holds the tags that a clipboard blob stores empty. See :func:`_from_tags`.
     """
     built = _from_tags(
-        AF_FAMILY_SPECS, class_name, type_code, tags, variant_u16_tags, variant_string_tags
+        AF_FAMILY_SPECS,
+        class_name,
+        type_code,
+        tags,
+        variant_u16_tags,
+        variant_string_tags,
+        empty_flags,
     )
     return cast(Instruction | None, built)
 
@@ -525,6 +541,7 @@ def _from_tags(
     tags: dict[int, str],
     variant_u16_tags: dict[int, dict[int, int]] | None,
     variant_string_tags: dict[int, dict[int, str]] | None,
+    empty_flags: frozenset[int] = frozenset(),
 ) -> object | None:
     """Return the instruction that the first spec to recognise the blob builds, or None.
 
@@ -547,8 +564,11 @@ def _from_tags(
             continue
         with display_form_only(), unchecked() as kept:
             try:
+                stored = tags
+                if isinstance(spec, AfInstructionFamilySpec) and spec.without_empty_flags:
+                    stored = spec.without_empty_flags(class_name, type_code, tags, empty_flags)
                 result = spec.from_tags(
-                    class_name, type_code, tags, variant_u16_tags, variant_string_tags
+                    class_name, type_code, stored, variant_u16_tags, variant_string_tags
                 )
             except FieldError:
                 # The blob's own family refused it. Keep it unparsed, and do not try
