@@ -4,6 +4,19 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Breaking changes
+
+- A Copy Binary of an integer or hex constant into TXT now raises `AddressError` with `OBJ-003` when the end that CLICK counts for it is past TXT1000, such as `copy(10h,TXT1000,convert=to_binary)`. 0.7.0 accepted it, and CLICK refuses it. Use a lower TXT address.
+- `decode()` and `decode_program()` now read a Copy Binary of an integer or hex constant into TXT as a `Copy`, and `encode()` writes the end that CLICK saves with it. 0.7.0 read CLICK's save as a `RawInstruction`. If your code looks for that `RawInstruction`, look for a `Copy` with `convert="to_binary"`.
+- `fill(Eh,TXT1..TXT4)` is still refused, with the error code `copy-hex-reads-as-real` in place of `constant-out-of-range`. A `Fill` into TXT of a hex constant with leading zeros and no `E`, such as `000Fh`, now reports `OBJ-023`. 0.7.0 reported no id for it.
+
+### Fixed
+
+- A `Copy` of a number constant into TXT now accepts a termination code in two more cases: a hex constant with `to_text`, and an integer or hex constant with `to_binary`. 0.7.0 refused both, and `decode()` warned about a hex constant with `to_text`.
+- A `Fill` into TXT now accepts a hex constant of one digit except `Eh`, such as `fill(Fh,TXT1..TXT4)`, and writes `fh` as `Fh`. 0.7.0 refused it. `find_v4_only()` reports it, because CLICK 4.00 accepts it and CLICK 3.92's Fill dialog refuses it.
+
 ## 0.7.0 (2026-12-02)
 
 You can now save a project without its comments, names and quoted text, to share it or to ask for help. Some text can stay, so check the files before you share them. Upgrade for that, or if your programs hold an Email. If your code reads the fields of a decoded `Email`, read Breaking changes first.

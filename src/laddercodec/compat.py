@@ -1,9 +1,12 @@
 """Find the instructions that need CLICK v4.
 
-An older CLICK accepts a v4 rung on paste with no warning, and changes it.  Break and
-Continue, which CLICK stores in its ``Next`` class, copy back as a plain Next.  The loop
-then closes at the first of them.  Check the rungs before you paste them into a CLICK
-older than v4.
+An older CLICK accepts most of these on paste with no warning, and changes them.  Break
+and Continue, which CLICK stores in its ``Next`` class, copy back as a plain Next.  The
+loop then closes at the first of them.  Check the rungs before you paste them into a
+CLICK older than v4.
+
+A Fill of a hex digit into TXT (``Fh``) is different.  CLICK 4.00's dialog accepts it, and
+CLICK 3.92's dialog refuses it with OBJ-024.
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
+from .instructions.copy import Fill
 from .instructions.drum import Drum
 from .instructions.forloop import Break, Continue
 from .instructions.math import (
@@ -22,6 +26,8 @@ from .instructions.math import (
 )
 from .instructions.out_variant import OutVariant
 from .instructions.raw import RawInstruction
+from .operands.address import bank_prefix
+from .operands.unchecked import refusals
 
 if TYPE_CHECKING:
     from .decode import Rung
@@ -32,12 +38,25 @@ _V4_BIT_SUM_RE = re.compile(r"\bSUM\s*\(\s*(?:X|Y|C|T|CT|SC)[0-9]+\s*:")
 
 
 def is_v4_only(instruction: object) -> bool:
-    """Return True if *instruction* exists only in CLICK v4.  An older CLICK would change it."""
+    """Return True if *instruction* needs CLICK v4.
+
+    An older CLICK changes such an instruction when you paste it.  A Fill of a hex digit
+    into TXT is the exception: the function returns True for it because an older CLICK's
+    Fill dialog refuses it.
+    """
     if isinstance(instruction, (Break, Continue, OutVariant)):
         return True
     if isinstance(instruction, Drum):
         # Time & Event drums are v4, and so are time drum durations read from a register.
         return instruction.v4_blob
+    if isinstance(instruction, Fill):
+        # A Fill into TXT that holds no refusal has one hex digit.  Only a hex constant
+        # ends in h: text ends in a quote, and an address in a digit or a u.
+        return (
+            instruction.value.endswith("h")
+            and bank_prefix(instruction.dest_start) == "TXT"
+            and not refusals(instruction)
+        )
     if isinstance(instruction, Math):
         expression = instruction.expression
         # A v3 blob has room for 500 addresses listed from ranges.  More than that needs v4.
@@ -72,7 +91,7 @@ def _raw_math_is_v4_only(blob: bytes) -> bool:
 def find_v4_only(rungs: Rung | Iterable[Rung]) -> list[tuple[int, object]]:
     """Return every v4-only instruction in *rungs* as ``(rung index, instruction)`` pairs.
 
-    An empty list means that the rungs paste into an older CLICK unchanged.
+    An empty list means that laddercodec knows of nothing in the rungs that needs CLICK v4.
     """
     from .decode import Rung  # decode imports csv, which imports decode
 

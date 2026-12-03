@@ -61,7 +61,7 @@ src/laddercodec/
 ├── legacy.py             # LegacyEncodingWarning: saved forms an older laddercodec wrote that CLICK runs differently
 ├── undecoded.py          # UndecodedRungWarning, marker_rung(): the rung decoders and write_csv put in place of one they can't read
 ├── refused.py            # RefusedFieldWarning, warn_refused(): a decoded instruction that holds a value its checks refuse
-├── compat.py             # find_v4_only() / is_v4_only(): instructions an older CLICK would mangle
+├── compat.py             # find_v4_only() / is_v4_only(): instructions an older CLICK would change or refuse
 ├── paste.py              # addresses(): the addresses that a CLICK project must hold before a paste
 ├── layout_check.py       # check(): a Finding (.code, .click_id such as C0001) per shape CLICK's syntax check cannot lay out
 ├── _program_check.py     # The For/Next, Call, End and Return rules that check() reports on a Program or a

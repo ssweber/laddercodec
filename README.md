@@ -37,7 +37,7 @@ print(rung.instructions)
 
 **[Encoder](https://pyrung.com/laddercodec/guides/encoding/)** — `encode()` takes `Rung` objects or canonical CSV and produces clipboard binary ready to paste into Click. Supports all standard instruction types, including those new in CLICK v4, wire topologies, and styled comments.
 
-**[Decoder](https://pyrung.com/laddercodec/guides/decoding/)** — `decode()` reads clipboard binary back into structured Python objects (contacts, coils, timers, wires, comments). `decode_program()` reads ladder data from native CLICK program files. `find_v4_only()` lists the instructions an older CLICK would silently change.
+**[Decoder](https://pyrung.com/laddercodec/guides/decoding/)** — `decode()` reads clipboard binary back into structured Python objects (contacts, coils, timers, wires, comments). `decode_program()` reads ladder data from native CLICK program files. `find_v4_only()` lists the instructions that need CLICK v4.
 
 **[Line check](https://pyrung.com/laddercodec/guides/decoding/#check-for-rungs-clicks-syntax-check-rejects-or-redraws)** — `check()` reports the rungs CLICK's syntax check would reject or redraw, before you paste.
 

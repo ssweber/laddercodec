@@ -11,10 +11,10 @@ All five variants share the same binary class, discriminated by field[6]:
 - ``4`` → unpack (``Unpack``)
 
 A single Copy into TXT accepts a termination code when its source is a number register, a
-TXT register, a decimal integer or real constant, or quoted text. The blob stores the flag
-(tag 0x1221) and the character code (tag 0x3216) for each of them. The code adds no TXT to
-the end that a constant fills. What CLICK saves for a hex constant or a ``$hh`` code
-with a termination code is not known, so a single Copy refuses them.
+TXT register, a number constant, or quoted text. The blob stores the flag (tag 0x1221) and
+the character code (tag 0x3216) for each of them. The code adds no TXT to the end that a
+constant fills. What CLICK saves for a ``$hh`` code with a termination code is not known, so
+a single Copy refuses it.
 The fixture ``tests/fixtures/coverage/golden/copy__to_text_term.csv`` holds a copy of a
 register to text with the box ticked. For that copy, CLICK's dialog greys out the
 termination value.
@@ -1169,13 +1169,14 @@ _NUMBER_KINDS = frozenset({Kind.INTEGER, Kind.HEX, Kind.FLOAT})
 def _number_fill_end(source: str, destination: str) -> Address | None:
     """Return the last TXT register that a single Copy fills when it copies a number constant
     into a TXT address as text. CLICK saves this register as the destination end (tag
-    0x6077).
+    0x6077). It saves the same end for a Copy Binary of an integer or hex constant.
 
     The text is the constant as stored, including an ``h`` and a ``+``, and each character
     fills one TXT register. Copied into TXT1, ``-5``, ``1h`` and ``+5`` end in TXT2, ``10h``
     and ``1.5`` in TXT3, ``0FFh`` in TXT4, ``FFFFh`` in TXT5 and ``2147483647`` in TXT10.
-    The function also returns an end past TXT1000, which CLICK refuses: ``-5`` into TXT1000
-    ends in TXT1001, and CLICK gives OBJ-003.
+    The function also returns an end past TXT1000, which CLICK refuses with OBJ-003. As
+    text, ``-5`` into TXT1000 ends in TXT1001. As a Copy Binary, ``10h`` into TXT1000
+    ends in TXT1002.
 
     Return ``None`` for a constant of one character (``5`` into TXT1, which CLICK saves with
     no end) and for a pointer (``1.5`` into ``TXT[DS1]``, also saved with no end). Also
@@ -1192,10 +1193,10 @@ def _number_fill_end(source: str, destination: str) -> Address | None:
 def _number_text_types(source: str) -> frozenset[int]:
     """Return the conversion types that CLICK saves with the end of a number constant copied
     into TXT: 3 or 4 (real or exponential numbering) for a real, and 1 or 2 (zeros
-    suppressed or not) for an integer or hex constant."""
+    suppressed or not) or 8 (Copy Binary) for an integer or hex constant."""
     if constant_shape(source, _CONSTANTS) is Kind.FLOAT:
         return frozenset({3, 4})
-    return frozenset({1, 2})
+    return frozenset({1, 2, 8})
 
 
 # ---------------------------------------------------------------------------
@@ -1391,13 +1392,34 @@ _HEX16_HIGH = 0xFFFF
 
 
 def _check_fill_txt_number(value: str, const: Constant) -> None:
-    """Refuse an integer or hex constant of more than one character as a Fill into TXT.
+    """Refuse an integer or hex constant of more than one digit as a Fill into TXT.
 
     A Fill into TXT writes the text of its value into each register, and a register takes one
-    character. ``5`` is accepted. ``-5``, ``10h`` and ``123`` are refused. This check
-    accepts a real whatever its length, such as ``123456.7``. A Fill refuses a real of more
-    than 7 significant digits into any bank (:func:`_real_digits_refusal`).
+    character. ``5`` and ``Fh`` are accepted. ``-5``, ``10h`` and ``123`` are refused.
+    ``Eh`` is refused because CLICK's dialog saves it as the real ``0.0``. This check accepts
+    a real whatever its length, such as ``123456.7``. A Fill refuses a real of more than 7
+    significant digits into any bank (:func:`_real_digits_refusal`).
     """
+    if const.kind is Kind.HEX and len(value) == 2:
+        real = _REAL_HEX_WORDS.get(value.upper())
+        if real is None:
+            return
+        raise _refusal(
+            "Fill",
+            ("value",),
+            says(
+                "{value} is refused",
+                "CLICK's Fill reads it as the real {real}, not as hex {digits}",
+                value=Op(value),
+                real=real,
+                digits=value[:-1].upper(),
+            ),  # fmt: skip
+            Reason.FORM,
+            None,
+            error=FieldError,
+            code=Code.COPY_HEX_READS_AS_REAL,
+            then=f'Write "E" for the character, or {real} for the real.',
+        )
     if const.kind in (Kind.INTEGER, Kind.HEX) and len(value) > 1:
         raise _refusal(
             "Fill",
@@ -1420,8 +1442,9 @@ def _fill_txt_number_id(value: str, const: Constant) -> str | None:
     one character, or None if no id is known.
 
     CLICK refuses three shapes with OBJ-023: a negative integer (``-5``), an integer of
-    several digits (``123``) and a hex constant of several digits (``FFh``). A ``+``, a
-    leading zero, ``-0`` and a one-digit hex constant (``Fh``) get no id.
+    several digits (``123``) and a hex constant of several digits (``FFh``, ``000Fh``). A
+    ``+``, a decimal leading zero, ``-0`` and a hex constant that has a leading zero and
+    an ``E`` (``0Eh``) get no id.
     """
     digits = value.removeprefix("-")
     if const.kind is Kind.HEX:
@@ -1429,7 +1452,8 @@ def _fill_txt_number_id(value: str, const: Constant) -> str | None:
         several = len(digits) > 1
     else:
         several = len(digits) > 1 or value.startswith("-")
-    if value.startswith("+") or digits.startswith("0") or not several:
+    zero = digits.startswith("0") and (const.kind is not Kind.HEX or "E" in digits.upper())
+    if value.startswith("+") or zero or not several:
         return None
     return "OBJ-023"
 
@@ -1700,7 +1724,8 @@ class Copy(Instruction, AllowsRefusals):
 
         - a number register, with ``"to_text"``
         - a number register other than DF, with ``"to_binary"``
-        - a decimal integer or a real constant, with ``"to_text"``
+        - a number constant, with ``"to_text"``
+        - an integer or hex constant, with ``"to_binary"``
         - a TXT register or quoted text, with ``None``
 
         The code adds no TXT to the end that a constant fills. The value is ``"0"`` or
@@ -1796,9 +1821,10 @@ class Copy(Instruction, AllowsRefusals):
                         and kind == "word"
                         and dst.bank == "TXT"
                     )
+                    or (self.convert == "to_text" and ckind in _NUMBER_KINDS and dst.bank == "TXT")
                     or (
-                        self.convert == "to_text"
-                        and ckind in (Kind.INTEGER, Kind.FLOAT)
+                        self.convert == "to_binary"
+                        and ckind in (Kind.INTEGER, Kind.HEX)
                         and dst.bank == "TXT"
                     )
                     or (
@@ -1809,17 +1835,18 @@ class Copy(Instruction, AllowsRefusals):
                 ):
                     # A copy into TXT takes a termination code: of a number register with
                     # to_text, of a number register other than DF with to_binary, of a
-                    # decimal integer or a real constant with to_text, and of a TXT register
-                    # or quoted text with no converter. What CLICK saves for a hex constant
-                    # or a $hh code with a termination code is not known, so laddercodec
-                    # refuses them.
+                    # number constant with to_text, of an integer or hex constant with
+                    # to_binary, and of a TXT register or quoted text with no converter.
+                    # What CLICK saves for a $hh code with a termination code is not
+                    # known, so laddercodec refuses it.
                     check.refuse(
                         ("termination_code", "convert", "source", "dest"),
                         says(
                             "{code} needs a copy into TXT: of a numeric register with to_text, "
-                            "of a numeric register other than DF with to_binary, of a decimal "
-                            "integer or a real with to_text, or of a TXT register or quoted "
-                            "text, not {source} -> {dest} with convert {convert}",
+                            "of a numeric register other than DF with to_binary, of a number "
+                            "constant with to_text, of an integer or hex constant with "
+                            "to_binary, or of a TXT register or quoted text, not {source} "
+                            "-> {dest} with convert {convert}",
                             code=Op(self.termination_code),
                             source=Op(self.source),
                             dest=Op(self.dest),
@@ -1906,13 +1933,25 @@ class Copy(Instruction, AllowsRefusals):
                             code=Code.TEXT_PAST_BANK,
                         )
                     )
-                end = _number_fill_end(self.source, self.dest)
-                if self.convert == "to_text" and end is not None and end.number > _TXT_LAST:
+                end = self._number_end()
+                if end is not None and end.number > _TXT_LAST:
+                    # A Copy Binary writes one TXT, but CLICK counts its end as it does
+                    # for text.
+                    binary = self.convert == "to_binary"
                     check.add(
                         _refusal(
                             "Copy",
                             ("dest",),
                             says(
+                                "{dest} can't take {source} as binary",
+                                "CLICK saves the end {end} for it, past TXT{last}",
+                                dest=Op(self.dest),
+                                source=Op(self.source),
+                                end=Op(end.display, quoted=False),
+                                last=_TXT_LAST,
+                            )
+                            if binary
+                            else says(
                                 "{dest} can't take {source} as text",
                                 "it fills {fills}, past TXT{last}",
                                 dest=Op(self.dest),
@@ -1927,6 +1966,17 @@ class Copy(Instruction, AllowsRefusals):
                     )
             check.flag("oneshot")
 
+    def _number_end(self) -> Address | None:
+        """Return the end that CLICK counts for a number constant copied into a TXT address
+        with ``"to_text"``, or for an integer or hex constant with ``"to_binary"``. Return
+        None for any other Copy. A Copy Binary of a real into TXT is refused, and is written
+        with no end."""
+        if self.convert == "to_text" or (
+            self.convert == "to_binary" and not _real_text_source(self.source)
+        ):
+            return _number_fill_end(self.source, self.dest)
+        return None
+
     def _destination_end(self) -> str:
         """Return the value of tag 0x6077: the last TXT that a text of two or more characters
         fills, or an empty string.
@@ -1934,11 +1984,12 @@ class Copy(Instruction, AllowsRefusals):
         A number constant copied with ``"to_text"`` fills TXT registers with its own text,
         as CLICK saves it. The end counts the characters of the constant as stored,
         including an ``h`` and a ``+``. ``-5`` into TXT1 ends in TXT2, ``0FFh`` in TXT4 and
-        ``1.5`` in TXT3.
+        ``1.5`` in TXT3. CLICK saves the same end for a ``"to_binary"`` copy of an integer or
+        hex constant into TXT, with or without a termination code.
         """
         end = _text_fill_end(self.source, self.dest)
-        if end is None and self.convert == "to_text":
-            end = _number_fill_end(self.source, self.dest)
+        if end is None:
+            end = self._number_end()
         return "" if end is None else end.display
 
     def _conversion(self) -> tuple[str, str]:
@@ -2539,6 +2590,11 @@ class Fill(Instruction, AllowsRefusals):
                     const = check("value", check_constant, constants)
                     if const is not None and dest.bank == "TXT":
                         check.run(_check_fill_txt_number, self.value, const)
+                        if const.kind is Kind.HEX and not check.refused("value"):
+                            # CLICK saves the digit in uppercase (fh as Fh).
+                            object.__setattr__(
+                                self, "value", _source_display(self.value, const.kind)
+                            )
                     digits = None
                     if const is not None and const.kind is Kind.FLOAT:
                         digits = _real_digits_refusal(self.value)

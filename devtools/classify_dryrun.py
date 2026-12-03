@@ -301,8 +301,8 @@ def fill_rule(dest: str) -> Callable[[Any, str], None]:
     The rule accepts a constant of every kind within the shared check's limits, except
     hex above FFFFh. A Fill into TXT accepts three kinds of value: text of one character
     that the TXT byte table holds, other than NUL; a real; and an integer or hex constant of
-    one character. The Fill family checks the pairing itself, and raises AddressError when it
-    refuses one. Text fills TXT only. A numeric register fills the numeric banks only, and a
+    one digit, except ``Eh``. The Fill family checks the pairing itself, and raises
+    AddressError when it refuses one. Text fills TXT only. A numeric register fills the numeric banks only, and a
     TXT register fills TXT only. A number constant fills every register, TXT included. The
     rule checks the pairing (``constant_shape``) before a constant's limits, except that it
     reads a ``$hh`` code first. A real of more than 7 significant digits is refused last, in
@@ -329,11 +329,14 @@ def fill_rule(dest: str) -> Callable[[Any, str], None]:
             dest == "TXT"
             and op.constant is not None
             and op.constant.kind in (ns.Kind.INTEGER, ns.Kind.HEX)
-            and len(text) > 1
         ):
-            ns.refuse(
-                "an integer or hex constant fills one character", code="CONSTANT_OUT_OF_RANGE"
-            )
+            digits = text[:-1] if op.constant.kind == ns.Kind.HEX else text
+            if len(digits) > 1:
+                ns.refuse(
+                    "an integer or hex constant fills one digit", code="CONSTANT_OUT_OF_RANGE"
+                )
+            if digits.upper() == "E":
+                ns.refuse("CLICK saves Eh as a real", code="COPY_HEX_READS_AS_REAL")
         if op.constant is None and (op.bank == "TXT") != (dest == "TXT"):
             ns.refuse(
                 "a TXT fills TXT, a numeric register the numeric banks",

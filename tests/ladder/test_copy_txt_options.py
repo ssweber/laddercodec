@@ -259,6 +259,8 @@ def test_a_txt_register_into_txt_takes_a_termination_code(
         ('copy("AB",TXT1,termination_code=$0D)', "0", "TXT2"),
         ("copy(5,TXT1,convert=to_text(suppress_zero=1,termination_code=$0D))", "1", ""),
         ("copy(1.5,TXT1,convert=to_text(exponential=0,termination_code=$0D))", "3", "TXT3"),
+        ("copy(Fh,TXT545,convert=to_text(suppress_zero=1,termination_code=$0D))", "1", "TXT546"),
+        ("copy(Fh,TXT561,convert=to_text(suppress_zero=0,termination_code=$0D))", "2", "TXT562"),
         # The code adds no TXT to the end.
         ('copy("AB",TXT998,termination_code=$0D)', "0", "TXT999"),
     ],
@@ -283,10 +285,9 @@ def test_no_termination_code_writes_none(code: str) -> None:
 @pytest.mark.parametrize(
     ("source", "destination", "fmt"),
     [
-        # What CLICK saves for a $hh code or a hex constant with a termination code is not
-        # known.
+        # What CLICK saves for a $hh code with a termination code is not known.
         ("$41", "TXT1", None),
-        ("FFh", "TXT1", "to_text"),
+        ("65536", "DF1", "to_binary"),  # a Copy Binary into a register other than TXT
         ("TXT1", "YD0", "to_value"),  # a TXT register into a number
         ("TXT1", "DS1", "to_ascii"),
         ("TXT1", "DF1", None),
