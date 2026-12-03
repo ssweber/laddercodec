@@ -4,15 +4,20 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.7.0 (2026-12-02)
+
+You can now save a project without its comments, names and quoted text, to share it or to ask for help. Some text can stay, so check the files before you share them. Upgrade for that, or if your programs hold an Email. If your code reads the fields of a decoded `Email`, read Breaking changes first.
+
+### Breaking changes
+
+- `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in one of its two indexed arrays (tags 0x68B0 and 0x68B1), and `encode()` and `write_csv()` keep the entry. 0.6.1 returned an `Email` without the entry, so `encode()` and `write_csv()` lost it. If your code reads the fields of a decoded `Email`, handle a `RawInstruction` with the class name `Email` too.
 
 ### Added
 
-- `write_bundle()` now accepts `strip=True`, which removes rung comments, subroutine names, quoted text, target names and IP addresses, and raises `CsvWriteError` if it can't tell what is text. With `strip="mark"`, it writes an `undecoded(...)` marker in place of a rung that it can't strip, and issues an `UndecodedRungWarning`. `$hh` codes stay, so check them and [the other things that stay](https://pyrung.com/laddercodec/guides/csv-format/#bundle-layout) before you share the files.
+- `write_bundle()` now accepts `strip=True`, which removes or replaces rung comments, subroutine names, quoted text, Email text, target names and IP addresses. It raises `CsvWriteError` for a rung that may hold other text, and `strip="mark"` writes an `undecoded(...)` marker in place of that rung instead, with an `UndecodedRungWarning`. `$hh` codes stay, so check them and [the other things that stay](https://pyrung.com/laddercodec/guides/csv-format/#bundle-layout) before you share the files.
 
 ### Fixed
 
-- `decode()` and `decode_program()` now return a `RawInstruction` for an Email with a filled entry in an indexed array, and `encode()` and `write_csv()` keep the entry. 0.6.1 returned an `Email` without the entry, so `encode()` and `write_csv()` lost it.
 - `write_csv()` now writes an Email with a field that the plain `raw(...)` token can't hold, such as two recipients separated by a comma, or a text with an inner quote or a newline. It writes the hex form of the token. 0.6.1 raised `CsvWriteError`.
 
 ## 0.6.1 (2026-11-29)
