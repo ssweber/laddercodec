@@ -1862,6 +1862,21 @@ class Receive(Instruction, AllowsRefusals):
             check.flag("word_swap")
         assert found is not None  # a refusal ended the block
 
+    @property
+    def shown_function_code(self) -> int | None:
+        """The function code that CLICK shows on the box.
+
+        It is ``function_code`` when that is set. Otherwise it is the default code that
+        encoding writes. It is None when no default can be worked out, such as for a
+        remote address that cannot be read. Reading it never raises."""
+        if self.function_code is not None:
+            return self.function_code
+        try:
+            found = _check_receive(self, Refusals(self))
+        except Exception:
+            return None
+        return None if found is None else found[1]
+
     @classmethod
     def from_csv_token(cls, token: str) -> Receive:
         """Parse the CSV token of a Receive, such as
@@ -1980,6 +1995,24 @@ class Send(Instruction, AllowsRefusals):
                 object.__setattr__(self, "function_code", None if fc == default_fc else fc)
             check.flag("word_swap")
         assert found is not None  # a refusal ended the block
+
+    @property
+    def shown_function_code(self) -> int | None:
+        """The function code that CLICK shows on the box.
+
+        It is ``function_code`` when that is set. Otherwise it is the default code that
+        encoding writes. It is None when no default can be worked out, such as for a
+        remote address that cannot be read. Reading it never raises."""
+        if self.function_code is not None:
+            return self.function_code
+        try:
+            check = Refusals(self)
+            found = _check_send(self, check)
+            if check.refused("quantity"):
+                return None  # the default of a Send depends on its quantity
+        except Exception:
+            return None
+        return None if found is None else found[1]
 
     @classmethod
     def from_csv_token(cls, token: str) -> Send:

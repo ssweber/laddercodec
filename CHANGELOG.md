@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Added
+
+- `Send` and `Receive` now have a read-only `shown_function_code` property. It returns the function code that CLICK shows on the box: `function_code` when it is set, otherwise the default that `encode()` writes. It returns `None` when no default can be worked out, and it never raises.
+
 ## 0.7.1 (2026-12-03)
 
 Bug fixes for a Copy or a Fill of a constant into TXT. Upgrade if your programs copy a hex constant into TXT, or hold a Copy Binary of a constant, a Fill of a hex digit or a Fill with a termination code. If your code looks for `RawInstruction` or for refusal codes, read Breaking changes first.

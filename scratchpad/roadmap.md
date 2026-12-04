@@ -38,9 +38,10 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**Before the 0.7.1 tag.** 0.7.1 is prepared, and its CHANGELOG section is dated 2026-12-03. AGENTS.md and the
-BOB profile now name v0.7.1 as the release that CHANGELOG entries are stated against. Sam decides when to tag
-v0.7.1 on the merged commit. Until then, `git show v0.7.1:<path>` fails, so read `v0.7.0` instead.
+**0.7.1 is out.** It was released on 2026-12-03. CHANGELOG entries are stated against it.
+
+**Next release.** Sam approved `shown_function_code` on Send and Receive on 2026-12-04. ClickNick asked for it,
+to draw the function code that CLICK shows on the box. It needs a minor release, 0.8.0. Sam decides when.
 
 **0.7.0 is out.** It was released on 2026-12-02. ClickNick's stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
@@ -298,7 +299,8 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
   form.
 - **A Fill into TXT (CLICK):** CLICK saves `fill(5,TXT1..TXT2)` as `5` and `fill(1.5,TXT1..TXT2)` as
   `1.5`, with no conversion option. The encoder writes the same tags, except 0x1201, which it writes in the
-  older form (see Open (CLICK v3.92)).
+  older form (see Open (CLICK v3.92)). A PLC ran laddercodec's `fill(0.0,TXT...)` with 0x1201 `0` and wrote the
+  same text as CLICK's own rung with `-1`. Sam ruled on 2026-12-04 that the encoder keeps writing `0`.
 - **A long real in a Fill (CLICK):** CLICK keeps 7 significant digits of a Fill's value, the same as in a
   single Copy's source. It saves `fill(1234567.8,TXT1..TXT2)` as `1234568.0`. Into DF1..DF2 it saves
   `1234567.8` as `1234568.0`, `1.2345678` as `1.234568`, `0.33333334` as `0.3333333` and `3.4028235E+38`
