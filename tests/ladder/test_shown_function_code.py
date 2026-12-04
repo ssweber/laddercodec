@@ -120,11 +120,15 @@ def test_set_code_is_shown() -> None:
     assert send.shown_function_code == 16
 
 
-def test_hex_and_984_addresses_set_the_receive_code() -> None:
+@pytest.mark.parametrize(
+    ("address", "dest"),
+    [("000001", "C1"), ("100001", "C1"), ("300001", "DS1"), ("400001", "DS1")],
+)
+def test_984_addresses_set_the_receive_code(address: str, dest: str) -> None:
     box = Receive(
         target=TCP,
-        remote_start=ModbusAddress(address="30001"),
-        dest="C1",
+        remote_start=ModbusAddress(address=address),
+        dest=dest,
         quantity=1,
         receiving="",
         success="",
@@ -132,21 +136,6 @@ def test_hex_and_984_addresses_set_the_receive_code() -> None:
         exception_response="",
     )
     assert box.shown_function_code == _stored_function_code(box)
-
-
-def test_a_refusal_kept_by_allow_never_raises() -> None:
-    boxes: list[Send | Receive] = []
-    for cls, token in ((Send, SEND), (Receive, RECEIVE)):
-        good = cls.from_csv_token(token)
-        for field in ("remote_start",):
-            value = {"remote_start": "ZZ9"}[field]
-            bad = object.__new__(cls)
-            for f in dataclasses.fields(good):
-                object.__setattr__(bad, f.name, getattr(good, f.name))
-            object.__setattr__(bad, field, value)
-            boxes.append(bad)
-    for box in boxes:
-        assert box.shown_function_code is None, box
 
 
 def test_an_unreadable_remote_address_gives_none() -> None:
