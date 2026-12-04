@@ -6,7 +6,7 @@
 
 ## 0.8.0 (2026-12-04)
 
-`Send` and `Receive` gain `shown_function_code`, the function code that CLICK shows on the box. Nothing else changes, and nothing changes for a caller who does not use it.
+`Send` and `Receive` now have a read-only `shown_function_code` property. It returns the function code that CLICK shows on the box. Nothing else changes.
 
 ### Added
 
