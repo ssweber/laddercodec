@@ -748,6 +748,9 @@ Producer may emit:
     Send writes one element with FC05/FC06 and a block with FC15/FC16; `function_code=15` or
     `16` writes one element as a block. One DD, DF or CTD element is always FC16, and XD and
     YD go out only as FC06.
+  - `Send.shown_function_code` and `Receive.shown_function_code` return the code that CLICK
+    shows on the box: `function_code` when you set it, otherwise the default above. They
+    return `None` when no default can be worked out, and they never raise.
   - A Receive into registers takes DS, DD, DH, DF, YD or TXT. A CLICK `remote_start` matches
     the destination's type: DS from DS, TD or SD; DD from DD or CTD; DF from DF; DH or YD
     from DH, XD or YD; TXT from TXT. A YD destination, or DH read from XD or YD, takes one
