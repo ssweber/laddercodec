@@ -4,7 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.8.0 (2026-12-04)
+
+`Send` and `Receive` now have a read-only `shown_function_code` property. It returns the function code that CLICK shows on the box. Nothing else changes.
 
 ### Added
 

@@ -38,10 +38,10 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.7.1 is out.** It was released on 2026-12-03. CHANGELOG entries are stated against it.
+**0.8.0 is out.** It was released on 2026-12-04. CHANGELOG entries are stated against it. It adds
+`shown_function_code` on Send and Receive, which ClickNick asked for to draw the code that CLICK shows on the box.
 
-**Next release.** Sam approved `shown_function_code` on Send and Receive on 2026-12-04. ClickNick asked for it,
-to draw the function code that CLICK shows on the box. It needs a minor release, 0.8.0. Sam decides when.
+**0.7.1 is out.** It was released on 2026-12-03.
 
 **0.7.0 is out.** It was released on 2026-12-02. ClickNick's stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
