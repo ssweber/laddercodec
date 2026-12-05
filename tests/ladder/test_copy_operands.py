@@ -815,10 +815,18 @@ def test_text_copy_blob_with_another_end_is_left_unparsed(
 
 
 def test_copy_csv_paths_agree(tmp_path: Path) -> None:
-    token = "copy(DS20,TXT7,oneshot=1,convert=to_text(suppress_zero=1,termination_code=$0D))"
+    token = "copy(DS20,TXT7,convert=to_text(suppress_zero=1,termination_code=$0D),oneshot=1)"
     copy = Copy.from_csv_token(token)
     assert copy == _read_af(tmp_path, token)
     assert copy.to_csv() == token
+
+
+def test_copy_writes_oneshot_last_and_reads_either_order() -> None:
+    written = "copy(TXT9,DS2,convert=to_value,oneshot=1)"
+    copy = Copy.from_csv_token("copy(TXT9,DS2,oneshot=1,convert=to_value)")
+    assert copy == Copy.from_csv_token(written)
+    assert copy.to_csv() == written
+    assert Copy("TXT1", "TXT2", oneshot=True).to_csv() == "copy(TXT1,TXT2,oneshot=1)"
 
 
 def test_termination_code_needs_a_copy_into_txt() -> None:

@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Breaking changes
+
+- `Copy.to_csv()` and `write_csv` now write `oneshot=1` after the other keywords of a `copy`, such as `copy(TXT9,DS2,convert=to_value,oneshot=1)`. 0.8.0 wrote `oneshot=1` first. `read_csv` reads either order, so only a test that compares the text needs the new order.
+
 ## 0.8.0 (2026-12-04)
 
 `Send` and `Receive` now have a read-only `shown_function_code` property. It returns the function code that CLICK shows on the box. Nothing else changes.

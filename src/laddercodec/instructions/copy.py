@@ -2199,9 +2199,6 @@ class Copy(Instruction, AllowsRefusals):
     def to_csv(self) -> str:
         parts = [self.source, self.dest]
         kw: list[str] = []
-        if self.oneshot:
-            kw.append("oneshot=1")
-
         if self.convert == "to_text":
             kw.append(self._text_convert_csv())
         elif self.convert == "to_binary" and self.termination_code != "0":
@@ -2214,6 +2211,8 @@ class Copy(Instruction, AllowsRefusals):
             kw.extend(_termination_csv(self.termination_code))
         else:
             raise CsvWriteError(f"Unknown convert: {self.convert!r}")
+        if self.oneshot:
+            kw.append("oneshot=1")
 
         if kw:
             return f"copy({','.join(parts)},{','.join(kw)})"
