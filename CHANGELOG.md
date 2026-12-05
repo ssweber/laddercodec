@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Breaking changes
+
+- `Fill` now holds a real value in the form that CLICK saves, the same as a `copy` source. `fill(3.0E+38,DF1..DF3)` is held and written as `fill(3E+38,DF1..DF3)`, and `1.50` as `1.5`. A decoded `Fill` holds the short form too. 0.8.1 kept the real as typed. If you compare `Fill.value` or the text that `write_csv` writes, expect the short form.
+
 ## 0.8.1 (2026-12-05)
 
 `to_csv()` and `write_csv` now write `oneshot=1` last in a `copy`, `blockcopy` or `pack_text` that has it set. Nothing else changes. If you compare or store the CSV text that laddercodec writes, read Breaking changes.
