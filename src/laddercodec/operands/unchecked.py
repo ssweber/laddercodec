@@ -505,8 +505,9 @@ def read_in_another_form(inst: object) -> None:
     form. It drops a space at the start or end of an address, it reads in display form
     an address that CLICK saved as typed, or it reads a TCP address without the leading
     zeros that CLICK saved. A decoded Math also holds laddercodec's form of a real that
-    CLICK saved in another text, such as ``3E+38`` for ``3.0E+38``. A decoded Fill into TXT
-    holds a hex digit in uppercase, such as ``Fh`` for ``fh``, and a decoded Copy into TXT
+    CLICK saved in another text, such as ``3E+38`` for ``3.0E+38``, and so does a decoded
+    Fill. A decoded Fill into TXT holds a hex digit in uppercase, such as ``Fh`` for ``fh``,
+    and a decoded Copy into TXT
     holds a constant in CLICK's form, such as ``2`` for ``02``. In the second, a
     single Copy keeps the conversion type and destination end that CLICK saved. This
     applies to a type 7 conversion other than DD to or from DF, to a number's end in TXT,

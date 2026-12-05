@@ -2539,6 +2539,8 @@ class Fill(Instruction, AllowsRefusals):
     ----------
     value:
         The value to fill with: a constant (``"0"``) or an address (``"DS56"``).
+        A real is held in the form that CLICK saves, the same as a Copy source: ``3.0E+38``
+        becomes ``3E+38`` and ``1.50`` becomes ``1.5``. An integer is held as typed.
     dest_start, dest_end:
         Destination range.
     oneshot:
@@ -2604,6 +2606,10 @@ class Fill(Instruction, AllowsRefusals):
                         digits = _real_digits_refusal(self.value)
                     if digits is not None:
                         check.refuse("value", digits, Reason.FORM, code=Code.INVALID_CONSTANT)
+                    elif const is not None and const.kind is Kind.FLOAT:
+                        # CLICK saves a real in the same form as a Copy source (3.0E+38 as
+                        # 3E+38).
+                        object.__setattr__(self, "value", _source_display(self.value, const.kind))
             if sd and dest is not None and last is not None and not check.refused("dest_end"):
                 # A Fill into SD needs every SD in its range to be writable (OBJ-004).
                 # CLICK checks this after the pairing of the value with the range. It

@@ -245,9 +245,30 @@ def test_a_hex_word_into_txt_is_read_back_from_csv(tmp_path: Path) -> None:
     assert copy in read_csv(path)[0].instructions
 
 
-def test_fill_keeps_its_value_as_typed() -> None:
-    # A single Copy converts its source to CLICK's form, but a Fill keeps its value as typed.
+def test_fill_keeps_an_integer_as_typed() -> None:
+    # A single Copy converts its source to CLICK's form, but a Fill keeps an integer as typed.
     assert Fill("005", "DS1", "DS3").value == "005"
+
+
+#: (the real as typed, the text that CLICK 4.00's Fill dialog saved for it into DF1..DF3).
+#: The last two cases are the Copy form, which CLICK's Fill was not checked on.
+_FILL_REALS = [
+    ("3.0E+38", "3E+38"),
+    ("1.0E-20", "1E-20"),
+    ("16777220.0", "1.677722E+07"),
+    ("1.50", "1.5"),
+    ("+2.5", "2.5"),
+]
+
+
+@pytest.mark.parametrize(("typed", "saved"), _FILL_REALS)
+def test_fill_writes_a_real_in_the_form_click_saves(typed: str, saved: str, tmp_path: Path) -> None:
+    fill = Fill(typed, "DF1", "DF3")
+    assert fill.value == saved
+    assert fill.to_csv() == f"fill({saved},DF1..DF3)"
+    path = tmp_path / "main.csv"
+    write_csv(path, [_rung(fill)])
+    assert fill in read_csv(path)[0].instructions
 
 
 _SAVES = Path(__file__).parent.parent / "fixtures" / "scr_captures" / "constants"
