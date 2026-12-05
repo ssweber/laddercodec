@@ -127,10 +127,6 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
   The rules refuse each real that CLICK saves as another value and name the saved text. A real typed with a
   lowercase `e` follows the rule for a real typed without an `E`: CLICK saves `1.2345e-04` as `0.000123` and
   `1.2345678e15` as `1.234568E+15`. The rules refuse both.
-- **A real kept as typed in Math (CLICK):** A CLICK v4 clipboard copy of `3.0E+38 / DF2` keeps `3.0E+38`
-  (`math_real_point_zero.bin`). A CLICK 4.00 save of `DF1 * 3.0E+38`, typed in the dialog on 2026-12-05,
-  holds `3E+38`. Nobody knows yet whether the place of the real in the formula or the clipboard causes the
-  difference. A dialog save of `3.0E+38 / DF2` would answer it. Decode reads both forms, so nothing waits on it.
 - **Captures for motion and Email:** native Home, Velocity and Position, one per mode, and an Email with To,
   Cc, Bcc, Subject and both body modes filled, each field a distinct value. Their field maps are inferred and
   stay `raw(...)`. Include an Email with an address in its message, an ON/OFF message, a dynamic subject and a
@@ -207,6 +203,12 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 - Everything else is internal. A test pins `__all__`. Message text is not part of the API.
 
 ## Settled (don't reopen)
+
+- **A real in a Math formula (Sam, 2026-12-05):** CLICK 4.00's Math dialog saved `DF1 * 3.0E+38` as
+  `DF1 * 3E+38`, which is the form that laddercodec writes. CLICK's Copy dialog saved `3.0E+38`, `1.0E-20`
+  and `16777220.0` as `3E+38`, `1E-20` and `1.677722E+07`. The clipboard copy `math_real_point_zero.bin`
+  keeps `3.0E+38`, probably because a pasted rung keeps its text. Sam ruled that the dialog save is enough,
+  and no further check is needed. Decode still reads both forms.
 
 - **The path in the scaffold resource (Sam):** `resources/empty_multirow_rule_minimal.scaffold.bin` holds a
   `C:\Users\<name>\Desktop\...` project path at offset 0x0C. `encode()` copies it into every buffer that it
