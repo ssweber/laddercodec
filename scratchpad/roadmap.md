@@ -642,6 +642,16 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 
 ## Later (nothing unless marked)
 
+- **One rule for what `allow=` may keep (Sam).** Sam sorts a broken form into three kinds (2026-12-05):
+  - CLICK's dialog accepts it and Syntax Check flags it. laddercodec may write it, and `check()` reports it.
+  - It passes Syntax Check, but the PLC can't run it, such as a bad encoding. laddercodec never writes it.
+  - CLICK's dialog refuses it (an OBJ-xxx code). laddercodec refuses it.
+
+  `allow=` breaks the third rule. Today it keeps any refusal whose instruction still encodes and decodes back
+  the same, such as `bank-not-allowed` in most fields. It can't keep a Math formula refusal, or a Send whose
+  source is in a bit bank, because neither can be encoded. Sam said no to adding those on 2026-12-05. pyrung
+  asked for them only for its own tests and probes. Sam decides later whether `allow=` keeps only Syntax Check
+  findings, stays as it is, or works the same in every instruction.
 - **A `decode_project()` for a set of `Scr*.tmp` files (Sam).** laddercodec has no function that builds a
   `Project` from CLICK's program files. `tests/test_program_check.py` builds one in `_scr_project()`:
   `Scr1.tmp` is main, and each later file is a subroutine. BOB ruled on 2026-11-25 not to add a public
