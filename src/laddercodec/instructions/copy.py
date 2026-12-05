@@ -2482,11 +2482,11 @@ class BlockCopy(Instruction, AllowsRefusals):
         dst = f"{self.dest_start}..{self.dest_end}"
         parts = [src, dst]
         kw: list[str] = []
-        if self.oneshot:
-            kw.append("oneshot=1")
         if self.convert is not None:
             kw.append(f"convert={self.convert}")
         kw.extend(_termination_csv(self.termination_code))
+        if self.oneshot:
+            kw.append("oneshot=1")
         if kw:
             return f"blockcopy({','.join(parts)},{','.join(kw)})"
         return f"blockcopy({','.join(parts)})"
@@ -2804,10 +2804,10 @@ class Pack(Instruction, AllowsRefusals):
         src = f"{self.source_start}..{self.source_end}"
         parts = [src, self.dest]
         kw: list[str] = []
-        if self.oneshot:
-            kw.append("oneshot=1")
         if self.allow_whitespace:
             kw.append("allow_whitespace=1")
+        if self.oneshot:
+            kw.append("oneshot=1")
         if kw:
             return f"{self.kind}({','.join(parts)},{','.join(kw)})"
         return f"{self.kind}({','.join(parts)})"

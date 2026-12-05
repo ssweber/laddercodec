@@ -19,7 +19,7 @@ from laddercodec import decode, decode_program
 from laddercodec.binary_helpers import _build_blob
 from laddercodec.csv import CSV_HEADER, read_csv
 from laddercodec.instructions import from_tags_af, parse_af_blob
-from laddercodec.instructions.copy import BlockCopy, Copy, from_tags
+from laddercodec.instructions.copy import BlockCopy, Copy, Pack, from_tags
 from laddercodec.instructions.raw import _decompose_blob, _fields_to_tag_dicts
 from laddercodec.instructions.send_receive import ModbusRtuTarget, Receive
 from laddercodec.operands.errors import FieldError, Reason
@@ -385,7 +385,7 @@ def test_a_block_termination_code_reads_from_csv(tmp_path: Path) -> None:
     assert block == BlockCopy(
         "TXT1", "TXT2", "TXT11", "TXT12", oneshot=True, termination_code="$0D"
     )
-    assert block.to_csv() == "blockcopy(TXT1..TXT2,TXT11..TXT12,oneshot=1,termination_code=$0D)"
+    assert block.to_csv() == "blockcopy(TXT1..TXT2,TXT11..TXT12,termination_code=$0D,oneshot=1)"
 
 
 # ---------------------------------------------------------------------------
@@ -523,3 +523,21 @@ def test_receive_bit_code_from_a_register_carries_obj_004(remote: str, code: int
     errors = _errors(lambda: _receive(remote_start=remote, dest="C1", function_code=code))
     assert errors[0].fields == ("Receive.function_code", "Receive.remote_start")
     assert (errors[0].reason, errors[0].click_id) == (Reason.CONFLICT, "OBJ-004")
+
+
+@pytest.mark.parametrize(
+    ("head", "rest"),
+    [
+        ("blockcopy(TXT1..TXT2,TXT11..TXT12", "termination_code=$0D"),
+        ("pack_text(TXT5..TXT8,DS171", "allow_whitespace=1"),
+    ],
+)
+def test_oneshot_is_written_last_and_read_in_either_order(
+    tmp_path: Path, head: str, rest: str
+) -> None:
+    """A blockcopy or pack_text writes oneshot=1 after its other keywords."""
+    written = f"{head},{rest},oneshot=1)"
+    box = _read_af(tmp_path, f"{head},oneshot=1,{rest})")
+    assert isinstance(box, (BlockCopy, Pack))
+    assert box == _read_af(tmp_path, written)
+    assert box.to_csv() == written

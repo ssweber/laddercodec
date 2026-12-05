@@ -8,7 +8,7 @@
 
 ### Breaking changes
 
-- `Copy.to_csv()` and `write_csv` now write `oneshot=1` after the other keywords of a `copy`, such as `copy(TXT9,DS2,convert=to_value,oneshot=1)`. 0.8.0 wrote `oneshot=1` first. `read_csv` reads either order, so only a test that compares the text needs the new order.
+- `to_csv()` and `write_csv` now write `oneshot=1` after the other keywords of a `copy`, a `blockcopy` and a `pack_text`, such as `copy(TXT9,DS2,convert=to_value,oneshot=1)` and `pack_text(TXT5..TXT8,DS171,allow_whitespace=1,oneshot=1)`. 0.8.0 wrote `oneshot=1` first. `read_csv` reads either order. If you compare or store the text that `write_csv` writes, expect the new order.
 
 ## 0.8.0 (2026-12-04)
 

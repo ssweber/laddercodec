@@ -821,12 +821,24 @@ def test_copy_csv_paths_agree(tmp_path: Path) -> None:
     assert copy.to_csv() == token
 
 
-def test_copy_writes_oneshot_last_and_reads_either_order() -> None:
-    written = "copy(TXT9,DS2,convert=to_value,oneshot=1)"
-    copy = Copy.from_csv_token("copy(TXT9,DS2,oneshot=1,convert=to_value)")
+@pytest.mark.parametrize(
+    ("args", "rest"),
+    [
+        ("TXT1,TXT2", ""),
+        ("TXT9,DS2", "convert=to_value"),
+        ("DS20,TXT7", "convert=to_text(suppress_zero=1,termination_code=$0D)"),
+        ("DS1,TXT1", "convert=to_binary(termination_code=$0D)"),
+        ("DF1,DD1", "convert=to_binary"),
+        ("TXT1,TXT2", "termination_code=$0D"),
+    ],
+)
+def test_copy_writes_oneshot_last_and_reads_either_order(args: str, rest: str) -> None:
+    """A copy writes oneshot=1 after its other keywords, and reads either order."""
+    written = f"copy({args},{rest},oneshot=1)" if rest else f"copy({args},oneshot=1)"
+    first = f"copy({args},oneshot=1,{rest})" if rest else written
+    copy = Copy.from_csv_token(first)
     assert copy == Copy.from_csv_token(written)
     assert copy.to_csv() == written
-    assert Copy("TXT1", "TXT2", oneshot=True).to_csv() == "copy(TXT1,TXT2,oneshot=1)"
 
 
 def test_termination_code_needs_a_copy_into_txt() -> None:
