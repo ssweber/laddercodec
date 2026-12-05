@@ -6,7 +6,7 @@
 
 ## 0.8.1 (2026-12-05)
 
-A `copy`, `blockcopy` or `pack_text` in CSV now ends with `oneshot=1`, the same order as pyrung. Nothing else changes. If you compare the CSV text that laddercodec writes, read Breaking changes.
+`to_csv()` and `write_csv` now write `oneshot=1` last in a `copy`, `blockcopy` or `pack_text` that has it set. Nothing else changes. If you compare or store the CSV text that laddercodec writes, read Breaking changes.
 
 ### Breaking changes
 
