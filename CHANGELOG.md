@@ -4,7 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.8.1 (2026-12-05)
+
+A `copy`, `blockcopy` or `pack_text` in CSV now ends with `oneshot=1`, the same order as pyrung. Nothing else changes. If you compare the CSV text that laddercodec writes, read Breaking changes.
 
 ### Breaking changes
 

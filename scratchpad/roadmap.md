@@ -38,7 +38,10 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.8.0 is out.** It was released on 2026-12-04. CHANGELOG entries are stated against it. It adds
+**0.8.1 is out.** It was released on 2026-12-05. CHANGELOG entries are stated against it. It writes
+`oneshot=1` last in a `copy`, `blockcopy` and `pack_text`, so that pyrung's export can use `to_csv()`.
+
+**0.8.0 is out.** It was released on 2026-12-04. It adds
 `shown_function_code` on Send and Receive, which ClickNick asked for to draw the code that CLICK shows on the box.
 
 **0.7.1 is out.** It was released on 2026-12-03.
