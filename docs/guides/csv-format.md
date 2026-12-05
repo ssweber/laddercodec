@@ -971,7 +971,8 @@ currently emit:
     it, so [`find_v4_only()`](decoding.md#check-for-click-v4-instructions) reports it.
   - A `search` value takes a 32-bit integer and unsigned hex up to `FFFFh` (`+1h` is
     rejected).
-- A single `copy` source and a `math` constant are written as CLICK stores them,
+- A single `copy` source, a real `fill` value and a `math` constant are written as CLICK
+  stores them,
   in `to_csv()`, `write_csv` and the encoded rung alike:
   - a real as CLICK saves it: `1.50` is `1.5`, `1e3` is `1000.0`, `.5` is
     `0.5`, and in a `math` a typed `+2.5` stays. A `math` real is written as

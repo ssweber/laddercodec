@@ -8,7 +8,7 @@
 
 ### Breaking changes
 
-- `Fill` now holds a real value in the form that CLICK saves, the same as a `copy` source. `fill(3.0E+38,DF1..DF3)` reads as `fill(3E+38,DF1..DF3)`, and `1.50` as `1.5`. 0.8.1 kept the real as typed. If you compare `Fill.value` or the text that `write_csv` writes, expect the short form.
+- `Fill` now holds a real value in the form that CLICK saves, the same as a `copy` source. `fill(3.0E+38,DF1..DF3)` is held and written as `fill(3E+38,DF1..DF3)`, and `1.50` as `1.5`. A decoded `Fill` holds the short form too. 0.8.1 kept the real as typed. If you compare `Fill.value` or the text that `write_csv` writes, expect the short form.
 
 ## 0.8.1 (2026-12-05)
 

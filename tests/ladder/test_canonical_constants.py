@@ -251,7 +251,7 @@ def test_fill_keeps_an_integer_as_typed() -> None:
 
 
 #: (the real as typed, the text that CLICK 4.00's Fill dialog saved for it into DF1..DF3).
-#: The last two cases are the Copy form, which CLICK's Fill was not checked on.
+#: ``1.50`` and ``+2.5`` are not CLICK Fill answers. They follow the Copy rule.
 _FILL_REALS = [
     ("3.0E+38", "3E+38"),
     ("1.0E-20", "1E-20"),
@@ -269,6 +269,17 @@ def test_fill_writes_a_real_in_the_form_click_saves(typed: str, saved: str, tmp_
     path = tmp_path / "main.csv"
     write_csv(path, [_rung(fill)])
     assert fill in read_csv(path)[0].instructions
+
+
+@pytest.mark.parametrize(("typed", "saved"), _FILL_REALS)
+def test_a_decoded_fill_holds_the_short_real_and_keeps_its_bytes(typed: str, saved: str) -> None:
+    # A Fill whose stored text is the real as typed, as an older laddercodec wrote it.
+    stored = Fill(saved, "DF1", "DF3")
+    object.__setattr__(stored, "value", typed)
+    data = encode(_rung(stored))
+    decoded = decode(data)[0].instructions[0]
+    assert decoded == Fill(saved, "DF1", "DF3")
+    assert encode(decode(data)) == data
 
 
 _SAVES = Path(__file__).parent.parent / "fixtures" / "scr_captures" / "constants"
