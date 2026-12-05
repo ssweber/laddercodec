@@ -2199,9 +2199,6 @@ class Copy(Instruction, AllowsRefusals):
     def to_csv(self) -> str:
         parts = [self.source, self.dest]
         kw: list[str] = []
-        if self.oneshot:
-            kw.append("oneshot=1")
-
         if self.convert == "to_text":
             kw.append(self._text_convert_csv())
         elif self.convert == "to_binary" and self.termination_code != "0":
@@ -2214,6 +2211,8 @@ class Copy(Instruction, AllowsRefusals):
             kw.extend(_termination_csv(self.termination_code))
         else:
             raise CsvWriteError(f"Unknown convert: {self.convert!r}")
+        if self.oneshot:
+            kw.append("oneshot=1")
 
         if kw:
             return f"copy({','.join(parts)},{','.join(kw)})"
@@ -2483,11 +2482,11 @@ class BlockCopy(Instruction, AllowsRefusals):
         dst = f"{self.dest_start}..{self.dest_end}"
         parts = [src, dst]
         kw: list[str] = []
-        if self.oneshot:
-            kw.append("oneshot=1")
         if self.convert is not None:
             kw.append(f"convert={self.convert}")
         kw.extend(_termination_csv(self.termination_code))
+        if self.oneshot:
+            kw.append("oneshot=1")
         if kw:
             return f"blockcopy({','.join(parts)},{','.join(kw)})"
         return f"blockcopy({','.join(parts)})"
@@ -2805,10 +2804,10 @@ class Pack(Instruction, AllowsRefusals):
         src = f"{self.source_start}..{self.source_end}"
         parts = [src, self.dest]
         kw: list[str] = []
-        if self.oneshot:
-            kw.append("oneshot=1")
         if self.allow_whitespace:
             kw.append("allow_whitespace=1")
+        if self.oneshot:
+            kw.append("oneshot=1")
         if kw:
             return f"{self.kind}({','.join(parts)},{','.join(kw)})"
         return f"{self.kind}({','.join(parts)})"

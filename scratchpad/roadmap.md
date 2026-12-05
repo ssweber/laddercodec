@@ -204,6 +204,12 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 
 ## Settled (don't reopen)
 
+- **A real in a Math formula (Sam, 2026-12-05):** CLICK 4.00's Math dialog saved `DF1 * 3.0E+38` as
+  `DF1 * 3E+38`, which is the form that laddercodec writes. CLICK's Copy dialog saved `3.0E+38`, `1.0E-20`
+  and `16777220.0` as `3E+38`, `1E-20` and `1.677722E+07`. The clipboard copy `math_real_point_zero.bin`
+  keeps `3.0E+38`, probably because a pasted rung keeps its text. Sam ruled that the dialog save is enough,
+  and no further check is needed. Decode still reads both forms.
+
 - **The path in the scaffold resource (Sam):** `resources/empty_multirow_rule_minimal.scaffold.bin` holds a
   `C:\Users\<name>\Desktop\...` project path at offset 0x0C. `encode()` copies it into every buffer that it
   writes. Sam ruled that it is not sensitive and stays as it is. A branch may replace it with a neutral path
