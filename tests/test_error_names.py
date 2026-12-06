@@ -883,8 +883,8 @@ _MISC_NAMES = {"DS1": "Count", "DS5": "Last", "TXT1": "Text", "DD1": "Ptr"}
         ),
         pytest.param(
             lambda: Call("con"),
-            "'con' uses the Windows device name 'con'",
-            "CLICK refuses it as a subroutine name",
+            "CLICK refuses 'con' as a subroutine name",
+            "Windows reserves 'con' as a device name",
             id="call-device",
         ),
         pytest.param(
