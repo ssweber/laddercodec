@@ -397,7 +397,9 @@ class TestSubroutineNames:
         "name", ["CON", "con", "Aux.txt", "NUL.", "prn", "CLOCK$", "COM1", "lpt9.x"]
     )
     def test_device_names_refused(self, tmp_path: Path, name: str) -> None:
-        with pytest.raises(FieldError, match="^Call.subroutine: .* Windows reserves .* as a device name"):
+        with pytest.raises(
+            FieldError, match="^Call.subroutine: .* Windows reserves .* as a device name"
+        ):
             _read_af(tmp_path, f'call("{name}")')
 
     @pytest.mark.parametrize("name", [" ", "   "])
