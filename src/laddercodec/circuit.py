@@ -251,6 +251,10 @@ def lay_out(circuit: Circuit) -> list[Rung]:
       box's main input, or off a net that the main input's circuit runs through.  The code is
       ``output-above-box-inputs`` for an output before the box, and ``shared-input-net`` for
       one after it.
+
+    For ``layout-too-tall``, the error's ``rows`` is the number of rows that the rung needs.
+    For ``layout-too-wide``, its ``term`` is the contact of *circuit* that does not fit.  See
+    :class:`~laddercodec.LayoutError` for which contact that is.
     """
     from ._layout.build import lay_out as _lay_out
 

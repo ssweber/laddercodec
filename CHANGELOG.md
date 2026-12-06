@@ -10,6 +10,10 @@
 
 - `Fill` now holds a real value in the form that CLICK saves, the same as a `copy` source. `fill(3.0E+38,DF1..DF3)` is held and written as `fill(3E+38,DF1..DF3)`, and `1.50` as `1.5`. A decoded `Fill` holds the short form too. 0.8.1 kept the real as typed. If you compare `Fill.value` or the text that `write_csv` writes, expect the short form.
 
+### Added
+
+- `LayoutError` now has `rows` and `term`. They tell you where a circuit does not fit. For `layout-too-tall`, `rows` is the number of rows that the rung needs. For `layout-too-wide` from `lay_out()`, `term` is the contact in your `Circuit` that does not fit, and it is the same object that you passed in.
+
 ## 0.8.1 (2026-12-05)
 
 `to_csv()` and `write_csv` now write `oneshot=1` last in a `copy`, `blockcopy` or `pack_text` that has it set. Nothing else changes. If you compare or store the CSV text that laddercodec writes, read Breaking changes.

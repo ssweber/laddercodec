@@ -158,7 +158,9 @@ def lay_out(circuit: Circuit) -> list[Rung]:
         # The grid path's messages name rows and columns of the drawing, which a circuit
         # doesn't have.  Each code gets a message that says what to change in the circuit.
         message = _MESSAGES.get(exc.code, _OTHER)
-        raise LayoutError(message, exc.click_id, code=exc.code) from exc
+        # Each contact edge holds the term from the caller's circuit, so this is that object.
+        term = cast("Term | None", exc._past_ae)
+        raise LayoutError(message, exc.click_id, code=exc.code, term=term) from exc
     for index, (conditions, instructions) in enumerate(drawn):
         if len(conditions) > MAX_ROWS:
             raise LayoutError(
@@ -166,6 +168,7 @@ def lay_out(circuit: Circuit) -> list[Rung]:
                 f"{MAX_ROWS}. Split it into circuits of {MAX_ROWS} rows or fewer, such as one "
                 "Circuit for each group of outputs.",
                 code=Code.LAYOUT_TOO_TALL,
+                rows=len(conditions),
             )
         comment = circuit.comment if index == 0 else None
         out.append(Rung(cast(Any, conditions), cast(Any, instructions), comment))

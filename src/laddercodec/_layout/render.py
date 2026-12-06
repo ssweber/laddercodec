@@ -204,6 +204,41 @@ class _Painter:
         return dst
 
     # ---- painting ----
+    def too_wide(self) -> LayoutError:
+        """Return the error for a drawing that runs past column AE.
+
+        The error's ``_past_ae`` is the contact that ``lay_out()`` names, or ``None``.
+        """
+        error = LayoutError(
+            "the rung needs more than 31 condition columns", code=Code.LAYOUT_TOO_WIDE
+        )
+        error._past_ae = self.past_ae()
+        return error
+
+    def past_ae(self) -> object | None:
+        """Return the contact that falls past column AE, or None.
+
+        The contacts are searched in the order that they are drawn.  A pin's contacts are
+        drawn when its box is, and they count their columns from the rail.  If no contact
+        falls past AE, only a wire does.  That wire is a line down in column AF, and it starts
+        at the end of a contact in AE.  Return the last contact in AE that ends on a line down.
+
+        A wire-only Or leg that starts in AF has a sibling leg that starts with a contact in
+        AF, so the first rule finds that contact.
+        """
+        contacts = [c for c in self.contacts if not isinstance(c.contact, str)]
+        for c in contacts:
+            if self.nets[c.src].col >= COLUMNS:
+                return c.contact
+        found = None
+        for c in contacts:
+            end = self.nets[c.dst]
+            if self.nets[c.src].col != COLUMNS - 1 or end.top is None or end.bottom is None:
+                continue
+            if end.top < end.bottom:
+                found = c.contact
+        return found
+
     def paint(self) -> tuple[list[list[object]], list[object]]:
         height = max(
             [c.row + 1 for c in self.contacts] + [s.row + 1 for s in self.sinks] + [self.af_free, 1]
@@ -222,9 +257,7 @@ class _Painter:
 
         def put(row: int, col: int, value: object) -> None:
             if col >= COLUMNS:
-                raise LayoutError(
-                    "the rung needs more than 31 condition columns", code=Code.LAYOUT_TOO_WIDE
-                )
+                raise self.too_wide()
             if across[row][col] is not None:
                 raise LayoutError(
                     f"laddercodec can't lay out this rung: two cells fall on row {row}, "
@@ -250,9 +283,7 @@ class _Painter:
                 continue
             for row in range(net.top, net.bottom):
                 if net.col >= COLUMNS:
-                    raise LayoutError(
-                        "the rung needs more than 31 condition columns", code=Code.LAYOUT_TOO_WIDE
-                    )
+                    raise self.too_wide()
                 vertical[row][net.col] = True
                 claim(row, net.col, index)
                 claim(row + 1, net.col, index)

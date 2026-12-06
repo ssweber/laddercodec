@@ -285,6 +285,9 @@ def _writer_error(write: Callable[[], object]) -> CsvWriteError:
     assert error.click_id is None
     assert isinstance(error.__cause__, LayoutError)
     assert error.__cause__.code is Code.LAYOUT_TOO_TALL
+    # The cause states the row count.  A rung from a grid has no Circuit, so term is None.
+    assert error.__cause__.rows == 33
+    assert error.__cause__.term is None
     _assert_too_tall(error, 33)
     return error
 
