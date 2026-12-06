@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Breaking changes
+
+- Error, warning and `check()` messages now count rungs and rows from 1, as CLICK does: `row 2 from 0, column D` now reads `row 3, column D`. 0.9.0 counted from 0. The number attributes, such as `Finding.rung` and `CsvLocation.row`, still count from 0, so if you match message text, update the numbers.
+
 ## 0.9.0 (2026-12-06)
 
 `LayoutError` now has `rows` and `term`, which say how many rows a rung needs and which contact does not fit. A `Fill` now writes a real value in the short form that CLICK saves, such as `3E+38`. If you compare the CSV text or the error messages that laddercodec writes, read Breaking changes and Changed.

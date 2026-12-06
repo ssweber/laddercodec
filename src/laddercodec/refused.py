@@ -45,6 +45,7 @@ class RefusedFieldWarning(UserWarning):
         :attr:`error`.
     rung:
         0-based rung index in the decoded buffer, program or CSV, or ``None`` if unknown.
+        The warning's message counts rungs from 1, so ``rung`` 0 reads ``rung 1``.
     program:
         The program name for :func:`laddercodec.decode_program` and
         :func:`laddercodec.read_bundle`, else ``None``.
@@ -69,7 +70,7 @@ class RefusedFieldWarning(UserWarning):
         if program is not None:
             where.append(f"program {program!r}")
         if rung is not None:
-            where.append(f"rung {rung}")
+            where.append(f"rung {rung + 1}")
         prefix = ", ".join(where) + ": " if where else ""
         more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
         location = str(getattr(self.error, "location", None) or "")

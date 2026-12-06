@@ -116,7 +116,7 @@ def test_warning_text():
     (decoded,), found = _decode_recording(legacy)
     assert decoded == rung
     assert [str(w) for w in found] == [
-        "rung 0: Coil.oneshot: the flag is stored empty, so laddercodec reads it as True. "
+        "rung 1: Coil.oneshot: the flag is stored empty, so laddercodec reads it as True. "
         "CLICK runs it as False. Encode this rung again and paste it."
     ]
     assert (found[0].instruction, found[0].token, found[0].rung) == ("Coil.oneshot", "", 0)
@@ -307,7 +307,7 @@ def test_no_capture_holds_an_empty_flag():
 def test_warning_with_no_token_survives_pickle():
     w = LegacyEncodingWarning("Copy.oneshot", "", "detail.", rung=1, program="P")
     assert (
-        str(w) == "program 'P', rung 1: Copy.oneshot: detail. Encode this rung again and paste it."
+        str(w) == "program 'P', rung 2: Copy.oneshot: detail. Encode this rung again and paste it."
     )
     clone = pickle.loads(pickle.dumps(w))
     assert (clone.instruction, clone.token, clone.rung, clone.program) == (

@@ -92,8 +92,8 @@ def test_only_the_rung_with_the_long_comment_has_a_finding() -> None:
         "the comment is too long: CLICK would store 1402 bytes, and the limit is 1400. "
         "Shorten the comment by at least 2 bytes."
     )
-    # encode() counts the rungs from 0 too.
-    with pytest.raises(EncodeError, match="^The comment of rung 1 is too long"):
+    # encode() names the rung counted from 1, so index 1 is rung 2.
+    with pytest.raises(EncodeError, match="^The comment of rung 2 is too long"):
         encode(rungs)
 
 

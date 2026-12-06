@@ -227,14 +227,14 @@ def _emit_pinned_block(
     needed = start + height
     if len(condition_rows) < needed or len(af_tokens) < needed:
         raise CsvWriteError(
-            f"{name} on row {start} from 0 is {height} rows tall, but the rung has only "
+            f"{name} on row {start + 1} is {height} rows tall, but the rung has only "
             f"{len(condition_rows)} rows"
         )
     for offset in range(1, height):
         if offset == lead:
             if af_tokens[start + offset] != "NOP":
                 raise CsvWriteError(
-                    f"{name}: row {start + offset} is the box's main input. Its instruction "
+                    f"{name}: row {start + offset + 1} is the box's main input. Its instruction "
                     f"must be 'NOP', not {af_tokens[start + offset]!r}"
                 )
             continue
@@ -290,7 +290,7 @@ def _emit_generic_tall_block(
     needed = start + visual_rows
     if len(condition_rows) < needed or len(af_tokens) < needed:
         raise CsvWriteError(
-            f"{type(af).__name__} on row {start} from 0 is {visual_rows} rows tall, but the rung has "
+            f"{type(af).__name__} on row {start + 1} is {visual_rows} rows tall, but the rung has "
             f"only {len(condition_rows)} rows"
         )
 

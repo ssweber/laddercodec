@@ -297,7 +297,8 @@ The headline leaves out `, row R` when the failure is not at one row. The rung's
 own comment follows, if that decoded.
 
 `Undecoded` has `error`, `rung`, `row`, `column`, `stop` and `to_the_end`.
-`rung`, `row` and `column` count from 0 (column 31 is AF). `row` and `column` are
+`rung`, `row` and `column` count from 0 (column 31 is AF). The warning's message
+counts the rung and the row from 1, the same as the headline. `row` and `column` are
 `None` when the failure is not at one row or cell. `to_the_end` is True when the
 marker stands for its rung and every rung after it. The warning carries the
 `marker`, and the `program` name for `decode_program()`.
@@ -417,20 +418,21 @@ rungs read from CSV:
 from laddercodec import check, read_csv
 
 for finding in check(read_csv("main.csv")):
-    print(f"rung {finding.rung}: {finding.message}")
-# rung 0: the circuit is not series-parallel (CLICK: C0001)
+    print(f"rung {finding.rung + 1}: {finding.message}")
+# rung 1: the circuit is not series-parallel (CLICK: C0001)
 ```
 
 Each `Finding` has `rung`, `code`, `click_id`, `captured`, `row`, `column`,
 `message` and `program` ([Check a program or a project](#check-a-program-or-a-project)).
 The `rung`, `row` and `column` fields count from 0 (column 0 is A, 31
-is AF). `row` and `column` are `None` for a finding about the whole rung or the
-whole program.
+is AF), so you can use them as list indexes. `row` and `column` are `None` for a
+finding about the whole rung or the whole program. The message counts rungs and rows
+from 1. `row=2, column=3` reads "row 3, column D".
 
-A captured C0202 message names the cell as CLICK prints it, with rows counted from
-1. `row=2, column=3` reads "row 3, column D in CLICK's numbering". If the rung's
-first row is blank, the count starts on the second row. That rests on one capture,
-and CLICK may count otherwise. Every other message gives the cell counted from 0.
+A captured C0202 message names the cell as CLICK prints it. `row=2, column=3` reads
+"row 3, column D in CLICK's numbering". If the rung's first row is blank, CLICK
+starts counting on the second row, so the same cell reads "row 2". That rests on one
+capture, and CLICK may count otherwise.
 
 `captured` is `True` where a CLICK capture shows its syntax check reporting the
 shape with that CLICK id. [Error codes](codes.md) lists every code.
@@ -523,11 +525,11 @@ rungs: For/Next loops, Break and Continue, Calls, and End and Return.
 from laddercodec import check, read_bundle
 
 for finding in check(read_bundle("my_program")):
-    print(f"{finding.program}, rung {finding.rung}: {finding.message}")
-# Sub1, rung 0: row 0 from 0, column AF: this For would start a 4th loop, counting the
-# loops around the Call: Main Program calls Sub1 on rung 3 from 0 inside 3 loops
+    print(f"{finding.program}, rung {finding.rung + 1}: {finding.message}")
+# Sub1, rung 1: row 1, column AF: this For would start a 4th loop, counting the
+# loops around the Call: Main Program calls Sub1 on rung 4 inside 3 loops
 # (CLICK: C010D). Loops nest at most 3 deep, counting the loops around a Call. Move Main
-# Program's Call on rung 3 from 0 out of the loop that starts on rung 2 from 0.
+# Program's Call on rung 4 out of the loop that starts on rung 3.
 ```
 
 Each finding's `program` is the `Program.name` of the program that holds the rung.

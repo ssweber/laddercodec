@@ -49,6 +49,9 @@ class Undecoded(Instruction, AllowsRefusals):
     row, column:
         Where in that rung the failure is, both from 0 (column 0 is A, 31 is AF), or
         ``None`` when the failure is not at one row or cell.
+
+        A message about the marker counts the rung and the row from 1. Rung 3, row 0 reads
+        ``rung 4, row 1``. The CSV token keeps the numbers from 0.
     stop:
         What the marker acts as: ``"end"`` in the main program, ``"return"`` in a subroutine.
     to_the_end:
@@ -123,8 +126,10 @@ class Undecoded(Instruction, AllowsRefusals):
     def where(self) -> str:
         """Where decoding failed, as ``rung N, row R``, or ``rung N`` when ``row`` is ``None``.
 
-        The rung and the row count from 0."""
-        return f"rung {self.rung}" if self.row is None else f"rung {self.rung}, row {self.row}"
+        The rung and the row count from 1, so ``rung`` 3 and ``row`` 0 read ``rung 4, row 1``.
+        """
+        rung = f"rung {self.rung + 1}"
+        return rung if self.row is None else f"{rung}, row {self.row + 1}"
 
     @property
     def headline(self) -> str:
@@ -170,12 +175,12 @@ def to_the_end_note(marker: Undecoded, *, click: bool = False) -> str:
     """Return the note that follows *marker*'s error when ``to_the_end`` is True, else ``""``.
 
     The note reads ``; decoding stopped, so this marker stands for rung N to the end``, with
-    N counted from 0. If *click* is True, it names ``CLICK rung N`` and counts from 1. The
-    headline uses that form.
+    N counted from 1. If *click* is True, it names ``CLICK rung N``. The headline uses that
+    form.
     """
     if not marker.to_the_end:
         return ""
-    rung = f"CLICK rung {marker.rung + 1}" if click else f"rung {marker.rung}"
+    rung = f"{'CLICK ' if click else ''}rung {marker.rung + 1}"
     return f"; decoding stopped, so this marker stands for {rung} to the end"
 
 

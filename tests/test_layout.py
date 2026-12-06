@@ -282,7 +282,7 @@ def test_time_drum_jog_sharing_the_reset_is_not_captured(tmp_path: Path) -> None
     (finding,) = check(drawn)
     assert (finding.click_id, finding.row, finding.column) == (None, 4, 31)
     assert finding.message == (
-        "row 4 from 0, column AF: the pin has no contact of its own"
+        "row 5, column AF: the pin has no contact of its own"
         " (CLICK's response to this shape is not captured)"
     )
 

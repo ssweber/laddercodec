@@ -260,11 +260,11 @@ def test_messages() -> None:
 
     inside, open_for = findings("q1a")
     assert inside.message == (
-        "row 0 from 0, column AF: this End is inside the loop that starts on rung 0 from 0 "
+        "row 1, column AF: this End is inside the loop that starts on rung 1 "
         "(CLICK: C0115). Move the end() rung out of the loop."
     )
     assert open_for.message == (
-        "row 0 from 0, column AF: the loop that starts on rung 0 from 0 has no Next before "
+        "row 1, column AF: the loop that starts on rung 1 has no Next before "
         "this End (CLICK: C0102). Add a next() rung after the last rung of the loop."
     )
     (stray,) = findings("q1b")
@@ -273,18 +273,18 @@ def test_messages() -> None:
         "rung before it, such as for(2)."
     )
     depth, _ = findings("q2a")
-    assert "this For would start a 4th loop, inside the loop that starts on rung 2" in depth.message
+    assert "this For would start a 4th loop, inside the loop that starts on rung 3" in depth.message
     assert _then(depth) == (
-        "Loops nest at most 3 deep. Move this loop out of the loop that starts on rung 2 from 0."
+        "Loops nest at most 3 deep. Move this loop out of the loop that starts on rung 3."
     )
     (carried,) = findings("q2b")
     assert (
         "this For would start a 4th loop, counting the loops around the Call: Main Program "
-        "calls Sub1 on rung 3 from 0 inside 3 loops (CLICK: C010D)" in carried.message
+        "calls Sub1 on rung 4 inside 3 loops (CLICK: C010D)" in carried.message
     )
     assert _then(carried) == (
         "Loops nest at most 3 deep, counting the loops around a Call. Move Main Program's Call "
-        "on rung 3 from 0 out of the loop that starts on rung 2 from 0."
+        "on rung 4 out of the loop that starts on rung 3."
     )
     (oneshot,) = findings("q3a")
     assert (
@@ -292,19 +292,19 @@ def test_messages() -> None:
     )
     (oneshot,) = findings("q3c")
     assert (
-        "this For has One Shot on, and Main Program calls Sub1 on rung 1 from 0 inside 1 loop"
+        "this For has One Shot on, and Main Program calls Sub1 on rung 2 inside 1 loop"
         in oneshot.message
     )
     (nested,) = check(read_bundle(CLICK / "q5a" / "program"))
     assert _then(nested) == "Call Sub2 from Main Program."
     (missing,) = findings("q6a")
     assert missing.message == (
-        'row 0 from 0, column AF: this Call names "Nothing", and the project has no subroutine '
+        'row 1, column AF: this Call names "Nothing", and the project has no subroutine '
         'of that name (CLICK: C010C). Add a subroutine named "Nothing", or delete the Call.'
     )
     stray_break, stray_continue = findings("q7")
     assert stray_break.message == (
-        "row 0 from 0, column AF: this Break is not inside a loop (CLICK: C010F). Move the "
+        "row 1, column AF: this Break is not inside a loop (CLICK: C010F). Move the "
         "break() rung between a for() rung and its next() rung, or delete it."
     )
     assert _then(stray_continue) == (
@@ -523,7 +523,7 @@ def test_a_rung_that_click_splits_keeps_its_own_rung_and_row_in_findings() -> No
         (1, 0, Code.RETURN_INSIDE_LOOP),
         (1, 0, Code.FOR_WITHOUT_NEXT),
     ]
-    assert "the loop that starts on rung 0 from 0" in found[1].message
+    assert "the loop that starts on rung 1" in found[1].message
 
 
 def test_a_rung_with_no_layout_is_read_as_drawn() -> None:
@@ -610,7 +610,7 @@ def test_a_subroutine_called_from_loops_of_different_depths() -> None:
     sub1 = [_for(), _for(), OUT, NEXT, NEXT, RET]
     findings = check(_project(main, Sub1=sub1))
     assert _found(findings) == [("Sub1", 1, Code.FOR_NESTING_DEPTH, None)]
-    assert "Main Program calls Sub1 on rung 5 from 0 inside 2 loops" in findings[0].message
+    assert "Main Program calls Sub1 on rung 6 inside 2 loops" in findings[0].message
 
 
 def test_an_uncalled_subroutine_has_no_captured_finding() -> None:
@@ -658,7 +658,7 @@ def test_two_open_loops_at_the_end() -> None:
         (MAIN, 3, Code.RETURN_INSIDE_LOOP, None),
         (MAIN, 3, Code.FOR_WITHOUT_NEXT, None),
     ]
-    assert "the loop that starts on rung 1 from 0" in findings[1].message
+    assert "the loop that starts on rung 2" in findings[1].message
 
 
 def test_every_end_after_an_open_for_is_inside_the_loop() -> None:
@@ -847,7 +847,7 @@ def test_a_rung_with_more_rows_than_af_tokens_has_no_csv_form_and_is_refused() -
     main = Program(MAIN, 1, [_for("X001"), rung, END])
     assert answers(Project(main)) is None
     for given in (main, Project(main)):
-        with pytest.raises(EncodeError, match="^Main Program, rung 1: The rung has 2 rows"):
+        with pytest.raises(EncodeError, match="^Main Program, rung 2: The rung has 2 rows"):
             check(given)
 
 

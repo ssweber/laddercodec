@@ -181,7 +181,7 @@ def test_a_lone_surrogate_decodes_as_the_replacement_character() -> None:
 def test_a_comment_too_long_names_its_rung_among_several() -> None:
     rungs = [Rung([_ROW], ["NOP"], "ok"), Rung([_ROW], ["NOP"], ARROW * 201)]
     with pytest.raises(
-        EncodeError, match="^The comment of rung 1 is too long: CLICK would store 1407"
+        EncodeError, match="^The comment of rung 2 is too long: CLICK would store 1407"
     ):
         encode(rungs)
 

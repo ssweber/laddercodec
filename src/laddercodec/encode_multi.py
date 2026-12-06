@@ -160,11 +160,11 @@ def encode_rungs(
 
     # --- Validate ---
     for r_idx, (logical_rows, condition_rows, af_tokens) in enumerate(rungs):
-        _validate_rung(logical_rows, condition_rows, af_tokens, label=f"Rung {r_idx}")
+        _validate_rung(logical_rows, condition_rows, af_tokens, label=f"Rung {r_idx + 1}")
 
     # Build each comment's body up front, so that a comment that is too long raises first.
     bodies = [
-        _comment_body(cmt, r_idx) if cmt is not None and cmt != "" else None
+        _comment_body(cmt, r_idx + 1) if cmt is not None and cmt != "" else None
         for r_idx, cmt in enumerate(comments_list)
     ]
 

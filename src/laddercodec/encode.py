@@ -172,7 +172,7 @@ def _comment_body(comment: str, rung: int | None = None) -> bytes:
     """Return the RTF body that ``encode()`` writes for the Markdown *comment*.
 
     Raise :class:`EncodeError` if the body is longer than :data:`COMMENT_MAX_BYTES`. The
-    message names rung *rung* if it is given.
+    message names rung *rung* if it is given.  *rung* is the rung's number, counted from 1.
     """
     body = _comment_bytes(comment)
     if len(body) > COMMENT_MAX_BYTES:

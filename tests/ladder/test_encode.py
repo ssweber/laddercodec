@@ -468,14 +468,14 @@ def test_decoded_empty_text_constant_is_refused_by_encode() -> None:
 def test_encode_refuses_an_unknown_condition() -> None:
     # decode() keeps a condition cell it can't read as an UnknownCondition.
     row: list = [UnknownCondition(b"\x00" * 8)] + ["-"] * 30
-    with pytest.raises(EncodeError, match=r"^Unknown condition at row=0, col=0: "):
+    with pytest.raises(EncodeError, match=r"^Unknown condition at row 1, column A: "):
         encode(Rung([row], [""], None))
 
 
 def test_encode_refuses_an_unknown_instruction() -> None:
     # decode() keeps an AF cell it can't read as an UnknownInstruction.
     rung = Rung([["-"] * 31], [UnknownInstruction(b"\x00" * 8)], None)
-    with pytest.raises(EncodeError, match=r"^Rung 1: Unknown instruction at row=0, AF: "):
+    with pytest.raises(EncodeError, match=r"^Rung 2: Unknown instruction at row 1, AF: "):
         encode([Rung([["-"] * 31], [""], None), rung])
 
 

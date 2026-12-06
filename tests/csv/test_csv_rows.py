@@ -240,11 +240,11 @@ _FULL_ROW = ["-"] * 31
 _WRONG_SHAPES = {
     "short-row": (
         Rung([_FULL_ROW, ["-"] * 3], [Coil("Y1"), Coil("Y2")], None),
-        "Row 1: expected 31 columns, got 3. ",
+        "Row 2: expected 31 columns, got 3. ",
     ),
     "long-row": (
         Rung([_FULL_ROW, ["-"] * 40], [Coil("Y1"), Coil("Y2")], None),
-        "Row 1: expected 31 columns, got 40. ",
+        "Row 2: expected 31 columns, got 40. ",
     ),
     "fewer-instructions": (
         Rung([_FULL_ROW, [Contact("X1"), *_FULL_ROW[1:]]], [Coil("Y1")], None),

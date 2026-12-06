@@ -89,7 +89,8 @@ class UndecodedCommentWarning(UserWarning):
     Attributes
     ----------
     rung:
-        Index of the rung, from 0.
+        Index of the rung, from 0. The warning's message counts rungs from 1, so ``rung`` 0
+        reads ``rung 1``.
     error:
         Why the comment could not be decoded, on one line.
     program:
@@ -111,10 +112,12 @@ class UndecodedCommentWarning(UserWarning):
         self.partial = partial
         prefix = f"program {program!r}, " if program is not None else ""
         if partial:
-            super().__init__(f"{prefix}part of the comment of rung {rung} is not decoded: {error}")
+            super().__init__(
+                f"{prefix}part of the comment of rung {rung + 1} is not decoded: {error}"
+            )
             return
         super().__init__(
-            f"{prefix}the comment of rung {rung} is not decoded, and the rung keeps its "
+            f"{prefix}the comment of rung {rung + 1} is not decoded, and the rung keeps its "
             f"logic: {error}"
         )
 

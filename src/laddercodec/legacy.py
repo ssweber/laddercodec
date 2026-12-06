@@ -41,7 +41,8 @@ class LegacyEncodingWarning(UserWarning):
     detail:
         What CLICK runs instead. For a flag field, it also says what laddercodec reads.
     rung:
-        0-based rung index in the decoded buffer or program, or ``None`` if unknown.
+        0-based rung index in the decoded buffer or program, or ``None`` if unknown. The
+        warning's message counts rungs from 1, so ``rung`` 0 reads ``rung 1``.
     program:
         The program name if :func:`laddercodec.decode_program` decoded the rung, else
         ``None``.
@@ -70,7 +71,7 @@ class LegacyEncodingWarning(UserWarning):
         if program is not None:
             where.append(f"program {program!r}")
         if rung is not None:
-            where.append(f"rung {rung}")
+            where.append(f"rung {rung + 1}")
         prefix = ", ".join(where) + ": " if where else ""
         head = f"{instruction} {token}" if token else instruction
         super().__init__(f"{prefix}{head}: {detail} Encode this rung again and paste it.")

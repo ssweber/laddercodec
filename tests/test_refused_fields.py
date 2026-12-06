@@ -378,9 +378,9 @@ def test_warning_names_the_rung_and_every_refusal(tmp_path) -> None:
     path = _edited(tmp_path, "blockcopy__block", "blockcopy(DS28..", "blockcopy(Y001..")
     _, [warning] = _read_unchecked(path)
     assert str(warning) == (
-        "rung 0: BlockCopy holds a value CLICK's dialog refuses, and decodes as it is "
+        "rung 1: BlockCopy holds a value CLICK's dialog refuses, and decodes as it is "
         f"stored: {warning.error} (and 1 more) "
-        f"(at {path}, line 3, rung at line 3, row 0 from 0, column AF)"
+        f"(at {path}, line 3, rung at line 3, row 1, column AF)"
     )
     assert len(warning.errors) == 2
 

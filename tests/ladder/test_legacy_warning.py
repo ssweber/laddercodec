@@ -64,7 +64,7 @@ def test_legacy_h_form_warns_and_decodes_the_same(current, legacy, token, runs_a
     w = found[0]
     assert (w.instruction, w.token, w.rung, w.program) == ("Math", token, 0, None)
     assert str(runs_as) in w.detail
-    assert f"rung 0: Math {token}" in str(w)
+    assert f"rung 1: Math {token}" in str(w)
 
 
 def test_multi_rung_reports_rung_index():

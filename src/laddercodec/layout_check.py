@@ -55,7 +55,7 @@ class Finding:
     rung:
         Index of the rung in the checked list, or in its program's ``rungs``, from 0.  A
         ``"missing-end"`` or ``"missing-return"`` finding is at ``len(program.rungs)``, the
-        empty rung after the program's last rung.
+        empty rung after the program's last rung.  The messages count rungs from 1.
     code:
         The :class:`~laddercodec.Code` that names the shape.  In the decoding guide, the
         table under "Check for rungs CLICK's syntax check rejects or redraws" gives each
@@ -95,8 +95,8 @@ class Finding:
         provisional.  It reports an undecoded marker, which CLICK never sees.
     row, column:
         The cell, with both counted from 0.  ``row`` 0 is the rung's first row.  ``column``
-        0 is A and 31 is AF.  Both are ``None`` for a finding about the whole rung or the
-        whole program.  A ``"no-rail"`` or ``"feeds-no-box"`` finding is at a contact.  When
+        0 is A and 31 is AF.  The message counts rows from 1.  Both are ``None`` for a
+        finding about the whole rung or the whole program.  A ``"no-rail"`` or ``"feeds-no-box"`` finding is at a contact.  When
         the finding is captured, that is the contact CLICK names in its C0202 error.  A
         finding about a box input is at the input's AF cell.  A finding about a whole box is
         at the AF cell of the box's first row.
@@ -106,7 +106,9 @@ class Finding:
         CLICK's numbering``.  When the rung's first row is blank, the count starts on the
         second row, so the same cell reads ``row 2``.  This rule is not known to hold for
         every rung, and CLICK may count otherwise.  Every other finding with a cell gives
-        it counted from 0, as ``row 2 from 0, column D``.  The message ends with
+        its row counted from 1, so ``row`` 2, ``column`` 3 reads ``row 3, column D``.  A
+        message that names another rung, such as the rung where a loop starts, also counts
+        it from 1.  The message ends with
         ``(CLICK: <click_id>)`` when ``captured`` is ``True``.  Otherwise it ends by saying
         that CLICK's response to the shape is not captured.  Four kinds of finding end
         otherwise.  An ``"undecoded-rung"`` finding ends with the marker's error.  A
@@ -281,9 +283,10 @@ def check(rungs: Rung | Iterable[Rung] | Program | Project) -> list[Finding]:
 def _check_shapes(rungs: Iterable[Rung], label: str) -> None:
     """Raise ``EncodeError`` for the first rung in *rungs* that ``_check_shape`` refuses.
 
-    The message starts with *label* and the rung's index from 0, such as ``Rung 2: ``.
+    The message starts with *label* and the rung's number, counted from 1.  The rung at
+    index 2 gives ``Rung 3: ``.
     """
-    for index, rung in enumerate(rungs):
+    for index, rung in enumerate(rungs, start=1):
         _check_shape(rung.conditions, rung.instructions, f"{label}{index}")
 
 
@@ -334,7 +337,7 @@ def _program_finding(
     if f.row is None:
         message = f"{f.what} ({why}). {f.then}"
         return Finding(rung, f.code, click_id, click_id is not None, None, None, message, program)
-    where = f"row {f.row} from 0, column {OUTPUT_COLUMN}"
+    where = f"row {f.row + 1}, column {OUTPUT_COLUMN}"
     message = f"{where}: {f.what} ({why}). {f.then}"
     return Finding(rung, f.code, click_id, click_id is not None, f.row, AF_X, message, program)
 
@@ -440,7 +443,7 @@ def _finding(
     if captured and click_id == "C0202":
         where = f"row {row - blank_rows + 1}, column {name} in CLICK's numbering"
     else:
-        where = f"row {row} from 0, column {name}"
+        where = f"row {row + 1}, column {name}"
     return Finding(rung, code, click_id, captured, row, column, f"{where}: {what} ({why})")
 
 
@@ -475,7 +478,7 @@ def _undecoded(index: int, rung: Rung) -> list[Finding]:
             False,
             row,
             AF_X,
-            f"row {row} from 0, column {OUTPUT_COLUMN}: an undecoded marker for {token.where}, "
+            f"row {row + 1}, column {OUTPUT_COLUMN}: an undecoded marker for {token.where}, "
             f"which encode() refuses: {token.error}{to_the_end_note(token)}",
         )
         for row, token in enumerate(rung.instructions)
