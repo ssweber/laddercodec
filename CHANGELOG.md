@@ -4,7 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.10.0 (2026-12-06)
+
+Messages now count rungs and rows from 1, the same as CLICK, so you can show them to a user as they are. If you match message text, read Breaking changes. Nothing else changes.
 
 ### Breaking changes
 

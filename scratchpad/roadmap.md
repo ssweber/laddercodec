@@ -38,7 +38,11 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.9.0 is out.** It was released on 2026-12-06. CHANGELOG entries are stated against it. A `Fill`
+**0.10.0 is out.** It was released on 2026-12-06. CHANGELOG entries are stated against it. Every
+message counts rungs and rows from 1. pyrung asked for this so that it can show the messages as
+they are. The number attributes, such as `Finding.rung`, still count from 0.
+
+**0.9.0 is out.** It was released on 2026-12-06. A `Fill`
 writes a real in the short form that CLICK saves. `LayoutError` has `rows` and `term`, which pyrung
 asked for. The refusal of a Windows device name as a subroutine name
 reads as two plain sentences.
