@@ -223,8 +223,8 @@ class _Painter:
         falls past AE, only a wire does.  That wire is a line down in column AF, and it starts
         at the end of a contact in AE.  Return the last contact in AE that ends on a line down.
 
-        A wire-only Or leg never needs the second rule.  If it starts in AF, the Or block has
-        a leg that is not a wire, and that leg starts with a contact in AF.
+        A wire-only Or leg that starts in AF has a sibling leg that starts with a contact in
+        AF, so the first rule finds that contact.
         """
         contacts = [c for c in self.contacts if not isinstance(c.contact, str)]
         for c in contacts:

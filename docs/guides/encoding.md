@@ -130,8 +130,10 @@ except LayoutError as error:
 For `layout-too-wide`, `term` is the contact of your circuit that does not fit. It
 is the same object that you passed in. `lay_out()` picks the first contact, in the
 order drawn, that falls past column AE. If no contact falls past AE, only a line
-down in column AF does. `term` is then the last contact in AE where that line
-starts. The contacts of a pin count their columns from the rail.
+down in column AF does. `term` is then the last contact, in the order drawn, that
+sits in column AE and ends on that line. The contacts of a pin count their columns
+from the rail. When CLICK would split the circuit into several rungs, `term` is in
+the first rung that does not fit.
 
 For `layout-too-tall`, `rows` is the number of rows that the rung needs. It is the
 number that the message states. For every other code, `rows` and `term` are

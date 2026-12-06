@@ -295,8 +295,10 @@ class LayoutError(LaddercodecError):
     - ``term``: for ``layout-too-wide`` from ``lay_out()``, the contact of your ``Circuit``
       that does not fit.  It is the object that you passed in, so ``error.term is contact``
       holds.  It is the first contact, in the order drawn, that falls past column AE.  If no
-      contact falls past AE, only a wire does.  ``term`` is then the last contact in column
-      AE where that wire starts.  The contacts of a pin count their columns from the rail.
+      contact falls past AE, only a line down in column AF does.  ``term`` is then the last
+      contact, in the order drawn, that sits in column AE and ends on that line.  The
+      contacts of a pin count their columns from the rail.  When CLICK would split the
+      circuit into several rungs, ``term`` is in the first rung that does not fit.
 
     The ``LayoutError`` that is the ``__cause__`` of a ``CsvWriteError`` has ``rows`` set
     for ``layout-too-tall``, and its ``term`` is always ``None``.
