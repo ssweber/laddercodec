@@ -321,7 +321,7 @@ def _read_af(tmp_path: Path, af: str) -> object:
 
 #: The location that ``read_csv`` puts at the end of an error message about the AF cell
 #: that ``_read_af`` writes.
-_AT_AF = r" \(at .*rung\.csv, line 2, rung at line 2, row 0 from 0, column AF\)$"
+_AT_AF = r" \(at .*rung\.csv, line 2, rung at line 2, row 1, column AF\)$"
 
 
 def _decoded_after(model: object, *fields: str, **bad: object) -> object:

@@ -80,7 +80,7 @@ class TestCsvLocation:
     def test_str_and_column_name(self) -> None:
         location = CsvLocation(file=Path("main.csv"), line=5, rung_line=4, row=1, column=AF)
         assert location.column_name == "AF"
-        assert str(location) == "main.csv, line 5, rung at line 4, row 1 from 0, column AF"
+        assert str(location) == "main.csv, line 5, rung at line 4, row 2, column AF"
         assert CsvLocation(column=0).column_name == "A"
         assert CsvLocation(column=30).column_name == "AE"
         assert CsvLocation().column_name is None
@@ -479,7 +479,7 @@ class TestBundle:
         with pytest.raises(CsvReadError, match="Expected 33 columns") as info:
             parse_bundle(tmp_path)
         assert CsvLocation.of(info.value) == CsvLocation(file=sub, line=3, rung_line=3, row=0)
-        assert str(info.value).endswith(f"(at {sub}, line 3, rung at line 3, row 0 from 0)")
+        assert str(info.value).endswith(f"(at {sub}, line 3, rung at line 3, row 1)")
 
 
 BAD_TIMER = "on_delay(T1,TD2,preset=40000,unit=Tms)"
@@ -660,9 +660,7 @@ class TestHeldRefusals:
         [warning] = [w.message for w in record]
         assert isinstance(warning, RefusedFieldWarning)
         assert len(warning.errors) >= 2
-        assert str(warning).endswith(
-            f" (at {path}, line 3, rung at line 3, row 0 from 0, column AF)"
-        )
+        assert str(warning).endswith(f" (at {path}, line 3, rung at line 3, row 1, column AF)")
 
 
 @pytest.mark.parametrize(

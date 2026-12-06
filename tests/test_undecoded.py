@@ -269,7 +269,9 @@ def test_a_preamble_flag_on_cell_0_only_stops_decoding(row: int) -> None:
     assert rungs[0] == want[0]
     marker = _stopped_at(rungs, markers, 1)
     assert (marker.row, marker.column) == (row, None)
-    assert marker.error.startswith(f"grid row {3 + 1 + row} has the preamble flag on cell 0 only")
+    assert marker.error.startswith(
+        f"grid row {3 + 1 + (row + 1)} has the preamble flag on cell 0 only"
+    )
 
 
 @pytest.mark.parametrize(("offset", "value"), [(0x01, 0x05), (0x05, 0x09)], ids=["column", "row"])
@@ -295,7 +297,7 @@ def test_a_preamble_row_with_no_cell_0_stops_decoding(offset: int, value: int) -
     marker = _stopped_at(rungs, markers, 0)
     assert (marker.row, marker.column) == (first.logical_rows, None)
     assert marker.error.startswith(
-        f"grid row {first.logical_rows} is a preamble row with no cell 0"
+        f"grid row {first.logical_rows + 1} is a preamble row with no cell 0"
     )
 
 
@@ -318,7 +320,7 @@ def test_a_comment_that_does_not_decode_keeps_the_rung(index: int) -> None:
     (warning,) = [w.message for w in caught]
     assert isinstance(warning, UndecodedCommentWarning)
     assert (warning.rung, warning.program) == (index, None)
-    assert str(warning).startswith(f"the comment of rung {index} is not decoded")
+    assert str(warning).startswith(f"the comment of rung {index + 1} is not decoded")
     note = f"UNDECODED comment: {warning.error}\n{DECODED[index].comment}"
     for i, rung in enumerate(rungs):
         want = DECODED[i]
@@ -392,7 +394,7 @@ def test_scr_comment_that_does_not_decode_keeps_the_rung() -> None:
     data = _synthetic_scr(["first", "second", "third"])
     want = decode_program(data)
     with pytest.warns(
-        UndecodedCommentWarning, match="^program 'Synth', the comment of rung 1 is not decoded"
+        UndecodedCommentWarning, match="^program 'Synth', the comment of rung 2 is not decoded"
     ) as caught:
         program = decode_program(_with_code_page(data, 1))
     (warning,) = [w.message for w in caught]
@@ -547,12 +549,12 @@ def test_to_the_end_is_stored_as_a_bool() -> None:
 
 
 def test_marker_text() -> None:
-    """The headline counts the rung and the row from 1, as CLICK shows them.
+    """The headline and ``where`` count the rung and the row from 1, as CLICK shows them.
 
-    ``where`` and the CSV token count them from 0.
+    The CSV token counts them from 0.
     """
     marker = Undecoded("why", 4, 2, 31, "return")
-    assert marker.where == "rung 4, row 2"
+    assert marker.where == "rung 5, row 3"
     assert marker.headline == "UNDECODED: CLICK rung 5, row 3: why"
     assert marker.to_csv() == 'undecoded("why",rung=4,row=2,column=31,stop=return)'
     assert Undecoded("why", 4).to_csv() == 'undecoded("why",rung=4,stop=end)'
@@ -573,13 +575,13 @@ def test_marker_text_to_the_end() -> None:
         "UNDECODED: CLICK rung 2, row 1: why; decoding stopped, so this marker stands for "
         "CLICK rung 2 to the end"
     )
-    assert at_row.where == "rung 1, row 0"
+    assert at_row.where == "rung 2, row 1"
     assert str(UndecodedRungWarning(at_row)) == (
-        "rung 1, row 0 is not decoded, and an undecoded marker stands in for it: why; "
-        "decoding stopped, so this marker stands for rung 1 to the end"
+        "rung 2, row 1 is not decoded, and an undecoded marker stands in for it: why; "
+        "decoding stopped, so this marker stands for rung 2 to the end"
     )
     assert str(UndecodedRungWarning(Undecoded("why", 1, 0))) == (
-        "rung 1, row 0 is not decoded, and an undecoded marker stands in for it: why"
+        "rung 2, row 1 is not decoded, and an undecoded marker stands in for it: why"
     )
     with pytest.raises(
         EncodeError, match=r"\(UNDECODED: CLICK rung 2, row 1: why; decoding stopped"
@@ -663,7 +665,7 @@ def test_csv_token_errors(token: str, message: str, tmp_path: Path) -> None:
 def test_write_csv_writes_a_marker_for_an_unwritable_rung(
     rung: Rung, row: int, column: int, tmp_path: Path
 ) -> None:
-    with pytest.warns(UndecodedRungWarning, match="^rung 1, row 0 is not decoded") as caught:
+    with pytest.warns(UndecodedRungWarning, match="^rung 2, row 1 is not decoded") as caught:
         write_csv(tmp_path / "m.csv", [RUNGS[0], rung], stop="return")
     (warning,) = [w.message for w in caught if isinstance(w.message, UndecodedRungWarning)]
     marker = warning.marker
@@ -696,7 +698,7 @@ def test_write_csv_still_raises_for_a_shape_it_cannot_write(tmp_path: Path) -> N
         warnings.simplefilter("error", UndecodedRungWarning)
         with pytest.raises(
             CsvWriteError,
-            match="shift on row 0 from 0 is 3 rows tall, but the rung has only 2 rows",
+            match="shift on row 1 is 3 rows tall, but the rung has only 2 rows",
         ):
             write_csv(tmp_path / "m.csv", [RUNGS[0], rung])
 
@@ -714,9 +716,9 @@ def test_write_csv_still_raises_when_the_round_trip_check_fails(
 
 def test_encode_refuses_a_marker() -> None:
     marker = marker_rung(Undecoded("why", 3, 0, 31))
-    with pytest.raises(EncodeError, match=r"Row 0, AF: an undecoded marker .* can't be pasted"):
+    with pytest.raises(EncodeError, match=r"Row 1, AF: an undecoded marker .* can't be pasted"):
         encode(marker)
-    with pytest.raises(EncodeError, match=r"^Rung 1: Row 0, AF: an undecoded marker"):
+    with pytest.raises(EncodeError, match=r"^Rung 2: Row 1, AF: an undecoded marker"):
         encode([RUNGS[0], marker])
 
 
@@ -727,8 +729,7 @@ def test_check_reports_the_marker_and_nothing_else() -> None:
         (1, "undecoded-rung", None, False, 0, 31)
     ]
     assert findings[0].message == (
-        "row 0 from 0, column AF: an undecoded marker for rung 3, row 1, "
-        "which encode() refuses: why"
+        "row 1, column AF: an undecoded marker for rung 4, row 2, which encode() refuses: why"
     )
 
 
@@ -736,9 +737,9 @@ def test_check_says_that_a_marker_stands_to_the_end() -> None:
     """The finding for a marker with ``to_the_end`` set ends with the warning's note."""
     marker = Undecoded("why", 3, 1, to_the_end=True)
     (finding,) = check(marker_rung(marker))
-    note = "; decoding stopped, so this marker stands for rung 3 to the end"
+    note = "; decoding stopped, so this marker stands for rung 4 to the end"
     assert finding.message == (
-        "row 0 from 0, column AF: an undecoded marker for rung 3, row 1, "
+        "row 1, column AF: an undecoded marker for rung 4, row 2, "
         f"which encode() refuses: why{note}"
     )
     assert str(UndecodedRungWarning(marker)).endswith(f": why{note}")
@@ -803,7 +804,7 @@ def test_a_truncated_scr_record_stops_decoding_at_a_marker() -> None:
     """
     data = _synthetic_scr(["first", "second"])
     cut = data.index(b"second") - 4
-    with pytest.warns(UndecodedRungWarning, match="rung 1 to the end"):
+    with pytest.warns(UndecodedRungWarning, match="rung 2 to the end"):
         program = decode_program(data[:cut])
     assert program.rungs[0].comment == "first"
     (marker,) = program.undecoded

@@ -1139,7 +1139,7 @@ def test_corrupt_topology_is_not_skipped_before_a_valid_rung():
     # Write an invalid row count in rung zero.  The framing of the later rung stays valid.
     struct.pack_into("<H", data, header.rungs_start + 6, 0)
     assert _framing_marker(data, 0, "unparseable rung topology") == []
-    with pytest.raises(DecodeError, match=r"unparseable rung topology.*rung 0"):
+    with pytest.raises(DecodeError, match=r"unparseable rung topology.*\(rung 1\)"):
         _walk_rung_records(bytes(data), header)
 
 
@@ -1437,7 +1437,7 @@ def test_down_wire_in_the_output_column_is_refused(monkeypatch):
 
     want = decode_program(scr_data).rungs
     monkeypatch.setattr(decode_program_module, "_parse_row_topology_block", with_af_down)
-    with pytest.warns(UndecodedRungWarning, match="rung 1, row 0 is not decoded"):
+    with pytest.warns(UndecodedRungWarning, match="rung 2, row 1 is not decoded"):
         program = decode_program(scr_data)
     assert program.prog_idx == 1  # the main program: the marker acts as end()
     assert program.undecoded == [Undecoded(AF_DOWN_WIRE, 1, 0, 31, "end")]

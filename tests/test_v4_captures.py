@@ -1366,7 +1366,7 @@ def test_down_wire_in_the_output_column_is_refused() -> None:
         "the output column has a down wire, which isn't supported. CLICK's syntax check removes it."
     )
     assert [str(w.message) for w in caught] == [
-        f"rung 0, row 0 is not decoded, and an undecoded marker stands in for it: {error}"
+        f"rung 1, row 1 is not decoded, and an undecoded marker stands in for it: {error}"
     ]
     assert isinstance(rung, Rung)
     assert rung.instructions == (Undecoded(error, 0, 0, 31, "end"),)
@@ -1398,7 +1398,7 @@ def test_down_wire_in_the_output_column_names_the_rung() -> None:
     ).read_bytes()
     good = decode(data)
     assert isinstance(good, list) and len(good) == 2
-    with pytest.warns(UndecodedRungWarning, match=r"^rung 1, row 0 is not decoded"):
+    with pytest.warns(UndecodedRungWarning, match=r"^rung 2, row 1 is not decoded"):
         rungs = decode(_with_af_down(data, 1, 0))
     assert isinstance(rungs, list)
     assert rungs[0] == good[0]
@@ -1417,7 +1417,9 @@ def test_down_wire_beside_an_output_box_is_refused() -> None:
         for r, af in enumerate(rg.instructions)
         if af not in ("", "NOP")
     )
-    with pytest.warns(UndecodedRungWarning, match=rf"^rung {rung}, row {row} is not decoded"):
+    with pytest.warns(
+        UndecodedRungWarning, match=rf"^rung {rung + 1}, row {row + 1} is not decoded"
+    ):
         decode(_with_af_down(data, rung, row))
 
 

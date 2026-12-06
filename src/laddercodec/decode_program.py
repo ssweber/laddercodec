@@ -777,7 +777,8 @@ def _walk_rung_records(data: bytes, header: _ScrHeader) -> list[_ScrRungRecord]:
     """Return every record that the header declares. Raise ``DecodeError`` on bad framing."""
     records, error = _walk_until_framing_error(data, header)
     if error is not None:
-        raise DecodeError(f"{error} (rung {len(records)})")
+        # The message counts rungs from 1. The record that fails is number len(records) + 1.
+        raise DecodeError(f"{error} (rung {len(records) + 1})")
     return records
 
 

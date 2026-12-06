@@ -362,7 +362,7 @@ def test_unknown_shapes_say_so() -> None:
     assert finding.click_id is None
     assert not finding.captured
     assert finding.message == (
-        "row 1 from 0, column AF: no rail or contact reaches the box"
+        "row 2, column AF: no rail or contact reaches the box"
         " (CLICK's response to this shape is not captured)"
     )
 
@@ -375,7 +375,7 @@ def test_reset_wired_from_the_rail_is_not_captured() -> None:
         False,
     )
     assert finding.message == (
-        "row 1 from 0, column AF: the pin has no contact of its own"
+        "row 2, column AF: the pin has no contact of its own"
         " (C0205 as for a reset whose contacts are all the main input's;"
         " CLICK's response to this shape is not captured)"
     )
@@ -420,7 +420,7 @@ def test_bridge_into_a_pin_is_c0001_at_the_pin() -> None:
     assert _cells([finding]) == [(0, "not-series-parallel", "C0001", 1, 31)]
     assert not finding.captured  # no capture shows CLICK's check on a pin's bridge
     assert finding.message == (
-        "row 1 from 0, column AF: the pin's circuit is not series-parallel"
+        "row 2, column AF: the pin's circuit is not series-parallel"
         " (C0001 as for a main input; CLICK's response to this shape is not captured)"
     )
 
@@ -461,7 +461,7 @@ def test_box_below_a_pinned_box_through_its_teed_reset_is_provisional_c000a() ->
     assert _cells([finding]) == [(0, "shared-input-net", "C000A", 0, 31)]
     assert not finding.captured
     assert finding.message == (
-        "row 0 from 0, column AF: a pin of this box shares its net with another box's input"
+        "row 1, column AF: a pin of this box shares its net with another box's input"
         " (C000A as for a box's main input below the pin, on a net of the pin's own;"
         " CLICK's response to this shape is not captured)"
     )
@@ -553,7 +553,7 @@ def test_pin_row_of_wires_no_rail_reaches_is_not_captured() -> None:
     assert _cells([finding]) == [(0, "unwired-input", "C0202", 1, 31)]
     assert not finding.captured
     assert finding.message == (
-        "row 1 from 0, column AF: the pin's input has no line connection"
+        "row 2, column AF: the pin's input has no line connection"
         " (C0202 as for a pin whose row holds nothing; CLICK's response to this shape is not"
         " captured)"
     )
@@ -607,7 +607,7 @@ def test_unwired_shift_reset_is_not_captured() -> None:
     assert _cells([finding]) == [(0, "unwired-input", "C0202", 2, 31)]
     assert not finding.captured
     assert finding.message == (
-        "row 2 from 0, column AF: the pin's input has no line connection"
+        "row 3, column AF: the pin's input has no line connection"
         " (C0202 as for a timer's or counter's reset; CLICK's response to this shape is not"
         " captured)"
     )
@@ -687,7 +687,7 @@ def test_contacts_in_a_loop_no_rail_reaches_are_c0202_once() -> None:
     assert _cells([finding]) == [(0, "no-rail", "C0202", 0, 1)]
     assert not finding.captured  # no capture shows a loop
     assert finding.message == (
-        "row 0 from 0, column B: the contact's input has no line connection"
+        "row 1, column B: the contact's input has no line connection"
         " (C0202 as for a contact whose input no contact feeds;"
         " CLICK's response to this shape is not captured)"
     )
@@ -808,9 +808,9 @@ def _wide_rung(width: int, *, row: int = 0) -> Rung:
 
 #: Rungs of the wrong shape, each with the start of the message that encode() gives.
 _WRONG_SHAPES = {
-    "short-row": (_wide_rung(3), "Row 0: expected 31 columns, got 3. "),
-    "long-row": (_wide_rung(40), "Row 0: expected 31 columns, got 40. "),
-    "short-later-row": (_wide_rung(30, row=1), "Row 1: expected 31 columns, got 30. "),
+    "short-row": (_wide_rung(3), "Row 1: expected 31 columns, got 3. "),
+    "long-row": (_wide_rung(40), "Row 1: expected 31 columns, got 40. "),
+    "short-later-row": (_wide_rung(30, row=1), "Row 2: expected 31 columns, got 30. "),
     # Without the check, the contact on row 1 would get a finding from the layout code.
     "fewer-instructions": (
         Rung([["-"] * 31, [Contact("X1")] + ["-"] * 30], [_out("Y1")], None),
@@ -832,17 +832,17 @@ _SUBROUTINE = Program(name="Sub", prog_idx=2, rungs=[_rung([["-"]], [_out("Y1")]
     ("given", "label"),
     [
         (lambda bad: bad, ""),
-        (lambda bad: [_wide_rung(31), bad], "Rung 1: "),
+        (lambda bad: [_wide_rung(31), bad], "Rung 2: "),
         (
             lambda bad: Program(name="Main Program", prog_idx=1, rungs=[bad]),
-            "Main Program, rung 0: ",
+            "Main Program, rung 1: ",
         ),
         (
             lambda bad: Project(
                 Program(name="Main Program", prog_idx=1, rungs=[]),
                 [_SUBROUTINE, Program(name="Bad", prog_idx=3, rungs=[bad])],
             ),
-            "Bad, rung 0: ",
+            "Bad, rung 1: ",
         ),
     ],
     ids=["rung", "list", "program", "project"],

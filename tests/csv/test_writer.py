@@ -552,7 +552,7 @@ class TestDecodedRungToRows:
 
         with pytest.raises(
             CsvWriteError,
-            match="shift on row 0 from 0 is 3 rows tall, but the rung has only 2 rows",
+            match="shift on row 1 is 3 rows tall, but the rung has only 2 rows",
         ):
             decoded_rung_to_rows(rung)
 

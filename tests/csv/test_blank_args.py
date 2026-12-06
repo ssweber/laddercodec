@@ -266,8 +266,7 @@ def test_a_blank_that_is_not_text_says_it_is_blank(tmp_path: Path, token: str, f
     assert type(error) is FieldError
     assert (error.field, error.reason, error.code) == (field, Reason.MISSING, Code.BLANK_FIELD)
     assert str(error) == (
-        f"{field}: is blank; it needs a value "
-        f"(at {path}, line 3, rung at line 3, row 0 from 0, column AF)"
+        f"{field}: is blank; it needs a value (at {path}, line 3, rung at line 3, row 1, column AF)"
     )
 
 

@@ -70,7 +70,8 @@ class CsvLocation:
         rows above it are not counted. Rows are counted as they appear in the CSV file,
         before laddercodec lays out the rung. It is ``None`` when ``rung_line`` is ``None``.
         If a check refuses the value that a pin row holds, the row is that pin row. If a pin
-        row is missing, the row is the box's row.
+        row is missing, the row is the box's row. The text of the location counts rows from
+        1, so ``row`` 0 reads ``row 1``.
     column:
         The cell's column, counted from 0 as :class:`laddercodec.Finding` counts columns.
         0 is ``A``, 30 is ``AE`` and 31 is ``AF``. It is ``None`` for an error about a whole
@@ -103,7 +104,7 @@ class CsvLocation:
         if self.rung_line is not None:
             parts.append(f"rung at line {self.rung_line}")
         if self.row is not None:
-            parts.append(f"row {self.row} from 0")
+            parts.append(f"row {self.row + 1}")
         if self.column is not None:
             parts.append(f"column {self.column_name}")
         return ", ".join(parts)

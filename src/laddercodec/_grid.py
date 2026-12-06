@@ -79,7 +79,7 @@ def _check_tee(tee: Tee, row_idx: int, col_idx: int, logical_rows: int, prefix: 
     """
     contact = tee.contact
     text = tee.to_csv() if isinstance(contact, Condition) else f"Tee({type(contact).__name__})"
-    where = f"{prefix}Row {row_idx}, column {_COLUMN_NAMES[col_idx]}: {text} has a wire down"
+    where = f"{prefix}Row {row_idx + 1}, column {_COLUMN_NAMES[col_idx]}: {text} has a wire down"
     if col_idx == 0:
         raise EncodeError(
             f"{where}, and column A can't hold one. Put the contact in column A without a Tee."
@@ -128,7 +128,7 @@ def _check_shape(
     for row_idx, row in enumerate(condition_rows):
         if len(row) != CONDITION_COLUMNS:
             raise error(
-                f"{prefix}Row {row_idx}: expected {CONDITION_COLUMNS} columns, got {len(row)}. "
+                f"{prefix}Row {row_idx + 1}: expected {CONDITION_COLUMNS} columns, got {len(row)}. "
                 "Pass one token for each column from A to AE."
             )
 
@@ -161,12 +161,14 @@ def _validate_rung(
     _check_shape(condition_rows, af_tokens, label)
     for row_idx, row in enumerate(condition_rows):
         for col_idx, token in enumerate(row):
+            # Messages count rows from 1 and name the column by its letters.
+            cell = f"row {row_idx + 1}, column {_COLUMN_NAMES[col_idx]}"
             if isinstance(token, Tee):
                 _check_tee(token, row_idx, col_idx, logical_rows, prefix)
                 token = token.contact
             if isinstance(token, UnknownCondition):
                 raise EncodeError(
-                    f"{prefix}Unknown condition at row={row_idx}, col={col_idx}: "
+                    f"{prefix}Unknown condition at {cell}: "
                     "laddercodec can't write an instruction it couldn't read. Replace the "
                     "cell, or remove it."
                 )
@@ -175,29 +177,29 @@ def _validate_rung(
                 continue
             if token not in SUPPORTED_CONDITION_TOKENS:
                 raise EncodeError(
-                    f"{prefix}Unsupported token {token!r} at row={row_idx}, col={col_idx}. "
+                    f"{prefix}Unsupported token {token!r} at {cell}. "
                     "Use a contact, or one of '', '-', '|' or 'T'."
                 )
             if col_idx == 0 and token in ("|", "T"):
                 raise EncodeError(
                     f"{prefix}Vertical-down tokens are not allowed in column A "
-                    f"(row={row_idx}, token={token!r})"
+                    f"(row {row_idx + 1}, token {token!r})"
                 )
             if row_idx == logical_rows - 1 and token in ("|", "T"):
                 raise EncodeError(
                     f"{prefix}Vertical-down tokens are not allowed on the last row "
-                    f"(row={row_idx}, col={col_idx}, token={token!r})"
+                    f"({cell}, token {token!r})"
                 )
 
     for row_idx, af in enumerate(af_tokens):
         if isinstance(af, UnknownInstruction):
             raise EncodeError(
-                f"{prefix}Unknown instruction at row={row_idx}, AF: "
+                f"{prefix}Unknown instruction at row {row_idx + 1}, AF: "
                 "laddercodec can't write an instruction it couldn't read. Replace the "
                 "instruction, or remove it."
             )
         if isinstance(af, Undecoded):
-            raise EncodeError(f"{prefix}Row {row_idx}, AF: {af.refusal()}")
+            raise EncodeError(f"{prefix}Row {row_idx + 1}, AF: {af.refusal()}")
         if isinstance(af, Instruction):
             _check_instruction(af)
 

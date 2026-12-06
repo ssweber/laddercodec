@@ -204,7 +204,7 @@ def test_an_unknown_contact_with_a_wire_down_decodes_as_a_tee(
     assert isinstance(rung.conditions[0][0], UnknownCondition)
     rows = [list(row) for row in rung.conditions]
     rows[0][0] = native.conditions[0][0]
-    with pytest.raises(EncodeError, match=r"Unknown condition at row=0, col=1"):
+    with pytest.raises(EncodeError, match=r"Unknown condition at row 1, column B"):
         encode(replace(rung, conditions=rows))
     fixed = [list(row) for row in native.conditions]
     assert encode(replace(rung, conditions=fixed)) == encode(native)

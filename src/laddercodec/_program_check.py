@@ -116,7 +116,7 @@ class ProgramFinding:
 
     ``row`` is ``None`` for a finding about the whole program.  Such a finding is at the rung
     after the program's last rung.  ``what`` says what is wrong, and ``then`` says what to
-    change.
+    change.  Both texts count rungs from 1.
     """
 
     rung: int
@@ -236,28 +236,34 @@ class _Walk:
         self.found.append(ProgramFinding(rung, row, code, what, then))
 
     def around(self) -> str:
-        """Return the text that names the Call in main and the number of loops around it."""
+        """Return the text that names the Call in main and the number of loops around it.
+
+        The text counts the Call's rung from 1.
+        """
         site = self.place.site
-        where = f" on rung {site.rung} from 0" if site is not None else ""
+        where = f" on rung {site.rung + 1}" if site is not None else ""
         return (
             f"{self.place.main_name} calls {self.program.name}{where} inside {_loops(self.carried)}"
         )
 
     def move_call(self) -> str:
-        """Return the text that says to move main's Call out of the loop around it."""
+        """Return the text that says to move main's Call out of the loop around it.
+
+        The text counts rungs from 1.
+        """
         site = self.place.site
         if site is None or site.inner is None:
             return "Move the Call out of a loop."
         return (
-            f"Move {self.place.main_name}'s Call on rung {site.rung} from 0 out of the loop "
-            f"that starts on rung {site.inner} from 0."
+            f"Move {self.place.main_name}'s Call on rung {site.rung + 1} out of the loop "
+            f"that starts on rung {site.inner + 1}."
         )
 
     def for_(self, rung: int, row: int, token: ForLoop) -> None:
         own = len(self.loops)
         if token.oneshot and own + self.carried:
             if own:
-                what = f"inside the loop that starts on rung {self.loops[-1][0]} from 0"
+                what = f"inside the loop that starts on rung {self.loops[-1][0] + 1}"
             else:
                 what = f"and {self.around()}"
             self.add(
@@ -278,10 +284,11 @@ class _Walk:
                 f"{self.move_call()}"
             )
         else:
-            what = f"inside the loop that starts on rung {self.loops[-1][0]} from 0"
+            start = self.loops[-1][0] + 1
+            what = f"inside the loop that starts on rung {start}"
             then = (
                 f"Loops nest at most {MAX_NESTING} deep. Move this loop out of the loop that "
-                f"starts on rung {self.loops[-1][0]} from 0."
+                f"starts on rung {start}."
             )
         self.add(
             rung,
@@ -318,7 +325,7 @@ class _Walk:
             rung,
             row,
             Code.RETURN_INSIDE_LOOP,
-            f"this {name} is inside the loop that starts on rung {self.loops[-1][0]} from 0",
+            f"this {name} is inside the loop that starts on rung {self.loops[-1][0] + 1}",
             f"Move the {name.lower()}() rung out of the loop.",
         )
 
@@ -363,7 +370,7 @@ class _Walk:
                 rung,
                 row,
                 Code.FOR_WITHOUT_NEXT,
-                f"the loop that starts on rung {start[0]} from 0 has no Next before this {name}",
+                f"the loop that starts on rung {start[0] + 1} has no Next before this {name}",
                 then,
             )
         else:

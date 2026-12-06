@@ -227,7 +227,7 @@ def test_a_charset_that_laddercodec_does_not_read_gives_a_warning_and_keeps_the_
     assert warning.partial
     assert warning.rung == 0
     assert "\\fcharset128" in warning.error
-    assert str(warning).startswith("part of the comment of rung 0 is not decoded: font 1 ")
+    assert str(warning).startswith("part of the comment of rung 1 is not decoded: font 1 ")
     assert recover_text(rtf) == "a \ufffd\ufffd ok café"
 
 

@@ -58,7 +58,7 @@ def too_tall_message(subject: str, rows: int, parts: int = 1, k: int = 1) -> str
     """Return the message for *subject*, a rung that needs more rows than CLICK holds.
 
     When *parts* is 1, the rung itself needs *rows* rows.  Otherwise CLICK splits the rung
-    into *parts* rungs, and rung *k* of them, counted from 1, needs *rows* rows.
+    into *parts* rungs, and part *k* of them, counted from 1, needs *rows* rows.
     """
     limit = f"and a CLICK rung holds at most {MAX_ROWS}. Split it into rungs of {MAX_ROWS} rows"
     fix = (
@@ -68,7 +68,7 @@ def too_tall_message(subject: str, rows: int, parts: int = 1, k: int = 1) -> str
     if parts == 1:
         return f"{subject} needs {rows} rows, {fix}"
     within = subject[:1].lower() + subject[1:]
-    return f"CLICK splits {within} into {parts} rungs. Rung {k} of them needs {rows} rows, {fix}"
+    return f"CLICK splits {within} into {parts} rungs. Part {k} of them needs {rows} rows, {fix}"
 
 
 def drawn(rung: Any, subject: str = "The rung") -> tuple[list[Any], bool]:

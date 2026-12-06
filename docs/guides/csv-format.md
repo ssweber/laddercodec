@@ -1263,7 +1263,8 @@ Rules:
 as it is held ([Decoding](decoding.md#values-clicks-dialog-refuses)). `read_csv`
 refuses such a token, as it refuses any. `read_csv(path, unchecked=True)` reads it
 as written and emits a `RefusedFieldWarning` for it. The warning's `rung` counts
-the rungs that `read_csv` returns, from 0. Each refusal in the warning's `errors`
+the rungs that `read_csv` returns, from 0. The warning's message counts them from 1.
+Each refusal in the warning's `errors`
 carries the `location` that the default read raises it with
 ([Where a read error is](#where-a-read-error-is)). The warning's message ends with
 the first refusal's location.
@@ -1368,12 +1369,13 @@ when it is the header, a comment row, or a row with no `R` row between it and th
 comment row or header above it. `column_name` gives the column's letters.
 
 `read_csv` counts rows and columns as the CSV holds them, before layout. `column`
-counts as `Finding.column` does. A refusal of what a pin row holds (a `.jump()`
+counts as `Finding.column` does. The message counts the row from 1. `row` 1 reads
+"row 2". A refusal of what a pin row holds (a `.jump()`
 target, a `.reset()` on a timer that can't be retentive) is at that pin row. A
 missing pin row is at the box's row. The message ends with the location:
 
 ```text
-Coil.operand: 'C9999' is outside C1-C2000 (at main.csv, line 5, rung at line 4, row 1 from 0, column AF)
+Coil.operand: 'C9999' is outside C1-C2000 (at main.csv, line 5, rung at line 4, row 2, column AF)
 ```
 
 Three cases differ:

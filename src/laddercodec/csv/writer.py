@@ -227,14 +227,14 @@ def _emit_pinned_block(
     needed = start + height
     if len(condition_rows) < needed or len(af_tokens) < needed:
         raise CsvWriteError(
-            f"{name} on row {start} from 0 is {height} rows tall, but the rung has only "
+            f"{name} on row {start + 1} is {height} rows tall, but the rung has only "
             f"{len(condition_rows)} rows"
         )
     for offset in range(1, height):
         if offset == lead:
             if af_tokens[start + offset] != "NOP":
                 raise CsvWriteError(
-                    f"{name}: row {start + offset} is the box's main input. Its instruction "
+                    f"{name}: row {start + offset + 1} is the box's main input. Its instruction "
                     f"must be 'NOP', not {af_tokens[start + offset]!r}"
                 )
             continue
@@ -243,8 +243,7 @@ def _emit_pinned_block(
     main = af.pin_rows[lead - 1] if lead else 0
     if main != lead:
         raise CsvWriteError(
-            f"{name}: pin_rows {af.pin_rows} puts the main input on row {main} of the box. "
-            f"It must be on row {lead}."
+            f"{name}: the main input must be on row {lead + 1} of the box, not row {main + 1}."
         )
     first_lead = next(
         (i for i in range(lead) if not _is_blank_row(condition_rows[start + i])), lead
@@ -290,7 +289,7 @@ def _emit_generic_tall_block(
     needed = start + visual_rows
     if len(condition_rows) < needed or len(af_tokens) < needed:
         raise CsvWriteError(
-            f"{type(af).__name__} on row {start} from 0 is {visual_rows} rows tall, but the rung has "
+            f"{type(af).__name__} on row {start + 1} is {visual_rows} rows tall, but the rung has "
             f"only {len(condition_rows)} rows"
         )
 
@@ -586,7 +585,7 @@ def csv_rows(
         If *stop* is neither ``"end"`` nor ``"return"``, or if a rung can't be
         written, such as one whose shape the CSV can't hold.  It is also raised
         for a rung that needs more than the 32 rows of a CLICK rung.  The message
-        then starts with the rung's index in *rungs*, such as ``rungs[3]``.  The
+        then starts with the rung, counted from 1, such as ``Rung 4``.  The
         error's ``code`` is ``layout-too-tall``, and its ``__cause__`` is a
         ``LayoutError`` with the same code.
     """
@@ -606,10 +605,11 @@ def _csv_rows(
     out: list[list[str]] = []
     rung_number = 0  # Counts the rungs written. A rung CLICK would split counts as several.
     for rung_index, rung in enumerate(rungs):
-        _check_shape(rung.conditions, rung.instructions, f"rungs[{rung_index}]", CsvWriteError)
+        label = f"Rung {rung_index + 1}"
+        _check_shape(rung.conditions, rung.instructions, label, CsvWriteError)
         unknown = _unknown_cell(rung)
         if unknown is None:
-            rows = decoded_rung_to_rows(rung, f"rungs[{rung_index}]")
+            rows = decoded_rung_to_rows(rung, label)
         else:
             row, column, error = unknown
             marker = Undecoded(error, rung_index, row, column, stop)

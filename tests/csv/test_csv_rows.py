@@ -240,11 +240,11 @@ _FULL_ROW = ["-"] * 31
 _WRONG_SHAPES = {
     "short-row": (
         Rung([_FULL_ROW, ["-"] * 3], [Coil("Y1"), Coil("Y2")], None),
-        "Row 1: expected 31 columns, got 3. ",
+        "Row 2: expected 31 columns, got 3. ",
     ),
     "long-row": (
         Rung([_FULL_ROW, ["-"] * 40], [Coil("Y1"), Coil("Y2")], None),
-        "Row 1: expected 31 columns, got 40. ",
+        "Row 2: expected 31 columns, got 40. ",
     ),
     "fewer-instructions": (
         Rung([_FULL_ROW, [Contact("X1"), *_FULL_ROW[1:]]], [Coil("Y1")], None),
@@ -273,7 +273,7 @@ def test_a_rung_of_the_wrong_shape_raises_writer_error(
         "write_bundle": lambda: write_bundle(path, Project(Program("Main Program", 1, rungs))),
     }
     start = "Main program: " if name == "write_bundle" else ""
-    want = f"{start}rungs[1]: {message}"
+    want = f"{start}Rung 2: {message}"
     with pytest.raises(CsvWriteError, match=f"^{re.escape(want)}"):
         calls[name]()
     assert not path.exists()

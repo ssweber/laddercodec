@@ -210,7 +210,7 @@ def test_a_rung_that_click_splits_is_refused_for_one_rung_of_33_rows(
         read_csv(_write(tmp_path / "r.csv", rows))
     assert caught.value.code is Code.LAYOUT_TOO_TALL
     rest = (
-        f"into 2 rungs. Rung {k} of them needs 33 rows, and a CLICK rung holds at most 32. "
+        f"into 2 rungs. Part {k} of them needs 33 rows, and a CLICK rung holds at most 32. "
         "Split it into rungs of 32 rows or fewer. For example, move some of its outputs, "
         "with the contacts that feed them, to a rung of their own."
     )
@@ -219,7 +219,7 @@ def test_a_rung_that_click_splits_is_refused_for_one_rung_of_33_rows(
     assert drawn.logical_rows == 34
     with pytest.raises(CsvWriteError) as written:
         csv_rows([drawn])
-    assert str(written.value) == f"CLICK splits rungs[0] {rest}"
+    assert str(written.value) == f"CLICK splits rung 1 {rest}"
     assert written.value.code is Code.LAYOUT_TOO_TALL
 
 
@@ -296,18 +296,18 @@ def _writer_error(write: Callable[[], object]) -> CsvWriteError:
 def test_writers_refuse_33_rows(tmp_path: Path, case: str) -> None:
     rungs = [_drawn("coils", 1), _drawn(case, 33)]
     error = _writer_error(lambda: csv_rows(rungs))
-    assert str(error).startswith("rungs[1] needs 33 rows")
+    assert str(error).startswith("Rung 2 needs 33 rows")
 
     path = tmp_path / "r.csv"
     error = _writer_error(lambda: write_csv(path, rungs))
-    assert str(error).startswith("rungs[1] needs 33 rows")
+    assert str(error).startswith("Rung 2 needs 33 rows")
     assert not path.exists()
 
     folder = tmp_path / "b"
     sub = Program("Pump", 2, rungs)
     project = Project(Program("Main Program", 1, [_drawn("coils", 1)]), [sub])
     error = _writer_error(lambda: write_bundle(folder, project))
-    assert str(error).startswith("Subroutine 'Pump': rungs[1] needs 33 rows")
+    assert str(error).startswith("Subroutine 'Pump': Rung 2 needs 33 rows")
     assert not folder.exists()
 
 
