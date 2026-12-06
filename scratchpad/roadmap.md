@@ -38,9 +38,9 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.8.2 is out.** It was released on 2026-12-06. CHANGELOG entries are stated against it. A `Fill`
-writes a real in the short form that CLICK saves. `LayoutError` has `rows` and `term`, so pyrung
-can point at the term that does not fit. The refusal of a Windows device name as a subroutine name
+**0.9.0 is out.** It was released on 2026-12-06. CHANGELOG entries are stated against it. A `Fill`
+writes a real in the short form that CLICK saves. `LayoutError` has `rows` and `term`, which pyrung
+asked for. The refusal of a Windows device name as a subroutine name
 reads as two plain sentences.
 
 **0.8.1 is out.** It was released on 2026-12-05. It writes

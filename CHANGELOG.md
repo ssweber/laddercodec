@@ -4,9 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## 0.8.2 (2026-12-06)
+## 0.9.0 (2026-12-06)
 
-A `Fill` now writes a real value in the short form that CLICK saves, such as `3E+38`. If you compare the CSV text that laddercodec writes, read Breaking changes. `LayoutError` now tells you where a circuit does not fit.
+`LayoutError` now has `rows` and `term`, which say how many rows a rung needs and which contact does not fit. A `Fill` now writes a real value in the short form that CLICK saves, such as `3E+38`. If you compare the CSV text or the error messages that laddercodec writes, read Breaking changes and Changed.
 
 ### Breaking changes
 
