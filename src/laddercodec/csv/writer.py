@@ -243,8 +243,7 @@ def _emit_pinned_block(
     main = af.pin_rows[lead - 1] if lead else 0
     if main != lead:
         raise CsvWriteError(
-            f"{name}: pin_rows {af.pin_rows} puts the main input on row {main + 1} of the box. "
-            f"It must be on row {lead + 1}."
+            f"{name}: the main input must be on row {lead + 1} of the box, not row {main + 1}."
         )
     first_lead = next(
         (i for i in range(lead) if not _is_blank_row(condition_rows[start + i])), lead
