@@ -342,8 +342,8 @@ def check_program_name(name: str, field_name: str) -> None:
             FieldError,
             field_name,
             says(
-                "{name!r} uses the Windows device name {base!r}",
-                "CLICK refuses it as a subroutine name",
+                "CLICK refuses {name!r} as a subroutine name",
+                "Windows reserves {base!r} as a device name",
                 name=name,
                 base=base,
             ),

@@ -14,6 +14,10 @@
 
 - `LayoutError` now has `rows` and `term`. They tell you where a circuit does not fit. For `layout-too-tall`, `rows` is the number of rows that the rung needs. For `layout-too-wide` from `lay_out()`, `term` is the contact in your `Circuit` that does not fit, and it is the same object that you passed in.
 
+### Changed
+
+- The refusal of a subroutine name that Windows reserves, such as `CON`, now reads "CLICK refuses 'CON' as a subroutine name; Windows reserves 'CON' as a device name (GUI-040)". 0.8.1 read "'CON' uses the Windows device name 'CON'; CLICK refuses it as a subroutine name (GUI-040)".
+
 ## 0.8.1 (2026-12-05)
 
 `to_csv()` and `write_csv` now write `oneshot=1` last in a `copy`, `blockcopy` or `pack_text` that has it set. Nothing else changes. If you compare or store the CSV text that laddercodec writes, read Breaking changes.
