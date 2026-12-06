@@ -298,7 +298,7 @@ own comment follows, if that decoded.
 
 `Undecoded` has `error`, `rung`, `row`, `column`, `stop` and `to_the_end`.
 `rung`, `row` and `column` count from 0 (column 31 is AF). The warning's message
-counts the rung and the row from 1, the same as the headline. `row` and `column` are
+counts the rung and the row from 1. The headline counts them the same way. `row` and `column` are
 `None` when the failure is not at one row or cell. `to_the_end` is True when the
 marker stands for its rung and every rung after it. The warning carries the
 `marker`, and the `program` name for `decode_program()`.

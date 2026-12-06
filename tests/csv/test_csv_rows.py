@@ -273,7 +273,7 @@ def test_a_rung_of_the_wrong_shape_raises_writer_error(
         "write_bundle": lambda: write_bundle(path, Project(Program("Main Program", 1, rungs))),
     }
     start = "Main program: " if name == "write_bundle" else ""
-    want = f"{start}rungs[1]: {message}"
+    want = f"{start}Rung 2: {message}"
     with pytest.raises(CsvWriteError, match=f"^{re.escape(want)}"):
         calls[name]()
     assert not path.exists()

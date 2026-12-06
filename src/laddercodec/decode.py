@@ -838,7 +838,7 @@ def _walk_grid(data: bytes, grid_start: int, total_grid_rows: int) -> tuple[list
         last = index == total_grid_rows - 1
         if cursor + CELL_SIZE > len(data):
             if not last:
-                row_infos.append((_LOST, cursor, f"the buffer ends before grid row {index}"))
+                row_infos.append((_LOST, cursor, f"the buffer ends before grid row {index + 1}"))
             break
 
         if _is_terminal(data, cursor):
@@ -851,7 +851,7 @@ def _walk_grid(data: bytes, grid_start: int, total_grid_rows: int) -> tuple[list
             expected = data[cursor + 0x05] if row_byte is None else (row_byte + 1) & 0xFF
             if not _is_cell_signature(data, cursor, 0, expected):
                 if not last:
-                    error = f"grid row {index} is a preamble row with no cell 0 at {cursor:#x}"
+                    error = f"grid row {index + 1} is a preamble row with no cell 0 at {cursor:#x}"
                     row_infos.append((_LOST, cursor, error))
                 break
             cmt_len = int.from_bytes(data[cursor + 0x34 : cursor + 0x38], "little")
@@ -859,7 +859,9 @@ def _walk_grid(data: bytes, grid_start: int, total_grid_rows: int) -> tuple[list
             cell1 = cursor + CELL_SIZE + cmt_len
             if cell1 + CELL_SIZE > len(data) or data[cell1 + 0x30] != 0x01:
                 if not last:
-                    error = f"grid row {index} has the preamble flag on cell 0 only, at {cursor:#x}"
+                    error = (
+                        f"grid row {index + 1} has the preamble flag on cell 0 only, at {cursor:#x}"
+                    )
                     row_infos.append((_LOST, cursor, error))
                 break
             is_multi = True
@@ -877,7 +879,7 @@ def _walk_grid(data: bytes, grid_start: int, total_grid_rows: int) -> tuple[list
         # the extra row at the end of a buffer from CLICK whose padding is not zero.
         if not (data[cursor + 0x09] == 0x01 and data[cursor + 0x0A] == 0x01):
             if not last:
-                error = f"grid row {index} has no cell 0 at {cursor:#x}"
+                error = f"grid row {index + 1} has no cell 0 at {cursor:#x}"
                 row_infos.append((_LOST, cursor, error))
             break
         try:
@@ -1230,11 +1232,14 @@ def inspect_cells(
         if col_idx is None:
             raise DecodeError(f"Unknown column {col_letter!r}")
         if rung_idx < 0 or rung_idx >= len(rung_rows):
-            raise DecodeError(f"Rung {rung_idx} out of range (have {len(rung_rows)} rungs)")
+            raise DecodeError(
+                f"rung index {rung_idx} is out of range (have {len(rung_rows)} rungs)"
+            )
         row_cursors = rung_rows[rung_idx]
         if vis_row < 0 or vis_row >= len(row_cursors):
             raise DecodeError(
-                f"Row {vis_row} out of range in rung {rung_idx} (have {len(row_cursors)} rows)"
+                f"row index {vis_row} is out of range in rung index {rung_idx} "
+                f"(have {len(row_cursors)} rows)"
             )
 
         row_cursor = row_cursors[vis_row]

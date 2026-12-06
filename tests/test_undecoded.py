@@ -269,7 +269,9 @@ def test_a_preamble_flag_on_cell_0_only_stops_decoding(row: int) -> None:
     assert rungs[0] == want[0]
     marker = _stopped_at(rungs, markers, 1)
     assert (marker.row, marker.column) == (row, None)
-    assert marker.error.startswith(f"grid row {3 + 1 + row} has the preamble flag on cell 0 only")
+    assert marker.error.startswith(
+        f"grid row {3 + 1 + (row + 1)} has the preamble flag on cell 0 only"
+    )
 
 
 @pytest.mark.parametrize(("offset", "value"), [(0x01, 0x05), (0x05, 0x09)], ids=["column", "row"])
@@ -295,7 +297,7 @@ def test_a_preamble_row_with_no_cell_0_stops_decoding(offset: int, value: int) -
     marker = _stopped_at(rungs, markers, 0)
     assert (marker.row, marker.column) == (first.logical_rows, None)
     assert marker.error.startswith(
-        f"grid row {first.logical_rows} is a preamble row with no cell 0"
+        f"grid row {first.logical_rows + 1} is a preamble row with no cell 0"
     )
 
 

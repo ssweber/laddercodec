@@ -96,10 +96,11 @@ class Finding:
     row, column:
         The cell, with both counted from 0.  ``row`` 0 is the rung's first row.  ``column``
         0 is A and 31 is AF.  The message counts rows from 1.  Both are ``None`` for a
-        finding about the whole rung or the whole program.  A ``"no-rail"`` or ``"feeds-no-box"`` finding is at a contact.  When
-        the finding is captured, that is the contact CLICK names in its C0202 error.  A
-        finding about a box input is at the input's AF cell.  A finding about a whole box is
-        at the AF cell of the box's first row.
+        finding about the whole rung or the whole program.  A ``"no-rail"`` or
+        ``"feeds-no-box"`` finding is at a contact.  When the finding is captured, that is
+        the contact CLICK names in its C0202 error.  A finding about a box input is at the
+        input's AF cell.  A finding about a whole box is at the AF cell of the box's first
+        row.
     message:
         The finding in words.  A captured C0202 finding gives the cell as CLICK prints it,
         with rows counted from 1.  ``row`` 2, ``column`` 3 reads ``row 3, column D in

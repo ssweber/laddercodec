@@ -1369,7 +1369,7 @@ when it is the header, a comment row, or a row with no `R` row between it and th
 comment row or header above it. `column_name` gives the column's letters.
 
 `read_csv` counts rows and columns as the CSV holds them, before layout. `column`
-counts as `Finding.column` does. The message counts the row from 1, so `row` 1 reads
+counts as `Finding.column` does. The message counts the row from 1. `row` 1 reads
 "row 2". A refusal of what a pin row holds (a `.jump()`
 target, a `.reset()` on a timer that can't be retentive) is at that pin row. A
 missing pin row is at the box's row. The message ends with the location:

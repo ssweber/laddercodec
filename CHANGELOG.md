@@ -8,7 +8,7 @@
 
 ### Breaking changes
 
-- Error, warning and `check()` messages now count rungs and rows from 1, as CLICK does: `row 2 from 0, column D` now reads `row 3, column D`. 0.9.0 counted from 0. The number attributes, such as `Finding.rung` and `CsvLocation.row`, still count from 0, so if you match message text, update the numbers.
+- Error messages, warnings and `check()` messages now count rungs and rows from 1. CLICK counts them the same way. For example, `row 2 from 0, column D` now reads `row 3, column D`, and `encode()`'s `Rung 2:` now reads `Rung 3:`. 0.9.0 counted from 0. The number attributes, such as `Finding.rung` and `CsvLocation.row`, still count from 0. If you match message text, update the numbers.
 
 ## 0.9.0 (2026-12-06)
 
