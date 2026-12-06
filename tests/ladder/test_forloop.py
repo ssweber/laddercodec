@@ -397,7 +397,7 @@ class TestSubroutineNames:
         "name", ["CON", "con", "Aux.txt", "NUL.", "prn", "CLOCK$", "COM1", "lpt9.x"]
     )
     def test_device_names_refused(self, tmp_path: Path, name: str) -> None:
-        with pytest.raises(FieldError, match="^Call.subroutine: .* Windows device name"):
+        with pytest.raises(FieldError, match="^Call.subroutine: .* Windows reserves .* as a device name"):
             _read_af(tmp_path, f'call("{name}")')
 
     @pytest.mark.parametrize("name", [" ", "   "])
@@ -431,5 +431,5 @@ class TestSubroutineNames:
 
     @pytest.mark.parametrize("name", ["CON ", " con", " CON.x "])
     def test_device_name_with_outer_spaces_refused(self, name: str) -> None:
-        with pytest.raises(FieldError, match="(?i)Windows device name 'con'"):
+        with pytest.raises(FieldError, match="(?i)Windows reserves 'con' as a device name"):
             Call(subroutine=name)

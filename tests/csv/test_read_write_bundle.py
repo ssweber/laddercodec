@@ -313,7 +313,7 @@ class TestWriteRefusals:
             ("a/b", "may not hold"),
             ("   ", "is blank"),
             ("x" * 25, "at most 24"),
-            ("CON", "Windows device name"),
+            ("CON", "Windows reserves 'CON' as a device name"),
         ],
     )
     def test_a_bad_name(self, bundle: Path, name: str, match: str) -> None:
