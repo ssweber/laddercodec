@@ -179,6 +179,10 @@ def test_layout_error_pickles_and_copies(clone: Callable[[LayoutError], LayoutEr
         "C0001",
         1,
     )
+    tall = clone(LayoutError("too tall", code=Code.LAYOUT_TOO_TALL, rows=33))
+    assert (tall.rows, tall.term) == (33, None)
+    wide = clone(LayoutError("too wide", code=Code.LAYOUT_TOO_WIDE, term=Contact("X001")))
+    assert (wide.rows, wide.term) == (None, Contact("X001"))
 
 
 # ---------------------------------------------------------------------------

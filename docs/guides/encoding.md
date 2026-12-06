@@ -112,6 +112,35 @@ that needs more than 32 rows or more than the 31 condition columns. The error's
 `code` says which. The rules of the drawing are in
 [CSV layout](csv-format.md#layout).
 
+The error also tells you where the circuit does not fit:
+
+```python
+from laddercodec import Box, Branch, Circuit, Code, Coil, Contact, LayoutError, lay_out
+
+contacts = [Contact(f"C{n}") for n in range(1, 33)]
+try:
+    lay_out(Circuit(Branch(tuple(contacts), (Box(Coil("Y001")),))))
+except LayoutError as error:
+    if error.code is Code.LAYOUT_TOO_WIDE:
+        assert error.term is contacts[31]
+    elif error.code is Code.LAYOUT_TOO_TALL:
+        print(f"needs {error.rows} rows")
+```
+
+For `layout-too-wide`, `term` is the contact of your circuit that does not fit. It
+is the same object that you passed in. `lay_out()` picks the first contact, in the
+order drawn, that falls past column AE. If no contact falls past AE, only a line
+down in column AF does. `term` is then the last contact in AE where that line
+starts. The contacts of a pin count their columns from the rail.
+
+For `layout-too-tall`, `rows` is the number of rows that the rung needs. It is the
+number that the message states. For every other code, `rows` and `term` are
+`None`.
+
+`write_csv` raises `CsvWriteError` for a rung that needs more than 32 rows. The
+`__cause__` of that error is a `LayoutError` whose `rows` is set. Its `term` is
+always `None`, because a rung that you read or decoded has no `Circuit`.
+
 `lay_out()` also raises `LayoutError` with `click_id` `C000A` for an output that
 comes before or after a box whose pin is used, such as a retentive `Timer` with a
 `.reset` term, when the output hangs off that box's input circuit. CLICK doesn't

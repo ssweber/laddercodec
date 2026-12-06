@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 from .codes import Code
 
 if TYPE_CHECKING:
+    from .circuit import Term
     from .operands.errors import FieldError, Reason
     from .operands.message import Parts
 
@@ -285,12 +286,43 @@ class LayoutError(LaddercodecError):
     can be a ``LayoutError`` with one of these codes, or with the code of a ``check()``
     finding such as ``not-series-parallel``.  Its ``click_id`` is then CLICK's id when CLICK
     has one, such as ``C0001``.
+
+    Two more attributes say where the circuit does not fit.  Both are ``None`` for every
+    other code.
+
+    - ``rows``: for ``layout-too-tall``, the number of rows that the rung needs.  It is the
+      number that the message states, and it is more than 32.
+    - ``term``: for ``layout-too-wide`` from ``lay_out()``, the contact of your ``Circuit``
+      that does not fit.  It is the object that you passed in, so ``error.term is contact``
+      holds.  It is the first contact, in the order drawn, that falls past column AE.  If no
+      contact falls past AE, only a wire does.  ``term`` is then the last contact in column
+      AE where that wire starts.  The contacts of a pin count their columns from the rail.
+
+    The ``LayoutError`` that is the ``__cause__`` of a ``CsvWriteError`` has ``rows`` set
+    for ``layout-too-tall``, and its ``term`` is always ``None``.
     """
 
-    def __init__(self, message: str, click_id: str | None = None, *, code: Code) -> None:
+    rows: int | None
+    term: Term | None
+    # The contact that render() names when a drawing runs past column AE.  lay_out() copies
+    # it to ``term``.  The grid paths leave ``term`` None, because a rung read from a grid
+    # has no Circuit.
+    _past_ae: object = None
+
+    def __init__(
+        self,
+        message: str,
+        click_id: str | None = None,
+        *,
+        code: Code,
+        rows: int | None = None,
+        term: Term | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.click_id = click_id
+        self.rows = rows
+        self.term = term
 
     def __reduce__(self) -> tuple[Any, ...]:
         # Unpickling calls the class with args alone. LayoutError requires code, so pass it too.

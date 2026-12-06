@@ -87,7 +87,7 @@ def drawn(rung: Any, subject: str = "The rung") -> tuple[list[Any], bool]:
         rows = rows_needed(part)
         if rows > MAX_ROWS:
             message = too_tall_message(subject, rows, len(kept), k)
-            raise LayoutError(message, code=Code.LAYOUT_TOO_TALL)
+            raise LayoutError(message, code=Code.LAYOUT_TOO_TALL, rows=rows)
     return kept, exact
 
 
