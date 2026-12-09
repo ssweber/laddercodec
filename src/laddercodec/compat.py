@@ -33,8 +33,9 @@ if TYPE_CHECKING:
     from .decode import Rung
 
 #: Math functions added in CLICK v4.  SUM is older, but SUM over a range of bits needs v4.
+#: The bit banks are those that a decimal SUM accepts.  It refuses a CT range.
 _V4_MATH_RE = re.compile(r"\b(?:MAX|MIN|MDN|AVG|ABS|RAND)\s*\(")
-_V4_BIT_SUM_RE = re.compile(r"\bSUM\s*\(\s*(?:X|Y|C|T|CT|SC)[0-9]+\s*:")
+_V4_BIT_SUM_RE = re.compile(r"\bSUM\s*\(\s*(?:X|Y|C|T|SC)[0-9]+\s*:")
 
 #: A hex constant of one digit that a Fill into TXT accepts.  It refuses Eh.
 _HEX_DIGIT_RE = re.compile(r"[0-9A-DFa-df][Hh]")

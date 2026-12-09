@@ -4,6 +4,12 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Fixed
+
+- `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
+
 ## 0.10.0 (2026-12-06)
 
 Messages now count rungs and rows from 1, the same as CLICK, so you can show them to a user as they are. If you match message text, read Breaking changes. Nothing else changes.

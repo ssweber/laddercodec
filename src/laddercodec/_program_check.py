@@ -23,8 +23,8 @@ names:
 The rules read each rung as CLICK's syntax check lays it out (``_layout.as_checked``).  A rung
 that CLICK splits is read as the rungs that CLICK makes of it, in CLICK's order.  A rung that
 the layout can't draw, such as one whose circuit is not series-parallel, is read as it is
-written.  A finding
-names the rung and the row of the program's own rung, not those of the layout.  For example,
+written.  A finding names the rung and the row of the program's own rung, not those of the
+layout.  For example,
 take a rung whose row 0 holds ``-`` in column A and ``T`` in column B, and whose row 1 holds
 wires from column B to AE and an End.  Wires alone join row 1 to the rail, so CLICK lays the
 End out on a rung of its own, behind no contact.  That End always runs.

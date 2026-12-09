@@ -6,14 +6,16 @@ missing.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from laddercodec import FieldError, Reason
+from laddercodec import CsvLocation, FieldError, Reason, read_csv
 from laddercodec.csv.converter import af_node_to_token
 from laddercodec.csv.token_parser import parse_af_token
 from tests.csv.test_blank_args import RECEIVE, SEND
+from tests.csv.test_locations import AF, GOOD, _wired, _write
 
 
 def _read(token: str) -> Any:
@@ -47,6 +49,20 @@ def test_a_flag_text_that_is_not_1_or_0_is_refused(token: str, field: str) -> No
         _read(token.format(v="yes"))
     assert (raised.value.field, raised.value.reason) == (field, Reason.FLAG)
     assert str(raised.value).startswith(f"{field}: 'yes' is not 1 or 0")
+
+
+@pytest.mark.parametrize(("token", "field"), _FLAGS)
+def test_an_unchecked_read_refuses_a_flag_at_its_cell(
+    token: str, field: str, tmp_path: Path
+) -> None:
+    """``read_csv(..., unchecked=True)`` does not keep the refusal of a flag. It raises it,
+    with the location of the AF cell."""
+    path = _write(tmp_path / "main.csv", [GOOD, ("R", _wired("X1"), token.format(v="yes"))])
+    with pytest.raises(FieldError) as raised:
+        read_csv(path, unchecked=True)
+    assert (raised.value.field, raised.value.reason) == (field, Reason.FLAG)
+    want = CsvLocation(file=path, line=3, rung_line=3, row=0, column=AF)
+    assert CsvLocation.of(raised.value) == want
 
 
 @pytest.mark.parametrize(("token", "field"), _FLAGS)

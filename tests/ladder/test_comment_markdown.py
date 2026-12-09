@@ -13,6 +13,7 @@ from __future__ import annotations
 import itertools
 import random
 import time
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -30,7 +31,6 @@ from laddercodec import (
 from laddercodec._comment import (
     PLAIN,
     Style,
-    _is_alnum,
     _merged,
     _pieces,
     _read_form,
@@ -46,6 +46,15 @@ from tests.ladder.test_decode_program import _synthetic_scr
 from tests.test_undecoded import DECODED
 
 _STYLES = tuple(Style(b, i, u) for b in (False, True) for i in (False, True) for u in (False, True))
+
+
+def _in_word(ch: str) -> bool:
+    """Return whether an underline's ``__`` next to *ch* would touch a word.
+
+    A letter, a digit and a combining mark are in a word. The test states the rule itself, so
+    that it does not depend on the code that it checks.
+    """
+    return ch.isalnum() or unicodedata.category(ch).startswith("M")
 
 
 def _rtf(body: str | bytes) -> bytes:
@@ -289,7 +298,7 @@ def _check_round_trip(runs: list[tuple[Style, str]]) -> None:
     underline = [w.underline for _, w in want]
     touches_word = any(
         underline[k] != underline[k + 1]
-        and (_is_alnum(want[k][0]) if underline[k + 1] else _is_alnum(want[k + 1][0]))
+        and (_in_word(want[k][0]) if underline[k + 1] else _in_word(want[k + 1][0]))
         for k in range(len(want) - 1)
     )
     if not touches_word:

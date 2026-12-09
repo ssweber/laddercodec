@@ -75,6 +75,15 @@ def test_math_v4_functions(expression: str, v4_only: bool) -> None:
     assert is_v4_only(Math(expression=expression, dest="DS100")) is v4_only
 
 
+def test_a_sum_over_ct_bits_is_not_v4_only() -> None:
+    """A decimal SUM refuses a CT range in every CLICK version, so a Math that keeps that
+    refusal is not reported as v4-only."""
+    with unchecked():
+        math = Math(expression="SUM ( CT1 : CT2 )", dest="DS100")
+    assert refusals(math)
+    assert not is_v4_only(math)
+
+
 @pytest.mark.parametrize(
     ("file", "flagged"),
     [

@@ -141,7 +141,7 @@ def test_a_marker_rung_gets_no_comment_finding(error: str, own: str | None) -> N
 
 @pytest.mark.parametrize("comment", [5, b"a" * 1500], ids=["int", "bytes"])
 def test_a_comment_that_is_not_text_gets_no_finding(comment: object) -> None:
-    """``check()`` returns what it returned before it read comments."""
+    """``check()`` skips a comment that is not text."""
     rung = Rung([[Contact("X001"), *["-"] * 30]], [Coil("Y001")], comment)  # type: ignore[arg-type]
     assert check(rung) == []
 
