@@ -392,17 +392,11 @@ REGEX_ALLOWED: dict[Key, int] = {
     ("call.py", 're.fullmatch(\'call\\\\("([^"]*)"\\\\)\', token)'): 1,
     ("coil.py", "re.fullmatch('(out|latch|reset)\\\\((.+)\\\\)', token)"): 1,
     ("coil.py", "re.fullmatch('immediate\\\\((.+)\\\\)', arg)"): 1,
-    ("contact.py", "re.fullmatch('(rise|fall)\\\\((.+)\\\\)', token)"): 1,
-    ("contact.py", "re.fullmatch('immediate\\\\((.+)\\\\)', token)"): 1,
     ("copy.py", "re.compile('^to_(text|value|binary|ascii)(?:\\\\((.*)\\\\))?$', re.DOTALL)"): 1,
-    ("copy.py", "re.fullmatch('copy\\\\((.+)\\\\)', token)"): 1,
     ("counter.py", "re.fullmatch('(count_up|count_down)\\\\((.+)\\\\)', token)"): 1,
     ("end.py", "re.fullmatch('end\\\\(\\\\s*\\\\)', token)"): 1,
     ("forloop.py", "re.compile('[0-9]+(\\\\s+[0-9]+)+')"): 1,
-    ("forloop.py", "re.fullmatch('break\\\\(\\\\s*\\\\)', token)"): 1,
-    ("forloop.py", "re.fullmatch('continue\\\\(\\\\s*\\\\)', token)"): 1,
     ("forloop.py", "re.fullmatch('for\\\\((.+)\\\\)', token)"): 1,
-    ("forloop.py", "re.fullmatch('next\\\\(\\\\s*\\\\)', token)"): 1,
     ("out_variant.py", "re.fullmatch('(toggle|debounce|flasher|timed)\\\\((.+)\\\\)', token)"): 1,
     ("out_variant.py", "re.fullmatch('immediate\\\\((.+)\\\\)', arg)"): 1,
     (
@@ -411,7 +405,6 @@ REGEX_ALLOWED: dict[Key, int] = {
     ): 1,
     ("raw.py", "re.fullmatch('(?:0[xX])?[0-9A-Fa-f]+', parts[0])"): 1,
     ("raw.py", "re.fullmatch('[0-9]+', parts[1])"): 1,
-    ("return_.py", "re.fullmatch('return\\\\(\\\\s*\\\\)', token)"): 1,
     (
         "search.py",
         "re.fullmatch('(.+?)\\\\.\\\\.(.+?)\\\\s*(==|!=|>=|<=|>|<)\\\\s*(.+)', expr, re.DOTALL)",
@@ -494,17 +487,10 @@ BANK_NAMES_ALLOWED: dict[Key, int] = {
 }
 
 VALUE_ERROR_ALLOWED: dict[Key, int] = {
-    (
-        "call.py",
-        "CsvReadError(f('Could not read {token!r} as a Call instruction. Write it as call(\"name\"), with the subroutine name in double quotes.'))",
-    ): 1,
+    ("call.py", "CsvReadError(_CALL_FORM.format(token))"): 1,
     (
         "coil.py",
         "CsvReadError(f('Coil does not support keyword argument(s): {sorted(unknown)}'))",
-    ): 1,
-    (
-        "coil.py",
-        "CsvReadError(f('Immediate must be an inner wrapper (e.g. out(immediate(Y1))): {token!r}'))",
     ): 1,
     ("coil.py", "CsvReadError(_COIL_FORM.format(token=token))"): 3,
     (
@@ -514,10 +500,6 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
     (
         "coil.py",
         "CsvReadError(f(\"{token!r} writes a range with ':'. Write it with '..', such as out(C1..C8).\"))",
-    ): 1,
-    (
-        "comparison.py",
-        "CsvReadError(f('Could not read {token!r} as a compare contact. Write two operands joined by ==, !=, <, >, <= or >=, such as DS1==1.'))",
     ): 1,
     (
         "comparison.py",
@@ -543,10 +525,6 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
     ): 1,
     (
         "copy.py",
-        "CsvReadError(f('copy expects 2 positional args (source, dest), got {len(args)}: {token!r}'))",
-    ): 1,
-    (
-        "copy.py",
         "CsvReadError(f('copy expects 2 positional args (source, dest), got {len(call.args)}'))",
     ): 1,
     (
@@ -569,10 +547,6 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
     ): 1,
     (
         "copy.py",
-        "CsvReadError(f('Could not read {token!r} as a copy. Write it as copy(source,dest), such as copy(DS1,DS2).'))",
-    ): 1,
-    (
-        "copy.py",
         "CsvReadError(f(\"Could not read the range {arg!r}. Write the {role} of {name} as two addresses joined by '..', such as DS1..DS10.\"))",
     ): 1,
     (
@@ -589,10 +563,7 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
     ): 1,
     ("counter.py", "CsvReadError(f('{kind} missing preset kwarg: {token!r}'))"): 1,
     ("counter.py", "CsvReadError(f('{self.kind} requires a .reset() pin row'))"): 1,
-    (
-        "counter.py",
-        "CsvReadError(f('Could not read {token!r} as a counter. Write it as count_up(done,accumulator,preset=...) or count_down(...), such as count_up(CT1,CTD1,preset=100).'))",
-    ): 1,
+    ("counter.py", "CsvReadError(_COUNTER_FORM.format(token))"): 1,
     ("drum.py", "CsvReadError('Drum requires a .reset() pin row')"): 1,
     ("drum.py", "CsvReadError('time_event_drum needs accumulator=')"): 1,
     ("drum.py", "CsvReadError(f('{call.name} needs unit='))"): 1,
@@ -614,31 +585,13 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "drum.py",
         "CsvReadError(f('{val!r} is not a pattern. Write one bracketed row of 0s and 1s per step, such as [[1,0],[0,1]].'))",
     ): 1,
-    ("email.py", "CsvReadError(f('Not a raw Email token: {token!r}'))"): 1,
-    ("email.py", "CsvReadError(f('Not an Email token: {token!r}'))"): 1,
-    (
-        "end.py",
-        "CsvReadError(f('Could not read {token!r} as an End instruction. Write it as end().'))",
-    ): 1,
+    ("end.py", "CsvReadError(_END_FORM.format(token))"): 1,
     (
         "forloop.py",
         "CsvReadError(f('for does not support keyword argument(s): {sorted(unknown)}'))",
     ): 1,
     ("forloop.py", "CsvReadError(_FOR_FORM.format(token=token))"): 2,
-    (
-        "forloop.py",
-        "CsvReadError(f('Could not read {token!r} as a Break instruction. Write it as break().'))",
-    ): 1,
-    (
-        "forloop.py",
-        "CsvReadError(f('Could not read {token!r} as a Continue instruction. Write it as continue().'))",
-    ): 1,
-    (
-        "forloop.py",
-        "CsvReadError(f('Could not read {token!r} as a Next instruction. Write it as next().'))",
-    ): 1,
-    ("home.py", "CsvReadError(f('Not a Home token: {token!r}'))"): 1,
-    ("home.py", "CsvReadError(f('Not a raw Home token: {token!r}'))"): 1,
+    ("forloop.py", "CsvReadError(_empty_call_form(name, label)(text))"): 1,
     ("math.py", "CsvReadError(f(\"math mode must be 'decimal' or 'hex', got {mode_arg!r}\"))"): 1,
     (
         "math.py",
@@ -653,10 +606,7 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "CsvReadError(f('{kind} missing keyword argument(s) {sorted(missing)}: {token!r}'))",
     ): 1,
     ("out_variant.py", "CsvReadError(f('{kind} needs a target operand: {token!r}'))"): 1,
-    (
-        "out_variant.py",
-        'CsvReadError(f("Could not read {token!r} as a toggle, debounce, flasher or timed coil. Write the coil\'s address first, such as toggle(C1) or timed(C1,on_acc=TD1,on_preset=1000,unit=Tms)."))',
-    ): 1,
+    ("out_variant.py", "CsvReadError(_OUT_VARIANT_FORM.format(token))"): 1,
     (
         "out_variant.py",
         'CsvReadError(f("Could not read {token!r}. After the coil\'s address, {kind} takes only keyword arguments, such as on_acc=TD1."))',
@@ -665,22 +615,13 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "out_variant.py",
         'CsvReadError(f("Could not read {token!r}. toggle takes only the coil\'s address, such as toggle(C1) or toggle(immediate(Y001))."))',
     ): 1,
-    ("position.py", "CsvReadError(f('Not a Position token: {token!r}'))"): 1,
-    ("position.py", "CsvReadError(f('Not a raw Position token: {token!r}'))"): 1,
+    ("raw.py", "CsvReadError(f('Not {article} {class_name} token: {token.strip()!r}'))"): 1,
+    (
+        "raw.py",
+        "CsvReadError(f('Could not read {token.strip()!r} as {name}, because {name} would write other bytes for it. Read it with RawInstruction.from_csv_token(), or write the token that {name}.to_csv() writes.'))",
+    ): 1,
     ("return_.py", "CsvReadError('return expects no arguments')"): 1,
-    (
-        "return_.py",
-        "CsvReadError(f('Could not read {token!r} as a Return instruction. Write it as return().'))",
-    ): 1,
     ("send_receive.py", "CsvReadError(f('{call.name} needs a {name}= keyword'))"): 1,
-    (
-        "send_receive.py",
-        "CsvReadError(f('Could not read {token!r} as a {label}, because it is a {other}(...) token. Read it with {other.capitalize()}.from_csv_token(), or write a {label} as {shape}, such as {_CALL_EXAMPLES[name]}.'))",
-    ): 1,
-    (
-        "send_receive.py",
-        "CsvReadError(f('Could not read {token!r} as a {label}. Write it as {shape}, such as {_CALL_EXAMPLES[name]}.'))",
-    ): 1,
     (
         "send_receive.py",
         "CsvReadError(f(\"Could not read target={raw}. Write ModbusTcpTarget(...) or ModbusRtuTarget(...), such as {_CALL_EXAMPLES['ModbusTcpTarget']}.\"))",
@@ -705,12 +646,7 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "CsvReadError(f('{kind} expects 2 positional args (done, accumulator), got {len(args)}: {token!r}'))",
     ): 1,
     ("timer.py", "CsvReadError(f('{kind} missing preset or unit kwargs: {token!r}'))"): 1,
-    (
-        "timer.py",
-        "CsvReadError(f('Could not read {token!r} as a timer. Write it as on_delay(done,accumulator,preset=...,unit=...) or off_delay(...), such as on_delay(T1,TD1,preset=1000,unit=Tms).'))",
-    ): 1,
-    ("velocity.py", "CsvReadError(f('Not a Velocity token: {token!r}'))"): 1,
-    ("velocity.py", "CsvReadError(f('Not a raw Velocity token: {token!r}'))"): 1,
+    ("timer.py", "CsvReadError(_TIMER_FORM.format(token))"): 1,
 }
 
 ALLOWED: dict[str, dict[Key, int]] = {

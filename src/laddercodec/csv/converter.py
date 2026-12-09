@@ -55,9 +55,9 @@ drops the padding rows.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field, fields, is_dataclass, replace
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 
 from .._layout import LayoutError, drawn
 from ..decode import Rung
@@ -69,6 +69,7 @@ from ..instructions import (
     Contact,
     InstructionToken,
     Tee,
+    get_af_family_by_csv_name,
     parse_af_call,
     writes_back,
 )
@@ -752,6 +753,49 @@ def reads_back(token: object) -> bool:
     except Exception:  # noqa: BLE001 - a value the CSV can't hold breaks it anywhere
         return False
     return again == token
+
+
+_Read = TypeVar("_Read", bound=Condition)
+
+
+def read_af_token(
+    token: str, names: Collection[str], refusal: Callable[[str], str | ValueError]
+) -> Instruction:
+    """Read *token* as ``read_csv`` reads the AF cell that holds it, and return the instruction.
+
+    Each instruction class's ``from_csv_token`` calls this function. If *token* is a call
+    of an instruction that ``read_csv`` reads, and ``read_csv`` refuses the token, the
+    function raises the same error. Otherwise, if *token* is not a call named in *names*,
+    the function calls ``refusal(text)``, where *text* is *token* without its surrounding
+    spaces. If that returns an error, the function raises it. If it returns a message, the
+    function raises ``CsvReadError`` with that message. ``read_csv`` refuses a token that
+    names no instruction, such as a pin row's ``.reset()``, with a message that names no
+    class. The message from *refusal* says which form the class reads.
+    """
+    text = token.strip()
+    node = parse_af_token(text)
+    if isinstance(node, AfCall) and node.name in names:
+        return cast(Instruction, af_node_to_token(node))
+    family = get_af_family_by_csv_name(node.name) if isinstance(node, AfCall) else None
+    if family is not None and family.parse_csv_call is not None:
+        af_node_to_token(node)
+    refused = refusal(text)
+    raise CsvReadError(refused) if isinstance(refused, str) else refused
+
+
+def read_condition_token(token: str, kind: type[_Read], refusal: Callable[[str], str]) -> _Read:
+    """Read *token* as ``read_csv`` reads a condition cell, and return the contact.
+
+    ``Contact.from_csv_token`` and ``CompareContact.from_csv_token`` call this function. If
+    ``read_csv`` refuses the token, the function raises the same error. If ``read_csv``
+    reads the cell as something other than a *kind*, such as a wire, the function raises
+    ``CsvReadError`` with the message ``refusal(text)``, where *text* is *token* without
+    its surrounding spaces.
+    """
+    built = condition_node_to_token(parse_condition_token(token))
+    if not isinstance(built, kind):
+        raise CsvReadError(refusal(token.strip()))
+    return built
 
 
 # ---------------------------------------------------------------------------

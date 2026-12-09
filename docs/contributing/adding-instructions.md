@@ -81,13 +81,13 @@ registry entry to the existing one (see `out_variant.py`).
 
 ### 3. Update the CSV-facing parse path
 
-If the variant is covered by an existing family spec, update the family module's CSV parsing path rather than adding a new central converter branch. For example, extend `from_csv_token()` or the family's `parse_af_call()` hook so the new kwarg is understood:
+If the variant is covered by an existing family spec, update the family module's CSV parsing path rather than adding a new central converter branch. `read_csv` calls the family's `parse_af_call()` hook. Some hooks read the arguments of the parsed call, such as `call.kwargs` in `copy.py`. Others pass the token text to the class's private `_read_token()`, such as `coil.py`. Read the new kwarg where the family reads its other kwargs. Each class's `from_csv_token()` reads its token through `read_csv`'s reader, so it reads the kwarg too:
 
 ```python
 from ..operands.checks import check_csv_flag
 
-oneshot = check_csv_flag(call.kwargs, "oneshot", "Coil.oneshot")
-return Coil(..., oneshot=oneshot)
+oneshot = check_csv_flag(call.kwargs, "oneshot", "BlockCopy.oneshot")
+return BlockCopy(..., oneshot=oneshot)
 ```
 
 Read a flag keyword with `check_csv_flag`: it takes `1` or `0` and reads an absent one

@@ -9,6 +9,7 @@ from laddercodec import RefusedFieldWarning, read_csv
 from laddercodec.csv import CSV_HEADER
 from laddercodec.csv.ast import EdgeCondition
 from laddercodec.csv.token_parser import parse_condition_token
+from laddercodec.errors import CsvReadError
 from laddercodec.instructions import Coil, Contact
 from laddercodec.model import FieldError, Reason
 
@@ -157,8 +158,10 @@ class TestContact:
         assert c.immediate is True
 
     def test_from_csv_invalid_operand(self):
-        with pytest.raises(ValueError, match="Contact.operand: 'XABC' is not a CLICK address"):
+        with pytest.raises(CsvReadError, match="^Could not read 'XABC' as a condition cell"):
             Contact.from_csv_token("XABC")
+        with pytest.raises(ValueError, match="Contact.operand: 'Q1' has no CLICK bank 'Q'"):
+            Contact.from_csv_token("Q1")
 
     def test_from_csv_token_rise(self):
         c = Contact.from_csv_token("rise(X001)")

@@ -5,9 +5,8 @@ In the binary, the class name is ``"Return"``.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..errors import CsvReadError
 from ..model import Instruction
@@ -21,6 +20,8 @@ RETURN_TYPE_MARKER = 0x2724
 RETURN_FUNC_CODE = "9223"
 _RETURN_TAGS = (0x3218, 0x0000)
 
+_RETURN_FORM = "Could not read {!r} as a Return instruction. Write it as return()."
+
 
 @dataclass(frozen=True)
 class Return(Instruction, AllowsRefusals):
@@ -28,12 +29,15 @@ class Return(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Return:
-        token = token.strip()
-        if not re.fullmatch(r"return\(\s*\)", token):
-            raise CsvReadError(
-                f"Could not read {token!r} as a Return instruction. Write it as return()."
-            )
-        return cls()
+        """Parse the CSV token ``return()``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(Return, read_af_token(token, SPEC.csv_names, _RETURN_FORM.format))
 
     def to_csv(self) -> str:
         return "return()"

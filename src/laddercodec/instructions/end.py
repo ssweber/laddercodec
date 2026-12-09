@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..errors import CsvReadError
 from ..model import Instruction
@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 END_TYPE_MARKER = 0x2727
 _END_TAGS = (0x0000,)
 
+_END_FORM = "Could not read {!r} as an End instruction. Write it as end()."
+
 
 @dataclass(frozen=True)
 class End(Instruction, AllowsRefusals):
@@ -27,11 +29,22 @@ class End(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> End:
+        """Parse the CSV token ``end()``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(End, read_af_token(token, SPEC.csv_names, _END_FORM.format))
+
+    @classmethod
+    def _read_token(cls, token: str) -> End:
+        """Build the End that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         if not re.fullmatch(r"end\(\s*\)", token):
-            raise CsvReadError(
-                f"Could not read {token!r} as an End instruction. Write it as end()."
-            )
+            raise CsvReadError(_END_FORM.format(token))
         return cls()
 
     def to_csv(self) -> str:
@@ -65,7 +78,7 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> End:
     """Parse an ``end()`` call from the AF (output) column of a CSV rung into an ``End``."""
-    return End.from_csv_token(call.to_token())
+    return End._read_token(call.to_token())
 
 
 SPEC = AfInstructionFamilySpec(

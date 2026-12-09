@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 import struct
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..binary_helpers import (
     _parse_tagged_fields_verbose,
@@ -43,12 +43,13 @@ from ..binary_helpers import (
     _variant_tagged_field,
 )
 from ..codes import Code
+from ..errors import CsvReadError
 from ..model import FieldError, Instruction, Reason
 from ..operands.address import digits_value, too_long
 from ..operands.checks import Refusals
 from ..operands.message import Rule, make_refusal, says
 from ..operands.unchecked import AllowsRefusals
-from .family import AfInstructionFamilySpec, cell_rows_spec
+from .family import AfFromTagsParser, AfInstructionFamilySpec, cell_rows_spec
 
 if TYPE_CHECKING:
     from ..csv.ast import AfCall
@@ -560,14 +561,8 @@ class RawInstruction(Instruction, AllowsRefusals):
 
     def _reads_back(self, token: str) -> bool:
         """Return True if *token* reads back as this box, with the same bytes and height."""
-        from ..csv.ast import AfCall
-        from ..csv.token_parser import parse_af_token  # the csv package imports this module
-
         try:
-            # Read the token as the CSV reader does: parse it, then build the box from the
-            # token that the parser returns.
-            node = parse_af_token(token)
-            return isinstance(node, AfCall) and self.from_csv_token(node.to_token()) == self
+            return self.from_csv_token(token) == self
         except ValueError:
             return False
 
@@ -590,11 +585,20 @@ class RawInstruction(Instruction, AllowsRefusals):
         joined by ``/``.  It is allowed only in the decoded-fields form, for a box of 2 or
         more parts.  Without it, the part bytes are ``01 02 ...``.  If ``rows`` is given,
         it must be one more than the last pin.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not a ``raw(...)`` call raises ``FieldError``.
         """
-        token = token.strip()
-        if not token.startswith("raw(") or not token.endswith(")"):
-            raise _token_error(says("Not a raw token: {token!r}", token=token))
-        inner = token[4:-1]
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(RawInstruction, read_af_token(token, ("raw",), _not_raw))
+
+    @classmethod
+    def _read_token(cls, token: str) -> RawInstruction:
+        """Build the box that *token*, a ``raw(...)`` call, names. :func:`parse_af_call`
+        calls this."""
+        inner = token.strip()[4:-1]
 
         # Split on first comma to get class name.
         if "," not in inner:
@@ -609,7 +613,7 @@ class RawInstruction(Instruction, AllowsRefusals):
 
         # The hex form.
         hex_blob, *rest_parts = (part.strip() for part in rest.split(","))
-        rows, sub, pins, extra = _take_box_rows(class_name, rest_parts, raw_token=True)
+        rows, sub, pins, extra = _take_box_rows(class_name, rest_parts)
         if pins is not None:
             raise _token_error(
                 says(
@@ -662,7 +666,7 @@ class RawInstruction(Instruction, AllowsRefusals):
                 ),
                 reason=Reason.RANGE,
             )
-        rows, sub, pins, field_specs = _take_box_rows(class_name, parts[2:], raw_token=True)
+        rows, sub, pins, field_specs = _take_box_rows(class_name, parts[2:])
         extra_bytes = _pin_rows(class_name, part_count, pins)
         if extra_bytes and rows is not None and rows != extra_bytes[-1] + 1:
             stated = "pins=" + pins if pins is not None else "no pins= (rows 1, 2, ...)"
@@ -694,35 +698,15 @@ class RawInstruction(Instruction, AllowsRefusals):
         return cls(class_name, blob, part_count, rows, sub)
 
 
-def _take_cell_rows(class_name: str, parts: list[str]) -> tuple[int | None, int | None, list[str]]:
-    """Read the leading ``rows=`` and ``sub=`` of a raw token's *parts*.
-
-    Returns ``(rows, sub, remaining parts)``.  An absent field is None.
-    A ``pins=`` among the parts raises FieldError (see :func:`_take_box_rows`).
-    """
-    rows, sub, pins, rest = _take_box_rows(class_name, parts, raw_token=False)
-    if pins is not None:
-        raise _token_error(
-            says(
-                "raw({class_name},...): pins= is only for a box of 2 or more parts",
-                class_name=class_name,
-            )
-        )
-    return rows, sub, rest
-
-
 def _take_box_rows(
-    class_name: str, parts: list[str], *, raw_token: bool
+    class_name: str, parts: list[str]
 ) -> tuple[int | None, int | None, str | None, list[str]]:
     """Read the leading ``rows=``, ``sub=`` and ``pins=`` of a raw token's *parts*.
 
     Returns ``(rows, sub, pins text, remaining parts)``.  An absent field is None.
     ``rows`` is at most the number of rows in a rung.  The sub-rows byte can be larger
-    than the row span, up to 255.  A Drum that CLICK made stores ``04 05``.
-
-    When *raw_token* is true, the token is a ``raw(...)`` token, and a refused ``rows=``
-    or ``sub=`` names the ``RawInstruction`` field.  The token of a typed class has no
-    such field, so then the refusal names no field.
+    than the row span, up to 255.  A Drum that CLICK made stores ``04 05``.  A refused
+    ``rows=`` or ``sub=`` names the ``RawInstruction`` field.
     """
     from ..encode import MAX_ROWS
 
@@ -743,15 +727,11 @@ def _take_box_rows(
                         text=text,
                         high=limits[key],
                     ),
-                    field=(
-                        ("RawInstruction.rows" if key == "rows" else "RawInstruction.sub")
-                        if raw_token
-                        else None
-                    ),
-                    # In a raw token, a number out of range has reason RANGE.  Text that is
-                    # not a number, or any refusal in a typed class's token, has reason FORM.
-                    reason=Reason.RANGE if raw_token and digits else Reason.FORM,
-                    code=Code.INVALID_RAW if raw_token else Code.INVALID_TOKEN,
+                    field="RawInstruction.rows" if key == "rows" else "RawInstruction.sub",
+                    # A number out of range has reason RANGE.  Text that is not a number
+                    # has reason FORM.
+                    reason=Reason.RANGE if digits else Reason.FORM,
+                    code=Code.INVALID_RAW,
                 )
             values[key] = digits_value(text)
             i += 1
@@ -846,13 +826,48 @@ def _pins_spec(extra_bytes: bytes, part_count: int) -> str | None:
     return "pins=" + "/".join(str(row) for row in rows)
 
 
-def _take_fixed_cell_rows(class_name: str, parts: list[str], params: dict[str, int]) -> list[str]:
-    """Read the ``rows=``/``sub=`` of a fixed-height class's token *parts*.
+def read_fixed_box_token(
+    token: str, class_name: str, params: dict[str, int], from_tags: AfFromTagsParser
+) -> Instruction:
+    """Read *token*, the ``raw(...)`` token of a *class_name* box, and return the instruction
+    that *from_tags* builds from the box's blob.
 
-    A stated height other than the class's (*params*) raises FieldError, since
-    the typed object always writes its class's height. Returns the parts after them.
+    ``read_csv`` reads the token as a ``RawInstruction``, and the function reads it the same
+    way, so it raises the error that ``read_csv`` raises for it. The function also raises
+    ``CsvReadError`` if the token is not a raw token, or if its blob is not a *class_name*
+    box. It raises ``CsvReadError`` too if the instruction writes a blob other than the
+    token's, such as for a token that holds a tag the class does not write. Otherwise the
+    instruction would drop that tag without a word. A *class_name* box is always *params*
+    tall, so a token that states another height raises ``FieldError``.
     """
-    rows, sub, rest = _take_cell_rows(class_name, parts)
+    from ..csv.converter import read_af_token  # the csv package imports this module
+
+    def not_raw(text: str) -> str:
+        return f"Not a raw {class_name} token: {text!r}"
+
+    raw = cast(RawInstruction, read_af_token(token, ("raw",), not_raw))
+    _check_fixed_height(class_name, raw.rows, raw.sub, params)
+    stored_name, type_marker, _part_count, _extra, fields = _decompose_blob(raw.blob)
+    tags, _variant_u16, _variant_string = _fields_to_tag_dicts(fields)
+    built = from_tags(stored_name, type_marker, tags, None, None)
+    if built is None:
+        article = "an" if class_name[0] in "AEIOU" else "a"
+        raise CsvReadError(f"Not {article} {class_name} token: {token.strip()!r}")
+    if built.build_blob() != raw.blob:
+        name = type(built).__name__
+        raise CsvReadError(
+            f"Could not read {token.strip()!r} as {name}, because {name} would write other "
+            f"bytes for it. Read it with RawInstruction.from_csv_token(), or write the token "
+            f"that {name}.to_csv() writes."
+        )
+    return built
+
+
+def _check_fixed_height(
+    class_name: str, rows: int | None, sub: int | None, params: dict[str, int]
+) -> None:
+    """Raise FieldError if a token's ``rows=`` and ``sub=`` state a height other than the
+    class's (*params*). The typed object always writes its class's height."""
     span = params["visual_rows"]
     want = (span, params.get("sub_rows", span))
     got_rows = span if rows is None else rows
@@ -870,7 +885,6 @@ def _take_fixed_cell_rows(class_name: str, parts: list[str], params: dict[str, i
                 want_sub=want[1],
             )
         )
-    return rest
 
 
 def from_tags(
@@ -890,7 +904,12 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> RawInstruction:
     """Parse an AF AST call into a RawInstruction."""
-    return RawInstruction.from_csv_token(call.to_token())
+    return RawInstruction._read_token(call.to_token())
+
+
+def _not_raw(token: str) -> FieldError:
+    """Return the error for *token*, which is not a ``raw(...)`` call."""
+    return _token_error(says("Not a raw token: {token!r}", token=token))
 
 
 SPEC = AfInstructionFamilySpec(

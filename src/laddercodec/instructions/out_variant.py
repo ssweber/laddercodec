@@ -299,15 +299,23 @@ class OutVariant(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> OutVariant:
-        """Parse ``toggle(...)``, ``debounce(...)``, ``flasher(...)`` or ``timed(...)``."""
+        """Parse ``toggle(...)``, ``debounce(...)``, ``flasher(...)`` or ``timed(...)``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(OutVariant, read_af_token(token, SPEC.csv_names, _OUT_VARIANT_FORM.format))
+
+    @classmethod
+    def _read_token(cls, token: str) -> OutVariant:
+        """Build the coil that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         m = re.fullmatch(r"(toggle|debounce|flasher|timed)\((.+)\)", token)
         if not m:
-            raise CsvReadError(
-                f"Could not read {token!r} as a toggle, debounce, flasher or timed coil. "
-                "Write the coil's address first, such as toggle(C1) or "
-                "timed(C1,on_acc=TD1,on_preset=1000,unit=Tms)."
-            )
+            raise CsvReadError(_OUT_VARIANT_FORM.format(token))
         kind = cast(OutVariantKind, m.group(1))
         parts = [seg.strip() for seg in m.group(2).split(",") if seg.strip()]
         if not parts or "=" in parts[0]:
@@ -486,7 +494,13 @@ def cell_params_from_tags(class_name: str, type_code: int, tags: dict[int, str])
 
 def parse_af_call(call: AfCall) -> OutVariant:
     """Parse a call from a CSV rung's AF (output) column into an ``OutVariant``."""
-    return OutVariant.from_csv_token(call.to_token())
+    return OutVariant._read_token(call.to_token())
+
+
+_OUT_VARIANT_FORM = (
+    "Could not read {!r} as a toggle, debounce, flasher or timed coil. Write the coil's "
+    "address first, such as toggle(C1) or timed(C1,on_acc=TD1,on_preset=1000,unit=Tms)."
+)
 
 
 SPEC = AfInstructionFamilySpec(

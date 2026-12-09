@@ -15,8 +15,9 @@ CSV forms:
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..binary_helpers import tag_flag, tag_value
 from ..codes import Code
@@ -179,6 +180,17 @@ class ForLoop(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> ForLoop:
+        """Parse the CSV token of a For, such as ``for(3)`` or ``for(DS1,oneshot=1)``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        return cast(ForLoop, _read_af_token(token, "for", lambda t: _FOR_FORM.format(token=t)))
+
+    @classmethod
+    def _read_token(cls, token: str) -> ForLoop:
+        """Build the For that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         m = re.fullmatch(r"for\((.+)\)", token)
         if not m:
@@ -231,11 +243,18 @@ class Next(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Next:
-        token = token.strip()
-        if not re.fullmatch(r"next\(\s*\)", token):
-            raise CsvReadError(
-                f"Could not read {token!r} as a Next instruction. Write it as next()."
-            )
+        """Parse the CSV token ``next()``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        return cast(Next, _read_af_token(token, "next", _empty_call_form("next", "Next")))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Next:
+        """Build the Next that *token* names. :func:`parse_af_call` calls this."""
+        _check_empty_call(token, "next", "Next")
         return cls()
 
     def to_csv(self) -> str:
@@ -258,11 +277,18 @@ class Break(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Break:
-        token = token.strip()
-        if not re.fullmatch(r"break\(\s*\)", token):
-            raise CsvReadError(
-                f"Could not read {token!r} as a Break instruction. Write it as break()."
-            )
+        """Parse the CSV token ``break()``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        return cast(Break, _read_af_token(token, "break", _empty_call_form("break", "Break")))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Break:
+        """Build the Break that *token* names. :func:`parse_af_call` calls this."""
+        _check_empty_call(token, "break", "Break")
         return cls()
 
     def to_csv(self) -> str:
@@ -285,11 +311,19 @@ class Continue(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Continue:
-        token = token.strip()
-        if not re.fullmatch(r"continue\(\s*\)", token):
-            raise CsvReadError(
-                f"Could not read {token!r} as a Continue instruction. Write it as continue()."
-            )
+        """Parse the CSV token ``continue()``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        form = _empty_call_form("continue", "Continue")
+        return cast(Continue, _read_af_token(token, "continue", form))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Continue:
+        """Build the Continue that *token* names. :func:`parse_af_call` calls this."""
+        _check_empty_call(token, "continue", "Continue")
         return cls()
 
     def to_csv(self) -> str:
@@ -345,7 +379,31 @@ _CSV_TYPES: dict[str, type[ForLoop | Next | Break | Continue]] = {
 
 def parse_af_call(call: AfCall) -> ForLoop | Next | Break | Continue:
     """Parse an AF AST call into a ForLoop, Next, Break or Continue."""
-    return _CSV_TYPES[call.name].from_csv_token(call.to_token())
+    return _CSV_TYPES[call.name]._read_token(call.to_token())
+
+
+def _read_af_token(token: str, name: str, form: Callable[[str], str]) -> Instruction:
+    """Read *token* as ``read_csv`` reads an AF cell, and return the instruction.
+
+    Raise the error that ``read_csv`` raises for the token. Raise ``CsvReadError`` with
+    ``form(token)`` when ``read_csv`` reads the token, but it is not a call named *name*."""
+    from ..csv.converter import read_af_token  # the csv package imports this module
+
+    return read_af_token(token, (name,), form)
+
+
+def _empty_call_form(name: str, label: str) -> Callable[[str], str]:
+    """Return the message function for a token that is not ``name()``. *label* names the
+    instruction in the message."""
+    return lambda token: f"Could not read {token!r} as a {label} instruction. Write it as {name}()."
+
+
+def _check_empty_call(token: str, name: str, label: str) -> None:
+    """Raise ``CsvReadError`` unless *token* is ``name()``, with no arguments."""
+    text = token.strip()
+    head = f"{name}("
+    if not (text.startswith(head) and text.endswith(")") and not text[len(head) : -1].strip()):
+        raise CsvReadError(_empty_call_form(name, label)(text))
 
 
 SPEC = AfInstructionFamilySpec(

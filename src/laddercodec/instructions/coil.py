@@ -190,13 +190,18 @@ class Coil(Instruction, AllowsRefusals):
         """Parse the CSV token of a coil, such as ``out(Y001)`` or ``out(C1..C8,oneshot=1)``.
 
         An ``immediate(...)`` wrapper goes inside the call, as in ``out(immediate(Y001))``.
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
         """
-        token = token.strip()
-        if token.startswith("immediate("):
-            raise CsvReadError(
-                f"Immediate must be an inner wrapper (e.g. out(immediate(Y1))): {token!r}"
-            )
+        from ..csv.converter import read_af_token  # the csv package imports this module
 
+        return cast(Coil, read_af_token(token, SPEC.csv_names, _coil_refusal))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Coil:
+        """Build the coil that *token* names. :func:`parse_af_call` calls this."""
+        token = token.strip()
         m = re.fullmatch(r"(out|latch|reset)\((.+)\)", token)
         if not m:
             raise CsvReadError(_COIL_FORM.format(token=token))
@@ -331,7 +336,14 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Coil:
     """Parse a coil call from the AF (output) column of a CSV rung into a ``Coil``."""
-    return Coil.from_csv_token(call.to_token())
+    return Coil._read_token(call.to_token())
+
+
+def _coil_refusal(token: str) -> str:
+    """Return the message for *token*, which is not an ``out``, ``latch`` or ``reset`` call."""
+    if token.startswith("immediate("):
+        return f"Immediate must be an inner wrapper (e.g. out(immediate(Y1))): {token!r}"
+    return _COIL_FORM.format(token=token)
 
 
 SPEC = AfInstructionFamilySpec(

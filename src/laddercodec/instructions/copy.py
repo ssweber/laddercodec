@@ -1519,26 +1519,10 @@ def _check_fill_sd(first: Address, last: Address) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Paren-aware helpers
+# Converter helpers
 # ---------------------------------------------------------------------------
 
 _CONVERT_CALL_RE = re.compile(r"^to_(text|value|binary|ascii)(?:\((.*)\))?$", re.DOTALL)
-
-
-def _split_paren_aware(s: str) -> list[str]:
-    """Split *s* on commas at parenthesis depth 0 only."""
-    parts: list[str] = []
-    depth = start = 0
-    for i, ch in enumerate(s):
-        if ch == "(":
-            depth += 1
-        elif ch == ")":
-            depth -= 1
-        elif ch == "," and depth == 0:
-            parts.append(s[start:i].strip())
-            start = i + 1
-    parts.append(s[start:].strip())
-    return parts
 
 
 def _parse_convert_kwarg(raw: str) -> tuple[CopyConvert, dict[str, str]]:
@@ -2164,32 +2148,14 @@ class Copy(Instruction, AllowsRefusals):
             copy(TXT1,DS10,convert=to_value)
             copy(DS12,TXT2,convert=to_text(suppress_zero=1,termination_code=none))
             copy(TXT1,TXT21,termination_code=$0D)
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
         """
-        token = token.strip()
-        m = re.fullmatch(r"copy\((.+)\)", token)
-        if not m:
-            raise CsvReadError(
-                f"Could not read {token!r} as a copy. Write it as copy(source,dest), such as "
-                "copy(DS1,DS2)."
-            )
+        from ..csv.converter import read_af_token  # the csv package imports this module
 
-        segments = _split_paren_aware(m.group(1))
-
-        args: list[str] = []
-        kwargs: dict[str, str] = {}
-        for seg in segments:
-            eq_pos = seg.find("=")
-            if eq_pos >= 0 and "(" not in seg[:eq_pos]:
-                k, v = seg.split("=", 1)
-                kwargs[k.strip()] = v.strip()
-            else:
-                args.append(seg)
-
-        if len(args) != 2:
-            raise CsvReadError(
-                f"copy expects 2 positional args (source, dest), got {len(args)}: {token!r}"
-            )
-        return _copy_from_csv(args, kwargs)
+        return cast(Copy, read_af_token(token, ("copy",), _COPY_FORM.format))
 
     @property
     def func_code(self) -> str:
@@ -3305,10 +3271,13 @@ def _convert_shown(convert: str | None, text_opts: Mapping[str, str], raw: str) 
 _TEXT_FLAGS = frozenset({"suppress_zero", "exponential"})
 
 
+_COPY_FORM = "Could not read {!r} as a copy. Write it as copy(source,dest), such as copy(DS1,DS2)."
+
+
 def _copy_from_csv(args: Sequence[str], kwargs: Mapping[str, str]) -> Copy:
     """Build a Copy from the arguments of ``copy(source, dest, ...)``.
 
-    :meth:`Copy.from_csv_token` and :func:`parse_af_call` both call it."""
+    :func:`parse_af_call` calls it."""
     _refuse_unknown_kwargs("copy", kwargs)
     source, dest = args
     convert_raw = kwargs.get("convert", "")

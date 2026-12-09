@@ -7,10 +7,9 @@ from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import cast
 
 from ..binary_helpers import _tagged_field, _utf16le_null, tag_flag, tag_value
-from ..errors import CsvReadError
 from ..model import Instruction
 from ..operands.unchecked import AllowsRefusals
 from .family import (
@@ -19,9 +18,6 @@ from .family import (
     cell_rows_spec,
     fixed_cell_params,
 )
-
-if TYPE_CHECKING:
-    from ..csv.ast import AfCall
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -137,22 +133,17 @@ class VelocityMove(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> VelocityMove:
-        """Parse ``raw(Velocity,0x2735,1,...)`` token."""
-        from .raw import _FIELD_SPEC_RE, _split_raw_args, _take_fixed_cell_rows
+        """Parse a ``raw(Velocity,0x2735,1,...)`` token.
 
-        if not token.startswith("raw(") or not token.endswith(")"):
-            raise CsvReadError(f"Not a raw Velocity token: {token!r}")
-        parts = _split_raw_args(token[4:-1])
-        if parts[0] != _CLASS_NAME:
-            raise CsvReadError(f"Not a Velocity token: {token!r}")
+        ``read_csv`` reads the token as a ``RawInstruction``. The method reads it the same
+        way, and raises the error that ``read_csv`` raises for it. It builds the
+        ``VelocityMove`` from the box's blob. It raises ``CsvReadError`` if the blob is not
+        a Velocity box, or if the ``VelocityMove`` would write other bytes.
+        """
+        from .raw import read_fixed_box_token
 
-        tags: dict[int, str] = {}
-        for spec in _take_fixed_cell_rows(_CLASS_NAME, parts[3:], EMAIL_MOTION_CELL_PARAMS):
-            m = _FIELD_SPEC_RE.fullmatch(spec)
-            if m and m.group(2) is None and m.group(3) is None:
-                tags[int(m.group(1), 16)] = m.group(4)
-
-        return cls(**_extract_fields(tags))
+        built = read_fixed_box_token(token, _CLASS_NAME, EMAIL_MOTION_CELL_PARAMS, from_tags)
+        return cast(VelocityMove, built)
 
 
 # ---------------------------------------------------------------------------
@@ -171,11 +162,6 @@ def from_tags(
     if class_name != _CLASS_NAME or type_code != _TYPE_CODE:
         return None
     return VelocityMove(**_extract_fields(tags))
-
-
-def parse_af_call(call: AfCall) -> VelocityMove:
-    """Parse an AF AST call into a ``VelocityMove``."""
-    return VelocityMove.from_csv_token(call.to_token())
 
 
 SPEC = AfInstructionFamilySpec(

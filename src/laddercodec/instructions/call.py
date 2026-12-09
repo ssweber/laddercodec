@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from ..binary_helpers import tag_value
 from ..codes import Code
@@ -26,6 +26,11 @@ CALL_FUNC_CODE = "9221"
 # 0x3219 is an index into the dialog's drop-down list. The dialog saves its own index
 # when you click OK, so the encoder writes 0 and the decoder ignores the tag.
 _CALL_TAGS = (0x3219, 0x6208, 0x3218, 0x0000)
+
+_CALL_FORM = (
+    'Could not read {!r} as a Call instruction. Write it as call("name"), with the '
+    "subroutine name in double quotes."
+)
 
 
 @dataclass(frozen=True)
@@ -49,13 +54,23 @@ class Call(Instruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Call:
+        """Parse the CSV token of a Call, such as ``call("name")``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(Call, read_af_token(token, SPEC.csv_names, _CALL_FORM.format))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Call:
+        """Build the Call that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         m = re.fullmatch(r'call\("([^"]*)"\)', token)
         if not m:
-            raise CsvReadError(
-                f"Could not read {token!r} as a Call instruction. Write it as "
-                'call("name"), with the subroutine name in double quotes.'
-            )
+            raise CsvReadError(_CALL_FORM.format(token))
         return cls(subroutine=m.group(1))
 
     def to_csv(self) -> str:
@@ -94,7 +109,7 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Call:
     """Parse an AF AST call into a Call."""
-    return Call.from_csv_token(call.to_token())
+    return Call._read_token(call.to_token())
 
 
 SPEC = AfInstructionFamilySpec(

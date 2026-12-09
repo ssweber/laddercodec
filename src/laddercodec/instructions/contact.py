@@ -6,9 +6,8 @@ contact has the class name ``"Edge"``.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
-from typing import Literal, cast
+from typing import Literal
 
 from ..binary_helpers import tag_flag, tag_int, tag_value
 from ..codes import Code
@@ -59,6 +58,11 @@ _EDGE_KINDS: tuple[ContactKind, ...] = ("rise", "fall")
 
 _CONTACT_NO_TAGS = (0x6065, 0x11F5, 0x3218, 0x0000)
 _EDGE_TAGS = (0x6065, 0x21F6, 0x3218, 0x0000)
+
+_CONTACT_FORM = (
+    "Could not read {!r} as a contact. Write a contact such as X001, ~X001, X001.immediate "
+    "or rise(X001)."
+)
 
 # ---------------------------------------------------------------------------
 # Model
@@ -132,42 +136,15 @@ class Contact(Condition, AllowsRefusals):
 
         A token with the wire-down prefix ``T:`` or ``|:``, such as ``T:X001``, raises
         :class:`~laddercodec.CsvReadError`. A contact holds no wire. Wrap the contact in a
-        :class:`~laddercodec.Tee` instead.
+        :class:`~laddercodec.Tee` instead. Otherwise the method reads the token as
+        ``read_csv`` reads a condition cell, and raises the error that ``read_csv`` raises
+        for it. A token that ``read_csv`` reads as something other than a contact, such as
+        a compare contact or a wire, raises :class:`~laddercodec.CsvReadError`.
         """
+        from ..csv.converter import read_condition_token  # the csv package imports this module
 
-        token = token.strip()
-        refuse_down_prefix(token, cls.__name__)
-
-        # Detect negation prefix
-        negated = token.startswith("~")
-        if negated:
-            token = token[1:]
-
-        # Detect immediate — suffix (.immediate) or wrapper (immediate(...))
-        immediate = token.endswith(".immediate")
-        if immediate:
-            token = token[: -len(".immediate")]
-
-        if not immediate:
-            inner = re.fullmatch(r"immediate\((.+)\)", token)
-            if inner:
-                immediate = True
-                token = inner.group(1).strip()
-
-        edge_match = re.fullmatch(r"(rise|fall)\((.+)\)", token)
-        if edge_match:
-            # An immediate edge contact is refused when it is built.
-            return cls(
-                edge_match.group(2).strip(),
-                kind=cast(ContactKind, edge_match.group(1)),
-                immediate=immediate,
-            )
-
-        return cls(
-            token.strip(),
-            kind="nc" if negated else "no",
-            immediate=immediate,
-        )
+        refuse_down_prefix(token.strip(), cls.__name__)
+        return read_condition_token(token, cls, _CONTACT_FORM.format)
 
     @property
     def func_code(self) -> str:

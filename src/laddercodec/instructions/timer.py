@@ -141,15 +141,22 @@ class Timer(PinnedInstruction, AllowsRefusals):
         The positional arguments are done and accumulator. The keyword arguments are
         preset and unit. The token never names ``retained``. A ``.reset()`` pin row makes
         the timer retentive.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
         """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(Timer, read_af_token(token, SPEC.csv_names, _TIMER_FORM.format))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Timer:
+        """Build the timer that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         m = re.fullmatch(r"(on_delay|off_delay)\((.+)\)", token)
         if not m:
-            raise CsvReadError(
-                f"Could not read {token!r} as a timer. Write it as "
-                "on_delay(done,accumulator,preset=...,unit=...) or off_delay(...), such as "
-                "on_delay(T1,TD1,preset=1000,unit=Tms)."
-            )
+            raise CsvReadError(_TIMER_FORM.format(token))
         kind = cast(TimerKind, m.group(1))
         args: list[str] = []
         kwargs: dict[str, str] = {}
@@ -306,7 +313,13 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Timer:
     """Parse an AF AST call into a Timer."""
-    return Timer.from_csv_token(call.to_token())
+    return Timer._read_token(call.to_token())
+
+
+_TIMER_FORM = (
+    "Could not read {!r} as a timer. Write it as on_delay(done,accumulator,preset=...,"
+    "unit=...) or off_delay(...), such as on_delay(T1,TD1,preset=1000,unit=Tms)."
+)
 
 
 SPEC = AfInstructionFamilySpec(
