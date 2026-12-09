@@ -46,7 +46,7 @@ import warnings
 from collections.abc import Iterable, Sequence
 from contextlib import nullcontext
 from pathlib import Path
-from typing import get_args
+from typing import cast, get_args
 
 from .._grid import _check_shape
 from .._layout import LayoutError, circuit, drawn, rows_needed
@@ -64,17 +64,21 @@ from ..instructions import (
     UnknownInstruction,
 )
 from ..model import PinnedInstruction
-from ..operands.unchecked import refusals, unchecked
+from ..operands.unchecked import needs_stored_blob, refusals, stored_blob, unchecked
 from ..undecoded import Undecoded, UndecodedRungWarning, UndecodedStop, marker_rung
+from .ast import AfCall
 from .contract import CONDITION_COLUMNS, CSV_HEADER
 from .converter import (
     _is_blank_row,
     _lay_out_literal,
     _literal_of,
+    af_node_to_token,
+    condition_node_to_token,
     pinned_gap_height,
     reads_back,
 )
 from .parser import _parse_single_rung_rows
+from .token_parser import parse_af_token, parse_condition_token
 
 # ---------------------------------------------------------------------------
 # Token serialization
@@ -427,6 +431,98 @@ def _holds_refusal(rung: Rung) -> bool:
     return any(refusals(t) for t in tokens if not isinstance(t, str))
 
 
+#: The text cells that ``read_csv`` reads back as the same text: wires and blanks in the
+#: condition columns, and a blank or ``NOP`` in column AF.
+_PLAIN_CONDITIONS = frozenset({"", "-", "|", "T"})
+_PLAIN_AF = frozenset({"", "NOP"})
+
+
+def _passed_checks(token: object) -> bool:
+    """Return True if *token* is a laddercodec contact or instruction that its class's checks
+    built, and that keeps no stored blob.
+
+    Return False for each of these:
+
+    - a ``RawInstruction`` or an undecoded marker.  No checks built their fields.
+    - a token that holds a refusal.  ``unchecked=True``, ``allow=`` and the decoders build
+      these.
+    - a decoded token that keeps the blob it was read from, or that the decoder marked to
+      keep it.  Its fields do not hold all of what CLICK saved.
+    - an object of a class that laddercodec does not define, such as a caller's own
+      subclass of ``Contact``.  Its ``to_csv()`` is not laddercodec's code.
+    - any object that is not a contact or an instruction, such as an unknown condition.
+    """
+    if isinstance(token, Tee):
+        token = token.contact
+    if not isinstance(token, (Condition, Instruction)):
+        return False
+    if isinstance(token, (RawInstruction, Undecoded)):
+        return False
+    if not type(token).__module__.startswith("laddercodec."):
+        return False
+    return not needs_stored_blob(token) and stored_blob(token) is None
+
+
+def _reads_back_alone(token: object, *, af: bool) -> bool:
+    """Return True if ``read_csv`` reads the CSV text of *token* alone as a token that
+    matches *token* and holds no refusal.
+
+    Pass *af* for a token in column AF.  The text is read with every check, as the
+    read-back reads the rows of a rung that holds no refusal.  The pins of a box are read
+    from the text of its pin rows.  An AF token passes if it equals *token*, or if it builds
+    the same blob as *token* and one of the two is a ``RawInstruction``
+    (``_af_tokens_match``).  Return False if writing or reading the text fails.
+    """
+    try:
+        if af:
+            again = af_node_to_token(parse_af_token(_token_to_csv(token)))
+            if isinstance(token, PinnedInstruction) and isinstance(again, PinnedInstruction):
+                calls = [
+                    cast(AfCall, parse_af_token(label))
+                    for label in token.pin_labels()
+                    if label is not None
+                ]
+                again = again.with_pins({call.name: call.args for call in calls}, token.pin_rows)
+            same = _af_tokens_match(token, again)
+        else:
+            again = condition_node_to_token(parse_condition_token(_token_to_csv(token)))
+            same = type(again) is type(token) and again == token
+    except Exception:  # noqa: BLE001 - the full read-back of the rows reports the failure
+        return False
+    return same and not refusals(again)
+
+
+def _cells_read_back(rung: Rung) -> bool:
+    """Return True if each cell of *rung* reads back on its own as the same cell.
+
+    A text cell passes if it is in ``_PLAIN_CONDITIONS`` or, in column AF, in
+    ``_PLAIN_AF``.  Any other cell must hold a token that its class's checks built
+    (``_passed_checks``) and whose CSV text reads back to it (``_reads_back_alone``).
+
+    For a rung in CLICK's layout, the writer reads the rows back only if this returns
+    False.  The layout drew the rows of such a rung, so whether they read back depends
+    only on laddercodec's code.  ``tests/csv/test_trusted_read_back.py`` checks that on the
+    fixtures and on random circuits.  Each token is still read back on its own, because some checked constructors
+    accept a value that the CSV text can't hold.  ``Send(..., error=None)`` is an example.
+    Its text reads back with ``error=""``, and the read-back of the rows raises
+    ``CsvWriteError``.
+    """
+    for row in rung.conditions:
+        for cell in row:
+            if type(cell) is str:
+                if cell not in _PLAIN_CONDITIONS:
+                    return False
+            elif not (_passed_checks(cell) and _reads_back_alone(cell, af=False)):
+                return False
+    for cell in rung.instructions:
+        if type(cell) is str:
+            if cell not in _PLAIN_AF:
+                return False
+        elif not (_passed_checks(cell) and _reads_back_alone(cell, af=True)):
+            return False
+    return True
+
+
 def _validate_roundtrip(
     rung: Rung, rows: Sequence[Sequence[str]], *, exact: bool = False, settled: bool = False
 ) -> None:
@@ -544,7 +640,9 @@ def decoded_rung_to_rows(rung: Rung, subject: str = "The rung") -> list[list[str
     rows: list[list[str]] = []
     for part, exact, settled in _drawn(rung, subject):
         part_rows = _rung_rows(part)
-        _validate_roundtrip(part, part_rows, exact=exact, settled=settled)
+        # A rung that has no layout keeps the caller's cells, so its rows are always read back.
+        if not exact or not _cells_read_back(part):
+            _validate_roundtrip(part, part_rows, exact=exact, settled=settled)
         rows.extend(part_rows)
     return rows
 
@@ -562,10 +660,18 @@ def _laid_out_rows(rung: Rung, subject: str) -> list[list[str]]:
     rows, or if its rows read back to other cells, it calls ``decoded_rung_to_rows``.  That
     call returns the same rows, raises the same error or issues the same warning as it does
     for the rung.
+
+    If each cell of the rung reads back on its own (``_cells_read_back``), the function
+    does not read the rows back.  ``lay_out()`` drew them.
+    ``tests/csv/test_csv_rows_circuit.py`` checks that they read back to the same cells, on
+    the circuits of the fixtures.  ``tests/csv/test_trusted_read_back.py`` checks that the
+    skip changes no outcome, on random circuits with pinned and tall boxes.
     """
     if rows_needed(rung) > MAX_ROWS:
         return decoded_rung_to_rows(rung, subject)
     rows = _rung_rows(rung)
+    if _cells_read_back(rung):
+        return rows
     _, same = _read_back(rows, held=_holds_refusal(rung), like=rung)
     return rows if same else decoded_rung_to_rows(rung, subject)
 

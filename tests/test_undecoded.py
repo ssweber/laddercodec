@@ -713,6 +713,8 @@ def test_write_csv_still_raises_when_the_round_trip_check_fails(
         raise CsvWriteError("round-trip validation failed")
 
     monkeypatch.setattr(writer_module, "_validate_roundtrip", fail)
+    # Read the rung back even though each of its cells reads back on its own.
+    monkeypatch.setattr(writer_module, "_cells_read_back", lambda rung: False)
     with pytest.raises(CsvWriteError, match="round-trip validation failed"):
         write_csv(tmp_path / "m.csv", [RUNGS[1]])
 
