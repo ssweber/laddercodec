@@ -56,6 +56,8 @@ def cell_of(token: object) -> GridCell:
 
     The cell of a ``Tee`` holds the contact inside it, with its down flag set.
     """
+    if isinstance(token, str):
+        return _WIRE_CELLS.get(token, _BLANK)
     if isinstance(token, Tee):
         return GridCell(token.contact, True, True)
     if isinstance(token, (Condition, UnknownCondition)):
