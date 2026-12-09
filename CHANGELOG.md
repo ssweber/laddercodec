@@ -18,9 +18,9 @@
   - an event drum whose `accumulator` is an address, such as `TD1`;
   - a drum whose `jump_enabled` is False and whose `jump_step` is not blank, such as `DS1`.
 
-  0.10.0's `write_csv` raised `CsvWriteError` for each of these, and its `read_csv` dropped the accumulator from `event_drum(...,accumulator=TD1)`. `read_csv` now raises the `FieldError`. An accumulator of None or False raises `AddressError`, as in 0.10.0. Leave these fields blank, or set `jump_enabled` to True.
+  0.10.0's `write_csv` raised `CsvWriteError` for each of these, and its `read_csv` dropped the accumulator from `event_drum(...,accumulator=TD1)`. `read_csv` now raises the `FieldError`. Leave these fields blank, or set `jump_enabled` to True.
 - `Copy` now raises `FieldError` with code `option-not-offered` when `suppress_zero` or `exponential` is True and `convert` is not `"to_text"`. 0.10.0 accepted the flag and encoded the copy, and its `write_csv` raised `CsvWriteError`. Set the flag to False.
-- `RawInstruction` now raises `FieldError` with code `invalid-raw` when `class_name` or `part_count` differs from the value in the blob, or when the blob is shorter than 11 bytes. `read_csv` raises the same error for a token such as `raw(Math,<the hex of a Copy blob>)` or `raw(Math,00)`. 0.10.0 accepted these values. Its `encode()` wrote only the blob, so `decode()` returned the blob's class name and part count. An empty blob decoded as a wire, and a blob of 1 to 10 bytes made `encode()` raise `EncodeError`. Pass the class name and part count that the blob holds, and the whole blob.
+- `RawInstruction` now raises `FieldError` with code `invalid-raw` when `class_name` or `part_count` differs from the value in the blob, or when the blob is shorter than 11 bytes. `read_csv` raises the same error for a token such as `raw(Math,<the hex of a Copy blob>)` or `raw(Math,00)`. 0.10.0 accepted these values. Its `decode(encode(...))` returned the blob's class name and part count, decoded an empty blob as a wire, and raised `EncodeError` for a blob of 1 to 10 bytes. Pass the class name and part count that the blob holds, and the whole blob.
 
 ### Added
 

@@ -799,7 +799,7 @@ Producer may emit:
   by `rows=R,sub=S`.
   - The hex form raises `FieldError` with the code `invalid-raw` for a blob
     shorter than 11 bytes, and for a blob whose class name is not `ClassName`.
-    It keeps a blob of 11 bytes or more that does not parse.
+    It accepts a blob of 11 bytes or more that does not parse.
   - `rows` is the box's row span, 1 to 32, and `sub` is its sub-rows, 1 to 255.
     The writer always writes both. Both go right after the part count (or the
     hex), `rows` first. On read each is optional:
