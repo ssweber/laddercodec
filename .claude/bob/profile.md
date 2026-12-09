@@ -71,7 +71,8 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
 ## Gate
 
 - The local gate is `make lint`, `make test` and `make docs-build`, run in the branch's
-  worktree. `make lint` rewrites files, so commit them. The whole suite takes about 20 s.
+  worktree. `make lint` rewrites files, so commit them. The whole gate takes 8 to 25 minutes, so run it in the
+  background.
 - A builder runs its targeted tests and `make lint` before it hands back. The skill says when
   the full gate runs.
 - CI runs on every PR into `main`. It runs `ci.yml` (read-only lint and `pytest` on Linux,
