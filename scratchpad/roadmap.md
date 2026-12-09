@@ -38,7 +38,12 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.10.0 is out.** It was released on 2026-12-06. CHANGELOG entries are stated against it. Every
+**0.11.0 is out.** It was released on 2026-12-09. CHANGELOG entries are stated against it. It adds
+`steps()` and the `too-many-steps` finding, and the constructors refuse values that their CSV text or blob
+would drop. pyrung's full gate passed on it, with pyrung's own step count moved onto `steps()`. pyrung's branch
+merges once 0.11.0 is on PyPI.
+
+**0.10.0 is out.** It was released on 2026-12-06. Every
 message counts rungs and rows from 1. pyrung asked for this so that it can show the messages as
 they are. The number attributes, such as `Finding.rung`, still count from 0.
 
@@ -57,15 +62,7 @@ reads as two plain sentences.
 
 **0.7.0 is out.** It was released on 2026-12-02. ClickNick's stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
-**Ready for 0.11.0 (breaking).** `main` holds `steps()` and the `too-many-steps` finding, and the
-constructors now refuse values that their CSV text or blob would drop. pyrung migrates onto laddercodec after
-this release. Tell pyrung two things:
-- `steps()` and `check()`'s `too-many-steps` replace its own `click/ladder/steps.py`.
-- Send, Receive, Drum and Copy now refuse at construction values that `write_csv` used to refuse with
-  `CsvWriteError`. `RawInstruction` now refuses a `class_name` or `part_count` that its blob does not hold, and a
-  blob shorter than 11 bytes.
-
-**After 0.11.0.** The follow-ups in item 1, the step estimate's open questions and Later.
+**Next.** The follow-ups in item 1, the step estimate's open questions and Later.
 
 **Alongside these steps, and not steps of their own:**
 - pyrung's reports from adopting the API.
