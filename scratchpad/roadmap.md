@@ -96,9 +96,10 @@ rule-description API (`field_rules(Copy)["source"]`) is not built.
 - **Copy `convert=`.** Decide whether a blank or unknown value is a field error or a token error, as was
   ruled for Math `mode=`.
 - **The step field in the docs.** `docs/internals/binary-format.md` calls the u16 after an instruction's type
-  code opaque. It holds the instruction's step address, counted across the project, and each program opens
-  with a 1-step header. Syntax Check writes it, up to the first End or Return that always runs. After a failed
-  check, it stays 0. Document it.
+  code opaque. In compare contacts, Copy, Math, Call, timers, Out, Return and End it holds a step address, and
+  a plain contact's reads 0. Syntax Check writes it, up to the first End or Return that always runs. After a
+  failed check, it stays 0. Check whether the address counts across the project and whether each program opens
+  with a 1-step header, then document it.
 
 ## The step estimate's open questions (CLICK, Sam)
 
@@ -120,7 +121,8 @@ answers, with the step field of each instruction, are a results file in the sibl
 - **Not measured at all:** Email, Home, Position, Velocity, a Math typed with leading zeros, a NOP beside other
   logic, a Copy of text other than 1 or 3 characters, and a `$hh` code. Each counts high.
 - **The tumbler programs** (`tests/fixtures/tumbler/`) were last checked in CLICK v3.92, Sam said on
-  2026-12-09. Their step addresses disagree with v4 on some Math formulas, so they are not v4 truth.
+  2026-12-09. For four of their Math formulas, the step addresses differ from what CLICK v4 measured for the same
+  formulas (`RESULTS.md`, Round 11, X1, X2, X4 and X5). So they are not v4 truth.
 
 ## 2. Field rules tightened to the CLICK grids (CLICK)
 
