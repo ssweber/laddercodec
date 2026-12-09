@@ -129,20 +129,26 @@ class Network:
 
 
 class _UnionFind:
+    """Sets of joined grid points.  A point that is not in ``parent`` is the root of its set."""
+
     def __init__(self) -> None:
         self.parent: dict[object, object] = {}
 
     def find(self, a: object) -> object:
-        self.parent.setdefault(a, a)
-        while self.parent[a] != a:
-            self.parent[a] = self.parent[self.parent[a]]
-            a = self.parent[a]
+        parent = self.parent
+        while a in parent:
+            up = parent[a]
+            if up in parent:
+                parent[a] = parent[up]  # path halving keeps the chains short
+            a = parent[a]
         return a
 
     def union(self, a: object, b: object) -> None:
         ra, rb = self.find(a), self.find(b)
         if ra != rb:
-            self.parent[ra] = rb
+            # network() joins each point to the next one right or down, so *b* is often a
+            # point on its own.  Putting it under *a*'s root keeps the chains short.
+            self.parent[rb] = ra
 
 
 def boxes_of(instructions: Sequence[object], rows: int, *, raw_pins: bool = False) -> list[BoxNode]:
