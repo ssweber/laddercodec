@@ -346,10 +346,19 @@ def test_a_text_cell_that_reads_back_as_other_text_is_refused(rung: Rung, messag
 
 
 def test_a_value_that_the_csv_text_does_not_hold_is_refused() -> None:
-    """``Send`` refuses ``error=None``, which its CSV text could not hold."""
+    """The writer refuses a checked token whose CSV text drops a value.
+
+    ``Send`` refuses ``error=None``, so the test sets the field after the checks.
+    """
     send = Send.from_csv_token(
         'send(target=ModbusTcpTarget(name="tcp",ip="192.168.1.10",port=502,device_id=1),'
         'remote_start="C1",source=C11,success=C2,exception_response=DS100)'
     )
     with pytest.raises(LaddercodecError, match="not text"):
         dataclasses.replace(send, error=None)
+    odd = dataclasses.replace(send)
+    object.__setattr__(odd, "error", None)
+    assert _passed_checks(odd)
+    assert not _reads_back_alone(odd, af=True)
+    with pytest.raises(CsvWriteError, match="AF mismatch at row 1"):
+        csv_rows([Rung([ROW, [""] * 31], [odd, ""], None)])
