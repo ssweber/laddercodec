@@ -227,7 +227,7 @@ def test_pickle_keeps_explicit_field() -> None:
     assert pickle.loads(pickle.dumps(exc)).field == "Send source"
 
 
-def test_token_rows_refusal_names_a_field_only_for_a_raw_token() -> None:
+def test_token_rows_refusal_names_the_raw_field() -> None:
     from laddercodec.instructions import VelocityMove
     from laddercodec.instructions.raw import RawInstruction
 
@@ -239,4 +239,4 @@ def test_token_rows_refusal_names_a_field_only_for_a_raw_token() -> None:
     assert info.value.field == "RawInstruction.sub"
     with pytest.raises(errors.FieldError) as info:
         VelocityMove.from_csv_token("raw(Velocity,0x2735,1,rows=abc)")
-    assert info.value.field is None
+    assert info.value.field == "RawInstruction.rows"

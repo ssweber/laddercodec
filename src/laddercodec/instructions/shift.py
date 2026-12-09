@@ -107,7 +107,20 @@ class Shift(PinnedInstruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Shift:
-        """Parse ``shift(C99..C106)``."""
+        """Parse ``shift(C99..C106)``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        form = lambda text: _SHIFT_FORM.format(token=text)
+        return cast(Shift, read_af_token(token, SPEC.csv_names, form))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Shift:
+        """Build the shift register that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         m = re.fullmatch(r"shift\((.+)\)", token)
         if not m:
@@ -182,7 +195,7 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Shift:
     """Parse an AF AST call into a Shift."""
-    return Shift.from_csv_token(call.to_token())
+    return Shift._read_token(call.to_token())
 
 
 SPEC = AfInstructionFamilySpec(

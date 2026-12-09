@@ -2681,28 +2681,29 @@ def parse_af_call(call: AfCall) -> Receive | Send:
 
 
 def _from_csv_token(token: str, name: Literal["send", "receive"]) -> Receive | Send:
-    """Parse *token* as ``read_csv`` parses an AF cell, and build the Send or Receive.
+    """Read *token* as ``read_csv`` reads an AF cell, and return the Send or Receive.
 
-    Raise ``CsvReadError`` when the token is not a call named *name*."""
-    from ..csv.ast import AfCall
-    from ..csv.token_parser import parse_af_token  # the csv package imports this module
+    Raise the error that ``read_csv`` raises for the token. Raise ``CsvReadError`` when
+    ``read_csv`` reads the token, but it is not a call named *name*."""
+    from ..csv.converter import read_af_token  # the csv package imports this module
 
     label = name.capitalize()
     shape = f"{name}(target=...,remote_start=...,{'source' if name == 'send' else 'dest'}=...)"
-    node = parse_af_token(token)
-    if isinstance(node, AfCall) and node.name == name:
-        return parse_af_call(node)
     other = "receive" if name == "send" else "send"
-    if isinstance(node, AfCall) and node.name == other:
-        raise CsvReadError(
-            f"Could not read {token!r} as a {label}, because it is a {other}(...) token. Read it "
-            f"with {other.capitalize()}.from_csv_token(), or write a {label} as {shape}, such as "
+
+    def refusal(text: str) -> str:
+        if text.startswith(f"{other}("):
+            return (
+                f"Could not read {text!r} as a {label}, because it is a {other}(...) token. "
+                f"Read it with {other.capitalize()}.from_csv_token(), or write a {label} as "
+                f"{shape}, such as {_CALL_EXAMPLES[name]}."
+            )
+        return (
+            f"Could not read {text!r} as a {label}. Write it as {shape}, such as "
             f"{_CALL_EXAMPLES[name]}."
         )
-    raise CsvReadError(
-        f"Could not read {token!r} as a {label}. Write it as {shape}, such as "
-        f"{_CALL_EXAMPLES[name]}."
-    )
+
+    return cast(Receive | Send, read_af_token(token, (name,), refusal))
 
 
 # ---------------------------------------------------------------------------

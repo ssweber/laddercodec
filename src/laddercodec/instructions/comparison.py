@@ -7,7 +7,7 @@ operators: EQ, NE, GT, LT, GE and LE.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Literal, cast
+from typing import Literal
 
 from ..binary_helpers import tag_int, tag_value
 from ..codes import Code
@@ -235,6 +235,11 @@ def _group_or_none(value: object, constants: Constants) -> str | None:
 
 _COMPARE_TAGS = (0x3218, 0x6066, 0x6067, 0x21F7, 0x0000)
 
+_COMPARE_FORM = (
+    "Could not read {!r} as a compare contact. Write two operands joined by ==, !=, <, >, <= "
+    "or >=, such as DS1==1."
+)
+
 # ---------------------------------------------------------------------------
 # Model
 # ---------------------------------------------------------------------------
@@ -319,19 +324,15 @@ class CompareContact(Condition, AllowsRefusals):
 
         A token with the wire-down prefix ``T:`` or ``|:``, such as ``T:DS1==1``, raises
         :class:`~laddercodec.CsvReadError`. A contact holds no wire. Wrap the contact in a
-        :class:`~laddercodec.Tee` instead.
+        :class:`~laddercodec.Tee` instead. Otherwise the method reads the token as
+        ``read_csv`` reads a condition cell, and raises the error that ``read_csv`` raises
+        for it. A token that ``read_csv`` reads as something other than a compare contact,
+        such as a contact or a wire, raises :class:`~laddercodec.CsvReadError`.
         """
-        token = token.strip()
-        refuse_down_prefix(token, cls.__name__)
+        from ..csv.converter import read_condition_token  # the csv package imports this module
 
-        parts = split_comparison(token)
-        if parts is None:
-            raise CsvReadError(
-                f"Could not read {token!r} as a compare contact. Write two operands joined by "
-                "==, !=, <, >, <= or >=, such as DS1==1."
-            )
-        left, op, right = parts
-        return cls(op=cast(CompareOp, op), left=left, right=right)
+        refuse_down_prefix(token.strip(), cls.__name__)
+        return read_condition_token(token, cls, _COMPARE_FORM.format)
 
     @property
     def func_code(self) -> str:

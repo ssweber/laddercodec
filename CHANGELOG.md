@@ -9,10 +9,14 @@
 ### Breaking changes
 
 - `encode()` now names the rung, counted from 1, in every error that it raises for a list or other iterable of rungs, even one that holds a single rung. A row or token error starts with the rung, such as `Rung 3:`. Any other error, such as a `FieldError`, ends with it, such as `(rung 3)`. 0.10.0 named the rung only in some `EncodeError` messages, and only for two or more rungs. The error's class, `code` and `click_id` do not change. If you match message text, expect the rung in it.
+- Each instruction's `from_csv_token()` now reads a token as `read_csv` reads that cell, so the class, `code` and message of the error it raises can differ from 0.10.0. For example, `Coil.from_csv_token("out()")` now raises `AddressError` with code `blank-field`, where 0.10.0 raised `CsvReadError` with no code. Catch `LaddercodecError` and match its `code`, not a narrower class or the message.
+- `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now refuse a token whose type marker is not the class's, such as `raw(Home,0x9999,...)`, or that holds a field the class does not write. A refused `rows=` or `sub=` now has code `invalid-raw` and names the field `RawInstruction.rows` or `RawInstruction.sub`. 0.10.0 made neither check, and its `rows=` and `sub=` refusals had code `invalid-token` and named no field.
 
 ### Fixed
 
 - `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
+- `Copy.from_csv_token()` now reads a quoted source that holds a comma, an `=`, a parenthesis or a line break, such as `copy("A,B",TXT1)`. 0.10.0 refused these tokens, and `read_csv` read them.
+- `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now read a flag stored as `0` as clear, and read the fields of a hex token such as `raw(Home,<hex>)`. 0.10.0 read such a flag as set, and returned the default box for a hex token.
 
 ## 0.10.0 (2026-12-06)
 

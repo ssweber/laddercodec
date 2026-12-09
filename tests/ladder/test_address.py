@@ -260,7 +260,7 @@ class TestConstructionRaises:
     @pytest.mark.parametrize(
         ("field", "build"),
         [
-            ("Contact.operand", lambda: Contact.from_csv_token("XD0u")),
+            ("Contact.operand", lambda: Contact("XD0u")),
             ("Contact.operand", lambda: Contact("YD0u")),
             ("Coil.operand", lambda: Coil.from_csv_token("out(XD0u)")),
             ("Coil.operand", lambda: Coil.from_csv_token("out(YD0u..YD1)")),

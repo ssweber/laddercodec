@@ -160,15 +160,23 @@ class Counter(PinnedInstruction, AllowsRefusals):
 
     @classmethod
     def from_csv_token(cls, token: str) -> Counter:
-        """Parse a CSV v1 counter token, such as ``count_up(CT1,CTD1,preset=100)``."""
+        """Parse a CSV v1 counter token, such as ``count_up(CT1,CTD1,preset=100)``.
+
+        The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
+        a call of an instruction, the method raises the same error. Any other token that is
+        not this class's call raises ``CsvReadError`` with the form that this class reads.
+        """
+        from ..csv.converter import read_af_token  # the csv package imports this module
+
+        return cast(Counter, read_af_token(token, SPEC.csv_names, _COUNTER_FORM.format))
+
+    @classmethod
+    def _read_token(cls, token: str) -> Counter:
+        """Build the counter that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         m = re.fullmatch(r"(count_up|count_down)\((.+)\)", token)
         if not m:
-            raise CsvReadError(
-                f"Could not read {token!r} as a counter. Write it as "
-                "count_up(done,accumulator,preset=...) or count_down(...), such as "
-                "count_up(CT1,CTD1,preset=100)."
-            )
+            raise CsvReadError(_COUNTER_FORM.format(token))
 
         kind = cast(CounterKind, m.group(1))
         args: list[str] = []
@@ -298,7 +306,13 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Counter:
     """Parse an AF AST call into a Counter."""
-    return Counter.from_csv_token(call.to_token())
+    return Counter._read_token(call.to_token())
+
+
+_COUNTER_FORM = (
+    "Could not read {!r} as a counter. Write it as count_up(done,accumulator,preset=...) or "
+    "count_down(...), such as count_up(CT1,CTD1,preset=100)."
+)
 
 
 SPEC = AfInstructionFamilySpec(
