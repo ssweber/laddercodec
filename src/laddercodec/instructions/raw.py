@@ -366,7 +366,9 @@ class RawInstruction(Instruction, AllowsRefusals):
     class_name:
         The class name in the blob, such as ``"Copy"`` or ``"Cnt"``.  The
         CSV token shows it so that a person can read it.  It is also inside
-        *blob*.
+        *blob*.  If the blob parses, the constructor refuses a class name or a
+        part count that differs from the one in the blob, with the code
+        ``invalid-raw``.
     blob:
         Full instruction blob bytes (from cell offset +0x25 to the end
         of tagged fields, excluding tail).
