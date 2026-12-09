@@ -383,10 +383,15 @@ def rtf_body(text: str) -> str:
     and ``{\\ul text}`` for underline. A style inside the same style adds no group. Each
     character of the text is written as :func:`_rtf_char` says, so the body is ASCII.
     """
+    text = _read_form(text)
+    if not any(ch in text for ch in _ESCAPABLE):
+        # Text with no *, _ or backslash has no style and no escape.  Most comments are such
+        # text, and their characters need no pairing.
+        return "".join(map(_rtf_char, text))
     out: list[str] = []
     state = _Open()
     groups: list[tuple[int, str]] = []
-    for kind, pair, value in _events(_read_form(text)):
+    for kind, pair, value in _events(text):
         if kind == "open":
             state.open(pair, value)
             continue
