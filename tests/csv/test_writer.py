@@ -949,11 +949,17 @@ class TestRoundTripValidator:
 
 
 class TestOneLayout:
-    """``csv_rows`` lays a rung out once when the layout returns it unchanged."""
+    """``csv_rows`` lays a rung out once when the layout returns it unchanged.
+
+    These tests read every rung back, as the writer reads back a rung whose cells do not
+    read back on their own.
+    """
 
     @staticmethod
     def _count_layouts(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
-        """Count the calls to ``drawn`` from the writer and from the read back."""
+        """Make ``csv_rows`` read every rung back, and count the calls to ``drawn`` from the
+        writer and from the read back."""
+        _read_back_always(monkeypatch)
         calls = {"writer": 0, "read back": 0}
         for name, module in (("writer", writer_module), ("read back", converter_module)):
             original = module.drawn
@@ -1060,6 +1066,12 @@ def _outcomes(rungs: list[Rung]) -> list[object]:
     return out
 
 
+def _read_back_always(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ``csv_rows`` read back the rows of every rung, as it reads back a rung whose
+    cells do not read back on their own."""
+    monkeypatch.setattr(writer_module, "_cells_read_back", lambda rung: False)
+
+
 def _unsettled(monkeypatch: pytest.MonkeyPatch) -> None:
     """Make ``csv_rows`` lay out the rows that it reads back for every rung."""
     original = writer_module._drawn
@@ -1078,12 +1090,14 @@ def test_skipping_the_read_back_layout_changes_no_rows_or_errors(
 
     That relies on the layout returning those rows unchanged.  ``csv_rows`` gives the same
     rows, errors and warnings for each fixture rung with the read-back layout and without it.
+    Every rung is read back in this test.
     """
     if kind == "golden csv":
         rungs = _fixture_rungs(GOLDEN_CSVS, lambda p: read_csv(p, unchecked=True))
     else:
         rungs = _fixture_rungs(DECODED_BINS, lambda p: decode(p.read_bytes()))
     assert len(rungs) > 100
+    _read_back_always(monkeypatch)
     settled = _outcomes(rungs)
     with monkeypatch.context() as patch:
         _unsettled(patch)
@@ -1094,8 +1108,9 @@ def test_skipping_the_read_back_layout_changes_no_errors_for_damaged_rows(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Rows that lose their last AF cell give the same errors with the read-back layout and
-    without it."""
+    without it.  Every rung is read back in this test."""
     rungs = _fixture_rungs(GOLDEN_CSVS, lambda p: read_csv(p, unchecked=True))
+    _read_back_always(monkeypatch)
     rung_rows = writer_module._rung_rows
 
     def damaged(part: Rung) -> list[list[str]]:

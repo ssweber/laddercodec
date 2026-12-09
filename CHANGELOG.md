@@ -19,7 +19,7 @@
 
 ### Changed
 
-- `csv_rows`, `write_csv` and `write_bundle` now take about a third of the time that 0.10.0 took for a rung that is already in CLICK's layout, such as a rung from `lay_out()` or `read_csv`. The rows that they write, and the errors and warnings that they raise, stay the same.
+- `csv_rows`, `write_csv` and `write_bundle` now take between a quarter and a third of the time that 0.10.0 took for each rung. The rows that they write, and the errors and warnings that they raise, stay the same.
 - `read_csv` and `read_bundle` now take about 40% less time for each rung than in 0.10.0, and `check()` about half the time. Their results, errors and warnings stay the same.
 - Building a `CompareContact` now takes about half the time that it took in 0.10.0. It refuses the same values with the same errors.
 
