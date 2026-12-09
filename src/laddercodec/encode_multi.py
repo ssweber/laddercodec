@@ -80,7 +80,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ._grid import _build_rung_grid, _compute_rung_metadata, _validate_rung
+from ._grid import _build_rung_grid, _compute_rung_metadata, _naming_rung, _validate_rung
 from .cell import (
     build_preamble_cell,
     build_row,
@@ -160,7 +160,7 @@ def encode_rungs(
 
     # --- Validate ---
     for r_idx, (logical_rows, condition_rows, af_tokens) in enumerate(rungs):
-        _validate_rung(logical_rows, condition_rows, af_tokens, label=f"Rung {r_idx + 1}")
+        _validate_rung(logical_rows, condition_rows, af_tokens, r_idx + 1)
 
     # Build each comment's body up front, so that a comment that is too long raises first.
     bodies = [
@@ -189,18 +189,19 @@ def encode_rungs(
     for r_idx, (logical_rows, condition_rows, af_tokens) in enumerate(rungs):
         is_last = r_idx == N - 1
 
-        meta = _compute_rung_metadata(logical_rows, condition_rows, af_tokens)
-        grid += _build_rung_grid(
-            logical_rows,
-            condition_rows,
-            af_tokens,
-            meta,
-            global_row_start=global_row,
-            rung_idx=r_idx,
-            is_last_rung=is_last,
-            single_rung=False,
-            show_nicknames=show_nicknames,
-        )
+        with _naming_rung(r_idx + 1):
+            meta = _compute_rung_metadata(logical_rows, condition_rows, af_tokens)
+            grid += _build_rung_grid(
+                logical_rows,
+                condition_rows,
+                af_tokens,
+                meta,
+                global_row_start=global_row,
+                rung_idx=r_idx,
+                is_last_rung=is_last,
+                single_rung=False,
+                show_nicknames=show_nicknames,
+            )
 
         global_row += logical_rows
 

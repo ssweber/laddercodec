@@ -6,7 +6,9 @@ its own headers, comments and page padding, and calls these functions for the gr
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import copy
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import cast
 
@@ -38,6 +40,48 @@ from .topology import COLS_PER_ROW, CONDITION_COLUMNS
 # ---------------------------------------------------------------------------
 # 5a: Shared validation
 # ---------------------------------------------------------------------------
+
+
+def _in_rung(error: LaddercodecError, rung: int) -> LaddercodecError:
+    """Return a copy of *error* whose message ends with `` (rung N)``, for rung *rung*.
+
+    *rung* counts from 1.  The copy keeps the class, ``code``, ``click_id`` and fields of
+    *error*.  Each refusal in its ``errors`` is a copy with the same ending.  *error* itself
+    is not changed, because it can be a refusal that an instruction holds.
+    """
+    suffix = f" (rung {rung})"
+    family: tuple[LaddercodecError, ...] = (error, *getattr(error, "errors", ()))
+    twins = {id(each): copy.copy(each) for each in family}
+    for each in family:
+        twin = twins[id(each)]
+        held = vars(each).get("errors")
+        if held is not None:
+            twin_errors = tuple(twins.get(id(other), other) for other in held)
+            # Only some subclasses of LaddercodecError declare errors, so ty refuses
+            # twin.errors here.
+            setattr(twin, "errors", twin_errors)  # noqa: B010
+        # Leave an error whose message is built from several arguments as it is.
+        if len(each.args) == 1 and isinstance(each.args[0], str):
+            twin.args = (each.args[0] + suffix,)
+            # message() renders the text from its parts and then adds this ending.
+            twin._suffix = each._suffix + suffix
+    return twins[id(error)]
+
+
+@contextmanager
+def _naming_rung(rung: int | None) -> Generator[None]:
+    """Raise each :class:`LaddercodecError` from the block as a copy that names rung *rung*.
+
+    *rung* counts from 1.  With *rung* None, every error passes unchanged.  An exception
+    that is not a ``LaddercodecError`` always passes unchanged.
+    """
+    if rung is None:
+        yield
+        return
+    try:
+        yield
+    except LaddercodecError as error:
+        raise _in_rung(error, rung).with_traceback(error.__traceback__) from error.__cause__
 
 
 def _check_instruction(token: Condition | Instruction) -> None:
@@ -113,7 +157,8 @@ def _check_shape(
     A rung of more than 32 rows passes.  ``check()`` reports it as ``layout-too-tall``.
 
     ``encode()`` and ``check()`` raise ``EncodeError``, and the CSV writers raise
-    ``CsvWriteError``.  *label* works as it does for :func:`_validate_rung`.
+    ``CsvWriteError``.  If *label* is not empty, each message starts with it and ``": "``,
+    such as ``"Rung 1: "``.
     """
     prefix = f"{label}: " if label else ""
     if not condition_rows:
@@ -137,16 +182,18 @@ def _validate_rung(
     logical_rows: int,
     condition_rows: Sequence[Sequence[ConditionToken]],
     af_tokens: Sequence[InstructionToken],
-    label: str = "",
+    rung: int | None = None,
 ) -> None:
     """Validate rung dimensions, tokens, and NOP count.
 
     Parameters
     ----------
-    label:
-        Prefix for error messages, such as ``"Rung 1"``.  A message then starts
-        with ``"Rung 1: "``.
+    rung:
+        The rung's number, counted from 1, or None to name no rung.  An ``EncodeError``
+        that this function raises then starts with ``"Rung 1: "``.  A refusal that an
+        instruction holds is raised as a copy whose message ends with ``" (rung 1)"``.
     """
+    label = "" if rung is None else f"Rung {rung}"
     prefix = f"{label}: " if label else ""
 
     if not (MIN_ROWS <= logical_rows <= MAX_ROWS):
@@ -173,7 +220,8 @@ def _validate_rung(
                     "cell, or remove it."
                 )
             if isinstance(token, Condition):
-                _check_instruction(token)
+                with _naming_rung(rung):
+                    _check_instruction(token)
                 continue
             if token not in SUPPORTED_CONDITION_TOKENS:
                 raise EncodeError(
@@ -201,7 +249,13 @@ def _validate_rung(
         if isinstance(af, Undecoded):
             raise EncodeError(f"{prefix}Row {row_idx + 1}, AF: {af.refusal()}")
         if isinstance(af, Instruction):
-            _check_instruction(af)
+            with _naming_rung(rung):
+                _check_instruction(af)
+        else:
+            try:
+                _normalize_af(af)
+            except EncodeError as error:
+                raise EncodeError(f"{prefix}{error}") from None
 
     nop_count = sum(1 for af in af_tokens if _normalize_af(af) == "NOP")
     if nop_count > 1:

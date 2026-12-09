@@ -205,10 +205,13 @@ def test_read_csv_unchecked_locates_each_refusal_as_raised(
 @pytest.mark.parametrize(("golden", "old", "new", "cls", "fields"), CASES, ids=_IDS)
 def test_encode_refuses_it(tmp_path, golden, old, new, cls, fields) -> None:
     rungs, _ = _read_unchecked(_edited(tmp_path, golden, old, new))
-    _, held = _held(rungs)
+    index, held = _held(rungs)
+    first = refusals(held)[0]
     with pytest.raises(FieldError) as caught:
         encode(rungs)
-    assert str(caught.value) == str(refusals(held)[0])
+    # encode() is given a list, so the refusal names the rung, counted from 1.
+    assert str(caught.value) == f"{first} (rung {index + 1})"
+    assert (caught.value.code, caught.value.click_id) == (first.code, first.click_id)
 
 
 def _stored_bytes(tmp_path, monkeypatch, golden, old, new, cls, fields) -> bytes:

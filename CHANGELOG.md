@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Breaking changes
+
+- `encode()` now names the rung, counted from 1, in every error that it raises for a list or other iterable of rungs, even one that holds a single rung. A row or token error starts with the rung, such as `Rung 3:`. Any other error, such as a `FieldError`, ends with it, such as `(rung 3)`. 0.10.0 named the rung only in some `EncodeError` messages, and only for two or more rungs. The error's class, `code` and `click_id` do not change. If you match message text, expect the rung in it.
+
 ### Fixed
 
 - `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
