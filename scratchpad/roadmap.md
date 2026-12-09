@@ -103,23 +103,27 @@ rule-description API (`field_rules(Copy)["source"]`) is not built.
 
 ## The step estimate's open questions (CLICK, Sam)
 
-`steps()` counts a form exactly only when it matches a case that CLICK v4 measured. Each other form counts high,
-and `StepCount.unmeasured` names it. The measured cases are fixtures in `tests/fixtures/program_check/`:
+`steps()` counts each form by the rule that CLICK v4's measurements show, with no padding (Sam, 2026-12-09).
+`StepCount.unmeasured` names the guesses and the forms that reach past the data. The measured cases are fixtures in `tests/fixtures/program_check/`:
 `steps/program_size/`, `steps/q9n307`, `steps/q9n308` and the `click/` cases with a Program Size. CLICK's
 answers, with the step field of each instruction, are a results file in the sibling ClickNick work folder,
 `../clicknick-wt/buildbot/jobs/math-steps-1209/RESULTS.md`.
 
-- **Contact banks (Sam, then CLICK).** Bit contacts were measured on X and C only. A Y, T, CT, SC or SD contact
-  counts as unmeasured, so `check()` rarely gives `too-many-steps` its GUI-039 id on a real project. One runner
-  round, a contact rung for each bank, would settle it. Sam decides whether a contact's cost can be taken as
-  independent of its address digits.
+- **Contact banks (CLICK).** Bit contacts were measured on X and C only, each at 1. Every bit contact counts 1.
+  One runner round, a contact rung for each bank, would confirm it.
+- **Text length (CLICK).** A Copy of 1 character costs 4 and of 3 costs 5. The rule adds `ceil((L-1)/2)`. A Copy
+  of 2 characters would settle the slope.
+- **Number length outside a Math (CLICK).** The length of a Copy, Fill or Search constant, or of a timer or
+  counter preset, is assumed to add nothing. Copy, Fill and Search constants were measured at 1 digit, counter
+  presets at 2 and timer presets at 4. A Copy of `123456789` and a counter preset of `2147483647` would confirm it.
 - **The long-address drum.** A drum costs 1 more when its step has 4 or more digits, its accumulator 3 or more,
   or its flag 4 or more. In every measured drum those three were long together. A case with one of them long
   would show which one counts.
 - **Break and Continue** were measured only as a pair, at 2, outside a loop. Each counts 1 there. Inside a For
-  loop, where one normally sits, each counts high and is named in `unmeasured`.
-- **Not measured at all:** Email, Home, Position, Velocity, a Math typed with leading zeros, a NOP beside other
-  logic, a Copy of text other than 1 or 3 characters, and a `$hh` code. Each counts high.
+  loop, where one normally sits, each counts 1 and is named in `unmeasured`.
+- **Guesses:** Email, Home, Position and Velocity (8, plus 1 for every 2 field characters), a raw or undecoded
+  instruction (8), an unknown condition (3) and a NOP beside other logic (0). A Math typed with leading zeros
+  counts the text CLICK saved, a rule applied past the data.
 - **The tumbler programs** (`tests/fixtures/tumbler/`) were last checked in CLICK v3.92, Sam said on
   2026-12-09. For four of their Math formulas, the step addresses differ from what CLICK v4 measured for the same
   formulas (`RESULTS.md`, Round 11, X1, X2, X4 and X5). So they are not v4 truth.

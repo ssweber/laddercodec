@@ -625,7 +625,9 @@ and a rung with a cell that the CSV can't hold, are never captured.
 ### Count a project's steps
 
 CLICK holds at most 8,000 program steps in a project. `steps()` counts them, as
-CLICK's Program Size shows them.
+CLICK's Program Size shows them. For each project that CLICK measured, it gives CLICK's
+count. For any other project, it gives the count that the same rules give, which is an
+estimate.
 
 ```python
 from laddercodec import STEP_LIMIT, read_bundle, steps
@@ -660,7 +662,7 @@ that starts with C, such as `missing-end` (C0201), whether or not it is captured
 |---|---|
 | the main program, with the End that closes it | 3 |
 | a subroutine, with the Return that closes it | 4 |
-| a contact (NO, NC, edge, immediate) | 1 |
+| a contact (NO, NC, edge, immediate), in any bank | 1 |
 | a compare contact | 3 |
 | a rung with no contact on its first row | 1 more |
 | a rung with two or more outputs | 1 more, see below |
@@ -684,11 +686,11 @@ A rung with two or more outputs costs 1 more, and 1 more for each output that ha
 contact on its own row. The output on the first row counts as one with no contact of
 its own.
 
-A drum's outputs cost nothing. A drum costs 1 more when its current step has 4 digits,
-its accumulator has 3 or more, or its completion flag has 4 or more, such as
+A drum's outputs and presets cost nothing. A drum costs 1 more when its current step has
+4 digits, its accumulator has 3 or more, or its completion flag has 4 or more, such as
 `current_step=DS1201`, `accumulator=TD101` or `completion_flag=C1401`. In each drum that
-was measured, the three were long together or short together, so `steps()` counts 1
-more when any of them is long.
+was measured, the three were long together or short together. `steps()` counts 1 more
+when any of them is long.
 
 A comment costs nothing. The contacts of a pin row, such as a `.reset()` row, cost
 the same as any other contact. That includes a drum's jump and jog rows.
@@ -725,7 +727,7 @@ A Math costs `3 + ceil(Q / 4) + constants`. Q adds up quarter steps:
 | token | quarter steps |
 |---|---|
 | each digit of a register address | 1 |
-| an X or Y address | 2 |
+| an X, Y, C, T or SC address | 2 |
 | an operator (`+ - * / ^ MOD AND OR XOR`) before a constant or `PI` | 2 |
 | any other operator | 3 |
 | a sign at the start, before an address, such as the `-` of `- DS101` | 0 |
@@ -741,8 +743,9 @@ These weights give CLICK's cost for each Math formula that was measured. For a c
 and an X or Y address, two weights give it, and the table gives the larger.
 
 The bank letters of a register address cost nothing. `DS1` has 1 quarter step, `DS101`
-has 3 and `DS1000` has 4. Both ends of a range count. XD and YD count as DS does. An X
-or Y address in a SUM range has 2, so `X001` and `X101` cost the same.
+has 3 and `DS1000` has 4. Both ends of a range count. XD and YD count as DS does. A bit
+address in a SUM range has 2, so `X001` and `X101` cost the same. CLICK measured X and Y
+addresses, and `steps()` counts C, T and SC addresses the same way.
 
 D is the number of characters that CLICK stores for an integer constant, without its
 `H`, `W` or `UH` prefix and its sign. `5` and `-2` have 0 quarter steps, `100` has 2,
@@ -757,46 +760,55 @@ characters that CLICK stores for it, without its `F` prefix. `1.25` adds 0, and
 1 + 1 + 2 + 2 + 1 + 2 + 2 = 11, so it costs 6. `( DS7 * 10 ) + 2991` has
 1 + 1 + 2 + 1 + 1 + 2 + 3 = 11, so it costs 6.
 
-The count is exact only for the forms that CLICK measured. A form is the kind of a
-contact or an instruction, its options, and the shape of each operand. The shape of an
-address is its bank and its number of digits. The shape of a constant is its kind and
-its length, and the shape of a text is its length. So `copy(1,DS10)` and `copy(1,DS101)`
-have different forms, and CLICK measured only the first. A Math is measured when CLICK
-measured each of its tokens and its result. A rung is measured when CLICK measured the
-shape of its OR blocks and the shape of its outputs.
+`steps()` applies these costs to every form, including forms that CLICK did not
+measure. An instruction costs the same whatever its addresses, their digits, its
+constants and its options, except where the table, the drum rule and the Math rule say
+otherwise. So `copy(1,DS10)` and `copy(1,DS1001)` each cost 4, and a `Y001` contact
+costs 1. `steps()` assumes that the length of a number outside a Math, such as a Copy's
+constant or a timer's preset, adds nothing, and does not name it in `unmeasured`.
 
-`unmeasured` names each form that CLICK did not measure. An instruction is named by its
-CSV name, such as `math` or `copy`. A contact is `contact` or `compare`. A NOP is `NOP`,
-a condition that did not decode is `unknown condition`, and an undecoded marker is
-`undecoded`. A rung's shape is `OR shapes`, `output shapes` or `pin shapes`. When
-`unmeasured` is not empty, the count is an estimate above CLICK's. A `too-many-steps`
-finding then has no `click_id` and `captured=False`.
+`unmeasured` names each item of the count that rests on a guess, or on a rule applied
+past what CLICK measured. When it is not empty, a `too-many-steps` finding says "about"
+before the count. Its `click_id` is `GUI-039` when the project has no Syntax Check
+error. `unmeasured` names two kinds of item.
 
-Each form that CLICK did not measure counts high, and 1 more:
+Some items have no rule, and each costs a guess:
 
-- A contact or an instruction counts the larger of the rule and the largest cost that
-  CLICK measured for its kind. A Copy counts at least 5, and an Out, a Set or a Reset at
-  least 2. A Break or a Continue in a For/Next loop counts at least For's 2. CLICK
-  measured each of them only outside a loop.
-- A Copy or a Fill of a `$hh` code counts at least 8.
-- A drum counts the rule as if its addresses were long, and 1 for each preset that is a
-  register.
-- A Math counts 1 more for each token and for a result that CLICK did not measure. A sign
-  at the start that comes before anything other than an address counts as an operator.
-  For a decoded Math that keeps the text CLICK saved, such as `DS001` for `DS1`, the rule
-  is read over both texts, and the larger counts. For a formula that `steps()` can't
-  read, the rule is read over its words. That count is at least 2 more than the number
-  of words other than parentheses and commas.
-- Each OR block of a shape that CLICK did not measure counts 1 more. Each output of a
-  rung whose outputs have a shape that CLICK did not measure counts 1 more. A pin row
-  with no contact counts 2.
-- An instruction that CLICK never measured in any form, such as Email, Home, Position or
-  Velocity, counts 8, and 1 for every 2 characters of each of its fields. A NOP on a rung
-  with a contact or another output counts 8, and so do a condition that did not decode
-  and an undecoded marker.
+- Email, Home, Position and Velocity cost 8, and 1 for every 2 characters of each of
+  their fields. They are named `email`, `home`, `position` and `velocity`.
+- A `raw(...)` instruction costs 8, and is named `raw`. An undecoded marker costs 8, and is
+  named `undecoded`. It may stand for more steps than that.
+- A NOP on a rung with a contact or another output costs nothing, and is named `NOP`.
+  CLICK measured a NOP only alone on its rung.
+- A condition that did not decode costs 3, as a compare contact does. It is named
+  `unknown condition`.
+- A rung whose contacts don't form OR blocks of contacts in series and in parallel costs 1
+  for each contact after the first, and is named `OR shapes`.
 
 The 8 is a guess. It is above the cost that CLICK measured for each instruction other
-than a drum. An undecoded marker may stand for more steps than it is counted for.
+than a Math or a drum.
+
+Other items have a rule, in a form past what CLICK measured. Each costs what the rule
+gives:
+
+- A text constant of a length that CLICK did not measure. CLICK measured a Copy of 1 or
+  3 characters and a Search for 1 character. It measured no text in a Fill or a compare
+  contact. A `$hh` code in a Copy or a Fill counts as a text of its characters, such as
+  3 for `$0D`. Each is named by its instruction, such as `copy`, or as `compare`.
+- A Math with a C, T or SC address, an address that ends in `u`, a negative real, a
+  negative integer below -32,768, a sign after `(` or `,`, or a sign at the start before
+  anything other than an address. A decoded Math that keeps the text CLICK saved, such as
+  `DS001` for `DS1`, counts that text. A formula that `steps()` can't read counts the
+  rule over its words. Each is named `math`.
+- A drum whose addresses are long and short together, or that holds a register preset
+  while its addresses are short. Also an event drum with
+  long addresses and a time and event drum with short ones. An output or an event is long
+  when it has 4 digits. Each is named by its kind, such as `time_drum`.
+- A Break or a Continue in a For/Next loop, named `break` or `continue`. CLICK measured
+  each only outside a loop.
+- An OR block of a shape that CLICK did not measure, named `OR shapes`. A rung whose
+  outputs have a shape that CLICK did not measure, named `output shapes`. A pin row with
+  no contact, named `pin shapes`. It costs 1, as the rail does.
 
 ## Round-trip identity
 

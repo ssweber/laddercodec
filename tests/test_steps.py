@@ -34,12 +34,15 @@ from laddercodec import (
     Copy,
     Counter,
     Drum,
+    Email,
     End,
     Fill,
     ForLoop,
+    Home,
     Math,
     Next,
     Parallel,
+    PositionMove,
     Program,
     Project,
     Return,
@@ -49,6 +52,7 @@ from laddercodec import (
     StepCount,
     Timer,
     Undecoded,
+    VelocityMove,
     check,
     decode_program,
     lay_out,
@@ -57,7 +61,7 @@ from laddercodec import (
     read_csv,
     steps,
 )
-from laddercodec._steps import _formula_steps, at_most, math_steps
+from laddercodec._steps import GUESSED_COST, _field_steps, _formula_steps, at_most, math_steps
 from laddercodec.circuit import Circuit
 from laddercodec.instructions import parse_af_blob
 from laddercodec.instructions.math_formula import parse
@@ -163,17 +167,17 @@ def test_a_measured_project_over_the_limit_gets_gui_039() -> None:
     assert STEP_LIMIT == 8000
 
 
-def test_an_estimate_over_the_limit_has_no_click_id() -> None:
-    # Each rung costs 9: the contact 1 and the Math 8.  A C address is not measured, so each
-    # of the two adds 1 to the rule's 6.
+def test_an_estimate_over_the_limit_gets_gui_039() -> None:
+    # Each rung costs 7: the contact 1 and the Math 6.  CLICK measured no C address in a
+    # Math, so the count is an estimate.
     rung = Rung([[Contact("X001")] + ["-"] * 30], [Math("SUM ( C1 : C8 )", "DS102")], None)
-    project = Project(Program(MAIN, 1, [rung] * 1050 + [Rung([["-"] * 31], [End()], None)]))
+    project = Project(Program(MAIN, 1, [rung] * 1150 + [Rung([["-"] * 31], [End()], None)]))
+    assert steps(project) == StepCount(8053, {MAIN: 8053}, ("math",))
     (finding,) = check(project)
-    assert (finding.click_id, finding.captured) == (None, False)
+    assert (finding.click_id, finding.captured) == ("GUI-039", True)
     assert finding.message == (
-        "the project needs about 9,453 steps, and CLICK holds at most 8,000 (an estimate: "
-        "these have no measured cost: math). Remove rungs or instructions worth at least "
-        "1,453 steps."
+        "the project needs about 8,053 steps, and CLICK holds at most 8,000 (CLICK: GUI-039). "
+        "Remove rungs or instructions worth at least 53 steps."
     )
 
 
@@ -347,17 +351,20 @@ def test_math_steps_gives_clicks_cost(formula: str, mode: str, cost: int) -> Non
 @pytest.mark.parametrize(
     ("formula", "mode", "cost"),
     [
-        # C, T and SC digits count as written, and each of the two addresses adds 1.
-        ("SUM ( C1 : C8 )", "decimal", 8),
-        ("SUM ( T101 : T108 )", "decimal", 9),
-        ("SUM ( SC1 : SC4 )", "decimal", 8),
-        # A sign after ( counts as an operator, and adds 1.
-        ("DS101 * ( -DS102 )", "decimal", 8),
-        ("ABS ( -DS1 )", "decimal", 6),
-        # A sign at the start before a function counts as an operator, and adds 1.
-        ("-ABS ( DS1 )", "decimal", 6),
-        # An address that ends in u adds 1.
-        ("XD0u + 1h", "hex", 5),
+        # A C, T or SC address weighs 2, as an X or Y address does, whatever its digits.
+        ("SUM ( C1 : C8 )", "decimal", 6),
+        ("SUM ( T101 : T108 )", "decimal", 6),
+        ("SUM ( SC1 : SC4 )", "decimal", 6),
+        # A sign after ( counts as an operator.
+        ("DS101 * ( -DS102 )", "decimal", 7),
+        ("ABS ( -DS1 )", "decimal", 5),
+        # A sign at the start before a function counts as an operator.
+        ("-ABS ( DS1 )", "decimal", 5),
+        # An address that ends in u counts its digits.
+        ("XD0u + 1h", "hex", 4),
+        # A signed real and a signed W constant count as unsigned ones do.
+        ("DF1 * ( -1.5 )", "decimal", 5),
+        ("DD1 * ( -100000 )", "decimal", 6),
     ],
     ids=[
         "c_range",
@@ -367,10 +374,30 @@ def test_math_steps_gives_clicks_cost(formula: str, mode: str, cost: int) -> Non
         "sign_in_function",
         "sign_before_function",
         "xd_u",
+        "signed_real",
+        "signed_w",
     ],
 )
-def test_each_unmeasured_math_token_adds_one(formula: str, mode: str, cost: int) -> None:
+def test_a_math_token_past_the_data_counts_by_the_rule(formula: str, mode: str, cost: int) -> None:
     assert math_steps(parse(formula, mode), mode=mode) == (cost, False)
+
+
+@pytest.mark.parametrize(
+    ("formula", "mode", "cost"),
+    [
+        # Address digits that no measured formula had in that bank.
+        ("DD1 + DD1000", "decimal", 5),
+        ("SD100 + TD200", "decimal", 6),
+        ("DH500 + XD0", "hex", 5),
+        # Operators and constants of lengths that no measured formula had.
+        ("DS1 / 7", "decimal", 4),
+        ("DS1 - 1234567", "decimal", 6),
+        ("DH1 XOR 7FFFh", "hex", 5),
+        ("DF1 * 1.234568", "decimal", 6),
+    ],
+)
+def test_a_math_of_measured_kinds_of_token_is_measured(formula: str, mode: str, cost: int) -> None:
+    assert math_steps(parse(formula, mode), mode=mode) == (cost, True)
 
 
 def test_an_x_address_weighs_two_whatever_its_digits() -> None:
@@ -378,11 +405,11 @@ def test_an_x_address_weighs_two_whatever_its_digits() -> None:
 
 
 def test_a_math_that_keeps_a_refused_formula_counts_its_words() -> None:
-    # The rule over the words gives 6, and so does 2 + the four words.  The count is 1 more.
-    assert _formula_steps("DS101 + + DS102", "decimal") == (7, False)
-    # The rule over the words gives 10, more than 2 + the seven words.
+    # 3, 3, 3 and 3 quarter steps.
+    assert _formula_steps("DS101 + + DS102", "decimal") == (6, False)
+    # 4 for each address and 3 for each operator.
     chain = "DS1000 + DS1001 + DS1002 + DS1003 +"
-    assert _formula_steps(chain, "decimal") == (11, False)
+    assert _formula_steps(chain, "decimal") == (10, False)
 
 
 # -- Rung costs ---------------------------------------------------------------------------
@@ -487,60 +514,83 @@ def test_a_reset_of_a_range_costs_two() -> None:
     assert _main(*_circuit((_x(1),), Box(Coil("C1", "reset", range_end="C8")))) == 3
 
 
-#: Rungs of one form that CLICK did not measure: the condition, the box, the steps by the
-#: rule, the steps that steps() gives, and the name it gives.  A form that CLICK did not
-#: measure counts the larger of the rule and the largest measured cost, and 1 more.
-UNMEASURED_FORMS = {
-    # A text of 1 or 3 characters is measured.  Any other costs 4 by the rule, and 1 more
-    # for every 2 characters after the first.  The largest measured Copy costs 5.
-    "copy_text_2": (_x(1), Copy('"AB"', "TXT1"), 1 + 5, 1 + 6, "copy"),
-    "copy_text_5": (_x(1), Copy('"ABCDE"', "TXT1"), 1 + 6, 1 + 7, "copy"),
-    "copy_text_8": (_x(1), Copy('"ABCDEFGH"', "TXT1"), 1 + 8, 1 + 9, "copy"),
-    # CLICK never measured a $hh code, and it counts 8.
-    "copy_code": (_x(1), Copy("$0D", "TXT1"), 1 + 5, 1 + 8, "copy"),
-    "fill_text": (_x(1), Fill('"A"', "TXT1", "TXT10"), 1 + 4, 1 + 5, "fill"),
+#: Rungs of one form that CLICK did not measure, of a kind that it measured in other forms:
+#: the condition, the box, and the steps of the rung by the rule.  None of them is named in
+#: ``unmeasured``.
+FORMS_THE_RULE_COVERS = {
+    # A contact costs 1 in any bank and with any digits.
+    **{
+        f"contact_{address}": (Contact(address), Coil("C1"), 1 + 1)
+        for address in ("Y001", "X101", "C2000", "T1", "CT250", "SC1")
+    },
+    "nc_contact": (Contact("Y001", kind="nc"), Coil("C1"), 1 + 1),
+    # Copy costs 4 whatever its operands.
+    "copy_long_addresses": (_x(1), Copy("DS1001", "DS2000"), 1 + 4),
+    "copy_constant": (_x(1), Copy("12345", "DD1"), 1 + 4),
+    "compare_hex": (CompareContact("==", "DH1", "FFFFh"), Coil("C1"), 3 + 1),
+    "compare_txt_registers": (CompareContact("==", "TXT1", "TXT2"), Coil("C1"), 3 + 1),
+    "counter_register_preset": (_x(1), Counter("count_up", "CT1", "CTD1", "DS1"), 1 + 2),
+    "timer_long_addresses": (_x(1), Timer("on_delay", "T500", "TD500", "DS1000", "Ts"), 1 + 2),
+    "fill_long_range": (_x(1), Fill("0", "DS1000", "DS2000"), 1 + 4),
+    "blockcopy_short": (_x(1), BlockCopy("DS1", "DS2", "DS3", "DS4"), 1 + 5),
+}
+
+
+@pytest.mark.parametrize("form", sorted(FORMS_THE_RULE_COVERS))
+def test_a_form_the_rule_covers_is_counted_by_the_rule(form: str) -> None:
+    condition, box, cost = FORMS_THE_RULE_COVERS[form]
+    project = Project(Program(MAIN, 1, _circuit((condition,), Box(box))))
+    assert steps(project) == StepCount(3 + cost, {MAIN: 3 + cost}, ())
+    assert at_most(project) >= 3 + cost
+
+
+#: Rungs of one form past what CLICK measured: the condition, the box, the steps of the rung
+#: by the rule, and the name that ``unmeasured`` gives.  A text of L characters costs
+#: ``ceil((L - 1) / 2)`` more.
+FORMS_PAST_THE_DATA = {
+    # A Copy of a text of 1 or 3 characters is measured.
+    "copy_text_2": (_x(1), Copy('"AB"', "TXT1"), 1 + 5, "copy"),
+    "copy_text_5": (_x(1), Copy('"ABCDE"', "TXT1"), 1 + 6, "copy"),
+    "copy_text_8": (_x(1), Copy('"ABCDEFGH"', "TXT1"), 1 + 8, "copy"),
+    # A $hh code counts as a text of its characters.
+    "copy_code": (_x(1), Copy("$0D", "TXT1"), 1 + 5, "copy"),
+    "fill_text": (_x(1), Fill('"A"', "TXT1", "TXT10"), 1 + 4, "fill"),
     "search_text": (
         _x(1),
         Search("TXT101", "TXT110", '"ABCDEFGH"', "DS112", "C2", "=="),
         1 + 10,
-        1 + 11,
         "search",
     ),
-    "compare_text": (CompareContact("==", "TXT1", '"ABCDEF"'), Coil("C1"), 6 + 1, 7 + 1, "compare"),
-    "compare_hex": (CompareContact("==", "DH1", "FFFFh"), Coil("C1"), 3 + 1, 4 + 1, "compare"),
-    "counter_register_preset": (
-        _x(1),
-        Counter("count_up", "CT1", "CTD1", "DS1"),
-        1 + 2,
-        1 + 3,
-        "count_up",
-    ),
+    "compare_text": (CompareContact("==", "TXT1", '"ABCDEF"'), Coil("C1"), 6 + 1, "compare"),
 }
 
 
-@pytest.mark.parametrize("form", sorted(UNMEASURED_FORMS))
-def test_an_unmeasured_form_counts_high_and_is_named(form: str) -> None:
-    condition, box, rule, cost, name = UNMEASURED_FORMS[form]
+@pytest.mark.parametrize("form", sorted(FORMS_PAST_THE_DATA))
+def test_a_form_past_the_data_counts_by_the_rule_and_is_named(form: str) -> None:
+    condition, box, cost, name = FORMS_PAST_THE_DATA[form]
     project = Project(Program(MAIN, 1, _circuit((condition,), Box(box))))
-    count = steps(project)
-    assert (count.total, count.unmeasured) == (3 + cost, (name,))
-    assert count.total > 3 + rule
-    assert at_most(project) >= count.total
+    assert steps(project) == StepCount(3 + cost, {MAIN: 3 + cost}, (name,))
+    assert at_most(project) >= 3 + cost
 
 
-def test_a_break_or_continue_in_a_loop_counts_high() -> None:
+def test_a_break_or_continue_in_a_loop_is_named() -> None:
     for box, name in ((Break(), "break"), (Continue(), "continue")):
         # CLICK measured each outside a loop, at 1 and its contact 1.
         count = steps(Project(Program(MAIN, 1, _circuit((_x(1),), Box(box)))))
         assert count == StepCount(3 + 2, {MAIN: 5}, ())
-        # In a loop, it counts For's 2 and 1 more.  For 2, Next 1, two contacts and a rail.
+        # In a loop it costs 1 too.  For 2, Next 1, two contacts and a rail.
         rungs = (
             _circuit((_x(1),), Box(ForLoop("3")))
             + _circuit((_x(2),), Box(box))
             + _circuit((), Box(Next()))
         )
         count = steps(Project(Program(MAIN, 1, rungs)))
-        assert (count.total, count.unmeasured) == (3 + 2 + 1 + 3 + 1 + 1 + 1, (name,))
+        assert (count.total, count.unmeasured) == (3 + 2 + 1 + 1 + 1 + 1 + 1, (name,))
+
+
+def test_a_nop_beside_a_contact_costs_nothing_and_is_named() -> None:
+    rung = Rung([[_x(1)] + ["-"] * 30], ["NOP"], None)
+    assert steps(Project(Program(MAIN, 1, [rung]))) == StepCount(3 + 1, {MAIN: 4}, ("NOP",))
 
 
 #: The step count that CLICK showed for the probe project: whole, then after each deletion of
@@ -634,15 +684,13 @@ def _s(*terms: object) -> Series:
 
 
 #: The OR shapes whose cost was not measured: the conditions and outputs, the steps by the
-#: rule, the steps that steps() gives, and the names it gives.  Each OR block counts 1 more,
-#: and each output of an output shape that was not measured counts 1 more.
+#: rule, and the names that ``unmeasured`` gives.
 OR_SHAPES = {
     # X001, then X002 OR (X003, X004): contacts 4, Out 1, the leg of two 1, the block 1.
     "two_contact_leg_after_a_contact": (
         (_x(1), _p(_x(2), _s(_x(3), _x(4)))),
         (_out("C1"),),
         7,
-        7 + 1,
         ("OR shapes",),
     ),
     # (X001, X002) OR ((X003 OR X005), X004): contacts 5, Out 1, the leg of two 1.
@@ -650,7 +698,6 @@ OR_SHAPES = {
         (_p(_s(_x(1), _x(2)), _s(_p(_x(3), _x(5)), _x(4))),),
         (_out("C1"),),
         7,
-        7 + 2,
         ("OR shapes",),
     ),
     # X001 to C1, and X002 OR X003 to C2: contacts 3, Outs 2, two outputs 1 + 1, the block 1.
@@ -658,7 +705,6 @@ OR_SHAPES = {
         (_x(1),),
         (_out("C1"), Branch((_p(_x(2), _x(3)),), (_out("C2"),))),
         8,
-        8 + 1 + 2,
         ("OR shapes", "output shapes"),
     ),
     # (X001, (X002 OR X005)) OR (X003, X004): contacts 5, Out 1, the inner block 1, the leg
@@ -667,7 +713,6 @@ OR_SHAPES = {
         (_p(_s(_x(1), _p(_x(2), _x(5))), _s(_x(3), _x(4))),),
         (_out("C1"),),
         8,
-        8 + 2,
         ("OR shapes",),
     ),
     # (X001 OR X002), (X003 OR X004): contacts 4, Out 1, the second block 1.
@@ -675,7 +720,6 @@ OR_SHAPES = {
         (_p(_x(1), _x(2)), _p(_x(3), _x(4))),
         (_out("C1"),),
         6,
-        6 + 2,
         ("OR shapes",),
     ),
     # Three blocks of two: contacts 6, Out 1, the second and third blocks 2.
@@ -683,7 +727,6 @@ OR_SHAPES = {
         (_p(_x(1), _x(2)), _p(_x(3), _x(4)), _p(_x(5), _x(6))),
         (_out("C1"),),
         9,
-        9 + 3,
         ("OR shapes",),
     ),
     # (X001 OR X002), X009, (X003 OR X004), X010, (X005 OR X006): contacts 8, Out 1, the
@@ -692,7 +735,6 @@ OR_SHAPES = {
         (_p(_x(1), _x(2)), _x(9), _p(_x(3), _x(4)), _x(10), _p(_x(5), _x(6))),
         (_out("C1"),),
         11,
-        11 + 3,
         ("OR shapes",),
     ),
     # X001 OR (X002, (X003 OR X004), (X005 OR X006), (X007 OR X008)): contacts 8, Out 1,
@@ -701,7 +743,6 @@ OR_SHAPES = {
         (_p(_x(1), _s(_x(2), _p(_x(3), _x(4)), _p(_x(5), _x(6)), _p(_x(7), _x(8)))),),
         (_out("C1"),),
         13,
-        13 + 4,
         ("OR shapes",),
     ),
     # X001, (X002 OR (X003, X004)), (X005 OR (X006, X007)): contacts 7, Out 1, the two
@@ -710,20 +751,17 @@ OR_SHAPES = {
         (_x(1), _p(_x(2), _s(_x(3), _x(4))), _p(_x(5), _s(_x(6), _x(7)))),
         (_out("C1"),),
         12,
-        12 + 2,
         ("OR shapes",),
     ),
 }
 
 
 @pytest.mark.parametrize("shape", sorted(OR_SHAPES))
-def test_an_unmeasured_or_shape_counts_high(shape: str) -> None:
-    conditions, outputs, rule, cost, names = OR_SHAPES[shape]
+def test_an_unmeasured_or_shape_counts_by_the_rule(shape: str) -> None:
+    conditions, outputs, cost, names = OR_SHAPES[shape]
     project = Project(Program(MAIN, 1, _circuit(conditions, *outputs)))
-    count = steps(project)
-    assert (count.total, count.unmeasured) == (3 + cost, names)
-    assert count.total > 3 + rule
-    assert at_most(project) >= count.total
+    assert steps(project) == StepCount(3 + cost, {MAIN: 3 + cost}, names)
+    assert at_most(project) >= 3 + cost
 
 
 def _probe() -> Project:
@@ -740,6 +778,7 @@ def test_steps_gives_each_probe_reading() -> None:
         main = Program(MAIN, 1, [*kept, end])
         count = steps(Project(main, project.subroutines))
         assert count.total == reading, deleted
+        assert count.unmeasured == (), deleted
 
 
 def test_steps_gives_each_probe_subroutine_reading() -> None:
@@ -765,14 +804,14 @@ def _typed(blob: bytes, edits: dict[str, str]) -> bytes:
     return _compose_blob(class_name, type_code, parts, extra, edited)
 
 
-def test_a_math_saved_as_typed_counts_the_larger_form_and_one_more() -> None:
+def test_a_math_saved_as_typed_counts_the_text_clicks_saved() -> None:
     blob = _typed(Math("DS1 + DS2", "DS4").build_blob(), {"DS1": "DS001", "DS2": "DS002"})
     math = parse_af_blob(blob)
     assert isinstance(math, Math)
     assert math.expression == "DS1 + DS2"
     # DS1 + DS2 costs 5, and DS001 + DS002 costs 6.
     count = steps(Project(Program(MAIN, 1, _circuit((_x(1),), Box(math)))))
-    assert (count.total, count.unmeasured) == (3 + 1 + 7, ("math",))
+    assert (count.total, count.unmeasured) == (3 + 1 + 6, ("math",))
 
 
 def _event_drum(current_step: str) -> Drum:
@@ -795,12 +834,24 @@ def test_a_drum_costs_its_base_and_each_step() -> None:
     assert (count.total, count.unmeasured) == (3 + 6 + (2 + 14), ())
 
 
-#: Drums of forms that CLICK did not measure: the drum, and its steps by the rule with its
-#: addresses taken as long.  steps() counts 1 more for each preset that is a register, and 1
-#: more.
+#: Drums of forms that CLICK did not measure: the drum, and its steps by the rule.  A drum
+#: costs 1 more when its current step has 4 digits, its accumulator 3 or more, or its
+#: completion flag 4 or more.
 UNMEASURED_DRUMS = {
     # A current step of 4 digits with short other addresses.
-    "event_drum_one_long": (_event_drum("DS1000"), 11 + 3 + 1, 0),
+    "event_drum_one_long": (_event_drum("DS1000"), 11 + 3 + 1),
+    # An event drum with long addresses.
+    "event_drum_long": (
+        Drum(
+            "event_drum",
+            outputs=("C1001", "C1002"),
+            events=("C1003",),
+            pattern=((1, 0),),
+            current_step="DS1000",
+            completion_flag="C1004",
+        ),
+        11 + 1 + 1,
+    ),
     # A time and event drum with short addresses.
     "time_event_drum_short": (
         Drum(
@@ -814,8 +865,7 @@ UNMEASURED_DRUMS = {
             accumulator="TD1",
             completion_flag="C20",
         ),
-        11 + 2 + 1,
-        0,
+        11 + 2,
     ),
     # A time drum with register presets, outputs of 4 digits and short addresses.
     "time_drum_register_presets": (
@@ -829,37 +879,60 @@ UNMEASURED_DRUMS = {
             accumulator="TD4",
             completion_flag="C208",
         ),
-        11 + 2 + 1,
-        2,
-    ),
-    # A time drum with addresses of 3 and 2 digits.
-    "time_drum_mid_addresses": (
-        Drum(
-            "time_drum",
-            outputs=("C206", "C207"),
-            presets=("1000", "1000"),
-            unit="Tms",
-            pattern=((1, 0), (0, 1)),
-            current_step="DS500",
-            accumulator="TD50",
-            completion_flag="C500",
-        ),
-        11 + 2 + 1,
-        0,
+        11 + 2,
     ),
 }
 
 
 @pytest.mark.parametrize("form", sorted(UNMEASURED_DRUMS))
-def test_an_unmeasured_drum_counts_high(form: str) -> None:
-    drum, rule, registers = UNMEASURED_DRUMS[form]
+def test_an_unmeasured_drum_counts_by_the_rule(form: str) -> None:
+    drum, cost = UNMEASURED_DRUMS[form]
     rungs = _circuit((Contact("C182"),), Box(drum, {".reset": Contact("C188")}))
     project = Project(Program(MAIN, 1, rungs))
-    count = steps(project)
-    assert (count.total, count.unmeasured) == (3 + 2 + rule + registers + 1, (drum.kind,))
-    assert at_most(project) >= count.total
+    assert steps(project) == StepCount(3 + 2 + cost, {MAIN: 3 + 2 + cost}, (drum.kind,))
+    assert at_most(project) >= 3 + 2 + cost
 
 
-def test_an_undecoded_marker_counts_high_and_is_named() -> None:
+def test_a_drum_with_middle_addresses_is_short() -> None:
+    # A current step of 3 digits and a completion flag of 3 digits, as CLICK measured short.
+    rungs = _circuit((Contact("C182"),), Box(_event_drum("DS500"), {".reset": Contact("C188")}))
+    assert steps(Project(Program(MAIN, 1, rungs))) == StepCount(19, {MAIN: 19}, ())
+
+
+def test_a_time_drum_with_a_two_digit_accumulator_is_measured() -> None:
+    # The probe's R55 is a short time drum with an accumulator of 2 digits.
+    drum = Drum(
+        "time_drum",
+        outputs=("C206", "C207"),
+        presets=("1000", "1000"),
+        unit="Tms",
+        pattern=((1, 0), (0, 1)),
+        current_step="DS500",
+        accumulator="TD50",
+        completion_flag="C500",
+    )
+    rungs = _circuit((Contact("C182"),), Box(drum, {".reset": Contact("C188")}))
+    assert steps(Project(Program(MAIN, 1, rungs))) == StepCount(18, {MAIN: 18}, ())
+
+
+@pytest.mark.parametrize(
+    ("box", "name"),
+    [
+        (Email(), "email"),
+        (Home(), "home"),
+        (PositionMove(), "position"),
+        (VelocityMove(), "velocity"),
+    ],
+)
+def test_a_kind_that_click_never_measured_counts_a_guess_and_is_named(
+    box: object, name: str
+) -> None:
+    rung = Rung([[_x(1)] + ["-"] * 30], [box], None)
+    count = steps(Project(Program(MAIN, 1, [rung])))
+    assert count.unmeasured == (name,)
+    assert count.total == 3 + 1 + GUESSED_COST + _field_steps(box)
+
+
+def test_an_undecoded_marker_counts_a_guess_and_is_named() -> None:
     marker = marker_rung(Undecoded("why", 0))
     assert steps(Project(Program(MAIN, 1, [marker]))).unmeasured == ("undecoded",)

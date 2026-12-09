@@ -93,9 +93,8 @@ class Finding:
         finding there.  A larger project that contains such a shape is not captured.  A
         ``"nested-call"`` finding has no CLICK id.
 
-        A ``"too-many-steps"`` finding is captured, with ``GUI-039``, when
-        :func:`~laddercodec.steps` has a measured cost for every instruction of the project,
-        and the project has no Syntax Check error.  Otherwise it has no CLICK id.
+        A ``"too-many-steps"`` finding is captured, with ``GUI-039``, when the project has
+        no Syntax Check error.  Otherwise it has no CLICK id.
 
         These findings are provisional.  Their codes may be renamed or dropped once CLICK's
         response to those shapes is captured.  An ``"undecoded-rung"`` finding is not
@@ -124,10 +123,11 @@ class Finding:
         ``"comment-too-long"`` finding ends by saying how many bytes to cut from the comment.
         A program finding, such as ``"for-without-next"``, gives its CLICK id, or says that
         CLICK's response is not captured.  A ``"nested-call"`` finding says that it has no
-        CLICK id.  It then ends with what to change.  A ``"too-many-steps"`` finding gives
-        its CLICK id, or says that its count is an estimate.  It then names what has no
-        measured cost, or says that CLICK shows the box only after a Syntax
-        Check with no errors.  It then says how many steps to remove.
+        CLICK id.  It then ends with what to change.  A ``"too-many-steps"`` finding says
+        "about" before its count when ``steps()`` names an item in ``unmeasured``, or when
+        the project has a Syntax Check error.  It gives its CLICK id, or
+        says that CLICK shows the box only after a Syntax Check with no errors.  It then
+        says how many steps to remove.
     program:
         The ``Program.name`` of the program that holds the rung, such as ``"Main Program"``.
         It is ``None`` when ``check()`` was given rungs.
@@ -325,11 +325,11 @@ def _is_syntax_error(finding: Finding) -> bool:
 def _too_many_steps(project: Project, has_error: bool) -> list[Finding]:
     """Return the ``"too-many-steps"`` finding of *project*, or no finding.
 
-    The finding is captured, with CLICK's id GUI-039, when ``steps()`` has a measured cost for
-    every instruction of the project, and *has_error* is false.  CLICK shows that box when
-    Program Size is above 8,000, after a Syntax Check with no errors.  When a cost is not
-    measured, or the project has a Syntax Check error, the finding is not captured.
-    ``steps()`` gives the same count before and after you fix the error.
+    CLICK shows the box GUI-039 when Program Size is above 8,000, after a Syntax Check with
+    no errors.  The finding is captured, with that id, when *has_error* is false.  That holds
+    whether or not ``steps()`` names an item that CLICK did not measure.  When the project
+    has a Syntax Check error, the finding is not captured.  ``steps()`` gives the same count
+    before and after you fix the error.
     """
     # The layout of each rung takes most of the time of a count, and at_most() lays out none.
     if at_most(project) <= STEP_LIMIT:
@@ -338,23 +338,18 @@ def _too_many_steps(project: Project, has_error: bool) -> list[Finding]:
     if count.total <= STEP_LIMIT:
         return []
     then = f"Remove rungs or instructions worth at least {count.total - STEP_LIMIT:,} steps."
-    if count.unmeasured or has_error:
-        why = []
-        if has_error:
-            why.append("CLICK shows this only after a Syntax Check with no errors")
-        if count.unmeasured:
-            names = ", ".join(count.unmeasured)
-            why.append(f"these have no measured cost: {names}")
+    about = "about " if count.unmeasured or has_error else ""
+    needs = (
+        f"the project needs {about}{count.total:,} steps, and CLICK holds at most {STEP_LIMIT:,}"
+    )
+    if has_error:
         message = (
-            f"the project needs about {count.total:,} steps, and CLICK holds at most "
-            f"{STEP_LIMIT:,} (an estimate: {'; '.join(why)}). {then}"
+            f"{needs} (an estimate: CLICK shows this only after a Syntax Check with no "
+            f"errors). {then}"
         )
         click_id = None
     else:
-        message = (
-            f"the project needs {count.total:,} steps, and CLICK holds at most "
-            f"{STEP_LIMIT:,} (CLICK: GUI-039). {then}"
-        )
+        message = f"{needs} (CLICK: GUI-039). {then}"
         click_id = "GUI-039"
     rung = len(project.main.rungs)
     program = project.main.name
