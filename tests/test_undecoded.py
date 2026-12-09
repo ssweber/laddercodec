@@ -709,7 +709,7 @@ def test_write_csv_still_raises_for_a_shape_it_cannot_write(tmp_path: Path) -> N
 def test_write_csv_still_raises_when_the_round_trip_check_fails(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    def fail(rung, rows, *, exact=False):
+    def fail(rung, rows, *, exact=False, settled=False):
         raise CsvWriteError("round-trip validation failed")
 
     monkeypatch.setattr(writer_module, "_validate_roundtrip", fail)

@@ -13,6 +13,10 @@
 - `read_csv`, `read_bundle` and `RawInstruction.from_csv_token()` now raise `CsvReadError` with code `invalid-token` for a `raw(...)` or `undecoded(...)` token that does not follow its syntax, such as `raw(Foo,zz)`. `RawInstruction.from_csv_token()` raises the same for a token that is not a `raw(...)` call, such as `hello` or `out(Y1)`, unless `read_csv` refuses that token. 0.10.0 raised `FieldError` with the same code and message, no `field`, and a `reason` of `form` or `range`. The new error's `reason` is `None`. Catch `CsvReadError`, or catch `LaddercodecError` and match its `code`.
 - `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now refuse a token whose type marker is not the class's, such as `raw(Home,0x9999,...)`, or that holds a field the class does not write. A `rows=` or `sub=` that is not a whole number in range now raises `FieldError` with code `invalid-raw`, which names `RawInstruction.rows` or `RawInstruction.sub`. A height other than the box's, such as `rows=2,sub=2` on a Home, raises `CsvReadError` with code `invalid-token`. 0.10.0 did not check the type marker or the fields, and it raised `FieldError` with code `invalid-token` and no field for both kinds of `rows=` and `sub=` refusal.
 
+### Changed
+
+- `csv_rows`, `write_csv` and `write_bundle` now take about a third less time for a rung that is already in CLICK's layout, such as a rung from `lay_out()` or `read_csv`. The rows that they write, and the errors and warnings that they raise, stay the same.
+
 ### Fixed
 
 - `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
