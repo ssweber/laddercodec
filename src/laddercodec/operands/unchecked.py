@@ -352,6 +352,8 @@ def refusals(inst: object) -> tuple[FieldError, ...]:
     first, because those are built first. The refusals of *inst* itself follow, in the
     order of each error's ``errors``.
     """
+    if isinstance(inst, str):
+        return ()  # a wire or a blank cell holds no refusal
     return tuple(error for holder in _holders(inst) for error in holder._refusal.errors)
 
 
