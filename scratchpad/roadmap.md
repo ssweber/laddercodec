@@ -61,8 +61,9 @@ reads as two plain sentences.
 constructors now refuse values that their CSV text or blob would drop. pyrung migrates onto laddercodec after
 this release. Tell pyrung two things:
 - `steps()` and `check()`'s `too-many-steps` replace its own `click/ladder/steps.py`.
-- Send/Receive, Drum, Copy and RawInstruction now refuse at construction values that `write_csv` used to refuse
-  with `CsvWriteError`.
+- Send, Receive, Drum and Copy now refuse at construction values that `write_csv` used to refuse with
+  `CsvWriteError`. `RawInstruction` now refuses a `class_name` or `part_count` that its blob does not hold, and a
+  blob shorter than 11 bytes.
 
 **After 0.11.0.** The follow-ups in item 1, the step estimate's open questions and Later.
 
@@ -92,26 +93,34 @@ rule-description API (`field_rules(Copy)["source"]`) is not built.
 - **Pin rows that don't match the box.** A rung whose pin rows disagree with its box's flags fails only when it
   is written.
 - **A raw instruction with `rows=None`.** It reads back as the typed instruction.
-- **Math `mode=` and Copy `convert=`.** Decide whether each blank or unknown value is a field error or a token
-  error.
+- **Copy `convert=`.** Decide whether a blank or unknown value is a field error or a token error, as was
+  ruled for Math `mode=`.
+- **The step field in the docs.** `docs/internals/binary-format.md` calls the u16 after an instruction's type
+  code opaque. It holds the instruction's step address, counted across the project, and each program opens
+  with a 1-step header. Syntax Check writes it, up to the first End or Return that always runs. After a failed
+  check, it stays 0. Document it.
 
 ## The step estimate's open questions (CLICK, Sam)
 
 `steps()` counts a form exactly only when it matches a case that CLICK v4 measured. Each other form counts high,
-and `StepCount.unmeasured` names it. The 193 measured cases are fixtures in
-`tests/fixtures/program_check/steps/program_size/`. CLICK's answers, with the step field of each instruction,
-are in `../clicknick-wt/buildbot/jobs/math-steps-1209/RESULTS.md`.
+and `StepCount.unmeasured` names it. The measured cases are fixtures in `tests/fixtures/program_check/`:
+`steps/program_size/`, `steps/q9n307`, `steps/q9n308` and the `click/` cases with a Program Size. CLICK's
+answers, with the step field of each instruction, are a results file in the sibling ClickNick work folder,
+`../clicknick-wt/buildbot/jobs/math-steps-1209/RESULTS.md`.
 
-- **Contact banks (Sam, then CLICK).** Contacts were measured on X and C only. A Y, T, CT, SC or SD contact
-  counts as unmeasured, so a real project rarely gets GUI-039 on its finding. One runner round, a contact rung for
-  each bank, would settle it. Sam decides whether a contact's digit count can be free.
-- **The long-address drum.** A drum costs 1 more when its step, accumulator and flag addresses are long. In
-  every measured drum those three were long together. A case with one of them long would show which one counts.
-- **Break and Continue** were measured only as a pair, at 2. Each counts 1.
+- **Contact banks (Sam, then CLICK).** Bit contacts were measured on X and C only. A Y, T, CT, SC or SD contact
+  counts as unmeasured, so `check()` rarely gives `too-many-steps` its GUI-039 id on a real project. One runner
+  round, a contact rung for each bank, would settle it. Sam decides whether a contact's cost can be taken as
+  independent of its address digits.
+- **The long-address drum.** A drum costs 1 more when its step has 4 or more digits, its accumulator 3 or more,
+  or its flag 4 or more. In every measured drum those three were long together. A case with one of them long
+  would show which one counts.
+- **Break and Continue** were measured only as a pair, at 2, outside a loop. Each counts 1 there. Inside a For
+  loop, where one normally sits, each counts high and is named in `unmeasured`.
 - **Not measured at all:** Email, Home, Position, Velocity, a Math typed with leading zeros, a NOP beside other
   logic, a Copy of text other than 1 or 3 characters, and a `$hh` code. Each counts high.
-- **The tumbler programs** were last checked in CLICK v3.92. Their step addresses disagree with v4 on some Math
-  formulas, so they are not v4 truth.
+- **The tumbler programs** (`tests/fixtures/tumbler/`) were last checked in CLICK v3.92, Sam said on
+  2026-12-09. Their step addresses disagree with v4 on some Math formulas, so they are not v4 truth.
 
 ## 2. Field rules tightened to the CLICK grids (CLICK)
 
@@ -701,9 +710,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
   reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
   and OR.
-- **Email, Home, Position and Velocity readers:** each has a `from_csv_token` that no CSV token reaches,
-  because their registry SPECs have no CSV names. Check whether these readers are dead code, and delete them
-  or wire them.
+- **Email, Home, Position and Velocity readers:** each `from_csv_token` reads a `raw(...)` token of its class.
+  Check whether `read_csv` reaches them, or only a direct call does, and delete or wire what is dead.
 - **SCR blob dataclass** (Sam's idea):
   - One frozen dataclass per instruction class: its ordered tags, defaults, array sizes and func code.
   - SCR decode lays the sparse tags that it stores over that dataclass to build the full blob. An unknown
