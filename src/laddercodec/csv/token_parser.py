@@ -25,6 +25,15 @@ from .ast import (
     VerticalPassThroughWire,
 )
 
+#: The node of each blank or wire cell.  The nodes are frozen and hold no field, so every
+#: cell of a kind shares one.
+_WIRE_NODES: dict[str, ConditionCellNode] = {
+    "": BlankCondition(),
+    "-": HorizontalWire(),
+    "T": JunctionDownWire(),
+    "|": VerticalPassThroughWire(),
+}
+
 _EDGE_RE = re.compile(r"^(rise|fall)\((.+)\)$")
 # DOTALL lets the arguments match a line break, because quoted text in a call may hold one,
 # such as a Copy source "A<LF>B". _call_match refuses a line break outside the quotes.
@@ -321,14 +330,9 @@ def _parse_comparison(token: str) -> ComparisonCondition | None:
 
 def parse_condition_token(token: str) -> ConditionCellNode:
     text = token.strip()
-    if text == "":
-        return BlankCondition()
-    if text == "-":
-        return HorizontalWire()
-    if text == "T":
-        return JunctionDownWire()
-    if text == "|":
-        return VerticalPassThroughWire()
+    wire = _WIRE_NODES.get(text)
+    if wire is not None:
+        return wire
 
     # A T: or |: prefix, as in T:X001 or |:rise(X002), means a wire also runs down from the cell.
     wire_down = False

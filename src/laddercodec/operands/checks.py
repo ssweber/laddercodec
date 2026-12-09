@@ -40,6 +40,7 @@ from .address import (
     ADDRESS_BANKS,
     Address,
     Example,
+    _address_parts,
     check_address,
     example_address,
     normalize_fields,
@@ -796,7 +797,10 @@ def bank_of(
     """
     if not isinstance(value, str):
         return None
-    if not pointer and split_pointer(value) is not None:
+    if split_pointer(value) is None:
+        if _address_parts(value) is None:
+            return None  # check_address refuses text that is not spelled as an address
+    elif not pointer:
         return None
     try:
         return check_operand(value, field, pointer=pointer, pointer_banks=pointer_banks).bank
@@ -1039,6 +1043,8 @@ class Refusals:
 
     def refused(self, *attrs: str) -> bool:
         """Whether any of ``attrs`` was refused, or an item of it, or the list it is in."""
+        if not self._errors:
+            return False  # nothing is refused yet, so skip building the field names
         return self._names_refused(tuple(self.field(attr) for attr in attrs))
 
     def _names_refused(self, fields: tuple[str, ...], kept: int | None = None) -> bool:

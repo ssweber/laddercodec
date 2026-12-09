@@ -527,18 +527,35 @@ def _comment_too_long(index: int, rung: Rung) -> list[Finding]:
     return [Finding(index, Code.COMMENT_TOO_LONG, None, False, None, None, message)]
 
 
+def check_rung(rung: Rung) -> tuple[list[Finding], tuple[Network, Circuits] | None]:
+    """Return ``check(rung)`` for one rung, with the network and circuits it read.
+
+    The network is ``network(cells, rung.instructions, raw_pins=True)``.  For a marker rung,
+    which gets no layout finding, the pair is None.  The caller must not change the network
+    or the circuits.
+    """
+    _check_shape(rung.conditions, rung.instructions)
+    return _rung_findings(0, rung)
+
+
 def _check_rung(index: int, rung: Rung) -> list[Finding]:
+    return _rung_findings(index, rung)[0]
+
+
+def _rung_findings(index: int, rung: Rung) -> tuple[list[Finding], tuple[Network, Circuits] | None]:
     undecoded = _undecoded(index, rung)
     if _is_marker_rung(rung):
-        return undecoded
+        return undecoded, None
     whole = _too_tall(index, rung) + _comment_too_long(index, rung)
-    return undecoded + whole + _layout_findings(index, rung)
-
-
-def _layout_findings(index: int, rung: Rung) -> list[Finding]:
     cells = [[cell_of(t) for t in row] for row in rung.conditions]
     net = network(cells, rung.instructions, raw_pins=True)
     c = circuits(net)
+    return undecoded + whole + _layout_findings(index, rung, cells, net, c), (net, c)
+
+
+def _layout_findings(
+    index: int, rung: Rung, cells: list[list[GridCell]], net: Network, c: Circuits
+) -> list[Finding]:
     if nothing_to_lay_out(net, c.main):
         return []
     rail = net.rail

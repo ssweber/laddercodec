@@ -41,17 +41,28 @@ class GridCell:
     down: bool
 
 
+_BLANK = GridCell(None, False, False)
+#: The cell of each wire token.  Most cells of a grid are wires or blanks, so ``cell_of``
+#: returns one of these shared cells for them.
+_WIRE_CELLS = {
+    "-": GridCell(None, True, False),
+    "T": GridCell(None, True, True),
+    "|": GridCell(None, False, True),
+}
+
+
 def cell_of(token: object) -> GridCell:
     """Return the grid cell that a decoded or CSV-read condition token stands for.
 
     The cell of a ``Tee`` holds the contact inside it, with its down flag set.
     """
+    if isinstance(token, str):
+        return _WIRE_CELLS.get(token, _BLANK)
     if isinstance(token, Tee):
         return GridCell(token.contact, True, True)
     if isinstance(token, (Condition, UnknownCondition)):
         return GridCell(token, True, False)
-    text = str(token)
-    return GridCell(None, text in ("-", "T"), text in ("T", "|"))
+    return _WIRE_CELLS.get(str(token), _BLANK)
 
 
 @dataclass(frozen=True)
@@ -120,20 +131,26 @@ class Network:
 
 
 class _UnionFind:
+    """Sets of joined grid points.  A point that is not in ``parent`` is the root of its set."""
+
     def __init__(self) -> None:
         self.parent: dict[object, object] = {}
 
     def find(self, a: object) -> object:
-        self.parent.setdefault(a, a)
-        while self.parent[a] != a:
-            self.parent[a] = self.parent[self.parent[a]]
-            a = self.parent[a]
+        parent = self.parent
+        while a in parent:
+            up = parent[a]
+            if up in parent:
+                parent[a] = parent[up]  # path halving keeps the chains short
+            a = parent[a]
         return a
 
     def union(self, a: object, b: object) -> None:
         ra, rb = self.find(a), self.find(b)
         if ra != rb:
-            self.parent[ra] = rb
+            # network() joins each point to the next one right or down, so *b* is often a
+            # point on its own.  Putting it under *a*'s root keeps the chains short.
+            self.parent[rb] = ra
 
 
 def boxes_of(instructions: Sequence[object], rows: int, *, raw_pins: bool = False) -> list[BoxNode]:

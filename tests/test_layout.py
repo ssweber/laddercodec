@@ -316,8 +316,8 @@ def test_circuit_catches_a_contact_drawn_twice(
     drawn = _shift_with_two_pins(tmp_path)
     real = layout_mod.trees
 
-    def doubled(net):
-        found = real(net)
+    def doubled(net, c=None):
+        found = real(net, c)
         for tree in found:
             clock, reset = sorted(tree.pins, key=lambda i: net.sinks[i].slot)
             series = tree.pins[clock].series + ([] if lose else tree.pins[reset].series)

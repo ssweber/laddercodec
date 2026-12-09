@@ -552,22 +552,26 @@ def _finalize_active_block(
         return rows, afs, []
 
 
+#: The token of each blank or wire node.  Most cells of a row are blank or wire.
+_WIRE_TOKENS: dict[type, str] = {
+    BlankCondition: "",
+    HorizontalWire: "-",
+    JunctionDownWire: "T",
+    VerticalPassThroughWire: "|",
+}
+
+
 def condition_node_to_token(node: object) -> ConditionToken:
     """Convert a parsed condition AST node to an encode-ready token.
 
     A contact read with a ``T:`` or ``|:`` prefix becomes a ``Tee`` around the contact.
     """
+    wire = _WIRE_TOKENS.get(type(node))
+    if wire is not None:
+        return cast(ConditionToken, wire)
     if isinstance(node, (ContactCondition, EdgeCondition, ComparisonCondition)):
         contact = _contact_of(node)
         return Tee(contact) if node.wire_down else contact
-    if isinstance(node, BlankCondition):
-        return ""
-    if isinstance(node, HorizontalWire):
-        return "-"
-    if isinstance(node, JunctionDownWire):
-        return "T"
-    if isinstance(node, VerticalPassThroughWire):
-        return "|"
     if isinstance(node, GenericCondition):
         if re.fullmatch(r"[A-Za-z]{1,3}\d{1,5}", node.raw):
             check_address(node.raw, "Contact.operand")  # an address with digits not in 0-9
