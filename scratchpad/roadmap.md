@@ -678,17 +678,14 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **`replace(inst, ..., allow=codes)` (Sam).** It would return a changed copy of an instruction that keeps
   each refusal that `allow` lists. Today `replace` raises `TypeError` for `allow`, and a caller builds the
   copy with the constructor and `allow=`. It waits on Sam's approval of the parameter.
-- **The comment fuzz check (nothing).** `tests/ladder/test_comment_markdown.py` decides whether an underline
-  touches a word by calling the code's own `_is_alnum`. Write the rule in the test instead
-  (`ch.isalnum() or unicodedata.category(ch).startswith("M")`), so that the test does not depend on the code
-  that it checks.
 - **The `.python-version` pin.** It sets Python 3.13 for a fresh venv, because pyyaml has no wheel for
   3.15 and `make docs-build` fails without it. Delete the file when pyyaml ships a 3.15 wheel.
-- **Small cleanups.** `tests/csv/test_flag_keywords.py` has no `read_csv(unchecked=True)` case with a
-  location. `devtools/classify_dryrun.py` keeps the internal `for_limit_*` names. `compat._V4_BIT_SUM_RE`
-  lists CT, and a Math refuses CT in SUM. The docstring at `tests/test_comment_too_long.py:144` should read
-  "check() skips a comment that is not text. encode() raises for it." The module docstring at
-  `_program_check.py:25-27` has a short line to reflow.
+- **A rung comment that is not text (nothing).** `encode()` raises `AttributeError` for a comment of
+  `5`, and `TypeError` for a comment of bytes. It should raise a `LaddercodecError` with a short message.
+  `check()` skips such a comment.
+- **The `for_limit_*` names (nothing).** `devtools/classify_dryrun.py` uses `for_limit_banks` and
+  `for_limit_rule` for the For count. They follow `FOR_LIMIT_BANKS` in `instructions/forloop.py`. The
+  field is `ForLoop.count`. Rename the names in both files, or in neither.
 - **Math precedence in `scratchpad/validation/math-grammar/README.md` (nothing).** The README does not record
   CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
   reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
