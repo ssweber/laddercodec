@@ -21,6 +21,10 @@
 
 - `csv_rows`, `write_csv` and `write_bundle` now take about a third less time for a rung that is already in CLICK's layout, such as a rung from `lay_out()` or `read_csv`. The rows that they write, and the errors and warnings that they raise, stay the same.
 
+### Changed
+
+- `read_csv`, `csv_rows`, `write_csv` and `check()` take less time for each rung. `read_csv`, `csv_rows` and `write_csv` take about a quarter less time than in 0.10.0, and `check()` about a third less. Their results, errors and warnings do not change.
+
 ### Fixed
 
 - `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
