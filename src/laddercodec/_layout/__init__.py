@@ -17,6 +17,7 @@ from typing import Any, cast
 
 from ..codes import Code
 from ..encode import MAX_ROWS
+from ..instructions.raw import RawInstruction
 from ..model import Instruction, PinnedInstruction
 from ..operands.unchecked import stored_cell_rows
 from .network import GridCell, Network, cell_of, network, without_rail_nops
@@ -190,14 +191,21 @@ def canonical(rung: Any) -> list[Any] | None:
 
 def _canonical_rows(rung: Any) -> list[tuple[Any, list[int | None]]] | None:
     """Return the rungs of :func:`canonical` with the rows of :func:`as_checked`, or ``None``."""
-    from ..layout_check import check
+    from ..layout_check import check_rung
 
     allowed = (Code.LAYOUT_TOO_TALL, Code.UNWIRED_INPUT, Code.CONTACT_FEEDS_ONLY_NOP)
-    if any(f.code not in allowed for f in check(rung)):
+    findings, checked = check_rung(rung)
+    if any(f.code not in allowed for f in findings):
         return None
     try:
-        net = network_of_rung(rung)
-        found = trees(net)
+        if checked is None or any(isinstance(t, RawInstruction) for t in rung.instructions):
+            # check() gives a raw box an input on each of its parts, and the layout does not.
+            net, c = network_of_rung(rung), None
+        else:
+            # With no raw box, check()'s network is the one that network_of_rung() builds.
+            net = without_rail_nops(checked[0])
+            c = checked[1] if net is checked[0] else None
+        found = trees(net, c)
         return _render_rows(rung, net, found) if found else None
     except LayoutError:
         return None

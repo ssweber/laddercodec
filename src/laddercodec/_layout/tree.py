@@ -290,15 +290,16 @@ def nothing_to_lay_out(net: Network, main: list[int]) -> bool:
     )
 
 
-def trees(net: Network) -> list[RungTree]:
+def trees(net: Network, c: Circuits | None = None) -> list[RungTree]:
     """Return the rung's series-parallel trees, one for each CLICK rung it splits into.
 
-    Raises LayoutError for a shape CLICK refuses (C0001, C0202).  It also raises it for a
-    shape this layout does not handle, such as a contact on the circuits of two box inputs
-    where one of them is a pin.
+    ``c`` is ``circuits(net)``, if the caller has it already.  Raises LayoutError for a shape
+    CLICK refuses (C0001, C0202).  It also raises it for a shape this layout does not
+    handle, such as a contact on the circuits of two box inputs where one of them is a pin.
     """
     rail = net.rail
-    c = circuits(net)
+    if c is None:
+        c = circuits(net)
     for e in net.edges:
         if e.src not in c.fwd:
             raise LayoutError(
