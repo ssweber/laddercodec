@@ -79,30 +79,33 @@ asks Sam about this again. The PLC's IP address and Sam's work programs still st
 pyrung learns what a field takes by building the object and reading the error. That is on `main`. A
 rule-description API (`field_rules(Copy)["source"]`) is not built.
 
-- **The rules for a blank argument.** A blank argument of an AF token reads as its field `missing`. That covers
-  a blank `unit=`, Math `mode=`, drum list, Modbus `target=` and search expression. An absent keyword stays a
-  `CsvReadError` (ruled). So does a Math `mode=` that is neither `decimal` nor `hex` (ruled). Every blank in a
-  token is tried in the same form (ruled). The blanks that are still a syntax error are on the shelf.
-- **Token-syntax class split.** A `raw(...)` or `undecoded(...)` token's syntax error is a `CsvReadError`.
-  Check whether any other token-syntax error is still a `FieldError` with no field.
 - **A drum's jump step with the jump off (CLICK).** The constructor refuses a jump step that isn't blank while
   the jump is off. No capture shows whether CLICK keeps one. If it does, the CSV needs a form that holds it.
 - **Pin rows that don't match the box.** A rung whose pin rows disagree with its box's flags fails only when it
   is written.
-- **A raw instruction with `rows=None`.** It reads back as the typed instruction.
+- **A raw instruction with `rows=None`.** A `RawInstruction` with `rows=None`, whose blob parses as a typed
+  class, takes that class's height. `decode(encode(...))` then returns the typed instruction. Decide whether
+  that is right, or whether a raw box should stay raw.
 - **Copy `convert=`.** Decide whether a blank or unknown value is a field error or a token error, as was
   ruled for Math `mode=`.
-- **The step field in the docs.** `docs/internals/binary-format.md` calls the u16 after an instruction's type
-  code opaque. In compare contacts, Copy, Math, Call, timers, Out, Return and End it holds a step address, and
-  a plain contact's reads 0. Syntax Check writes it, up to the first End or Return that always runs. After a
-  failed check, it stays 0. Check whether the address counts across the project and whether each program opens
-  with a 1-step header, then document it.
+- **A real typed with a lowercase `e` (nothing).** CLICK saves it by the rule for a real typed without an `E`.
+  `operands/math_real.py` still calls CLICK's form for it unknown, in its module docstring and in
+  `MathReal.saves`. `MathReal.saves` returns two texts for it. Make it return the one text, so that the refusal
+  of `1.2345e-04` names `0.000123`. That closes the first sentence of the Shelved item "Math real form, the open
+  parts".
+- **The step field in the docs.** `docs/internals/binary-format.md` ("Clipboard vs SCR framing") calls the u16
+  in the third and fourth bytes after an SCR blob's type code opaque. In compare contacts, Copy, Math, Call,
+  timers, Out, Return and End it holds a step address, and a plain contact's reads 0. Syntax Check writes
+  it, up to the first End or Return that always runs. After a failed check, it stays 0. Check whether the
+  address counts across the project and whether each program opens with a 1-step header, then document it.
 
 ## The step estimate's open questions (CLICK, Sam)
 
 `steps()` counts each form by the rule that CLICK v4's measurements show, with no padding (Sam, 2026-12-09).
-`StepCount.unmeasured` names the guesses and the forms that reach past the data. The measured cases are fixtures in `tests/fixtures/program_check/`:
-`steps/program_size/`, `steps/q9n307`, `steps/q9n308` and the `click/` cases with a Program Size. CLICK's
+`StepCount.unmeasured` names the guesses and the forms that reach past the data. It does not name a contact
+outside X and C, or a number constant longer than measured. The measured cases are fixtures in
+`tests/fixtures/program_check/`: `steps/program_size/`, `steps/probe/` (CLICK's count for one project, whole and
+after each deletion), `steps/q9n307`, `steps/q9n308` and the `click/` cases with a Program Size. CLICK's
 answers, with the step field of each instruction, are a results file in the sibling ClickNick work folder,
 `../clicknick-wt/buildbot/jobs/math-steps-1209/RESULTS.md`.
 
@@ -118,9 +121,11 @@ answers, with the step field of each instruction, are a results file in the sibl
   would show which one counts.
 - **Break and Continue** were measured only as a pair, at 2, outside a loop. Each counts 1 there. Inside a For
   loop, where one normally sits, each counts 1 and is named in `unmeasured`.
-- **Guesses:** Email, Home, Position and Velocity (8, plus 1 for every 2 field characters), a raw or undecoded
-  instruction (8), an unknown condition (3) and a NOP beside other logic (0). A Math typed with leading zeros
-  counts the text CLICK saved, a rule applied past the data.
+- **Guesses:** Email, Home, Position and Velocity (8, plus 1 for every 2 characters of each field), a raw or
+  undecoded instruction (8), an unknown condition (3), a NOP beside other logic (0), and the OR blocks of a
+  laid-out rung that has no series-parallel tree (1 for each contact after the first).
+- **Rules applied past the data:** a Math typed with leading zeros counts the text that CLICK saved. An OR shape
+  or an output shape outside the measured ones counts by its rule. A pin row with no contact counts 1.
 - **The tumbler programs** (`tests/fixtures/tumbler/`) were last checked in CLICK v3.92, Sam said on
   2026-12-09. For four of their Math formulas, the step addresses differ from what CLICK v4 measured for the same
   formulas (`RESULTS.md`, Round 11, X1, X2, X4 and X5). So they are not v4 truth.
@@ -143,25 +148,10 @@ written from the 17 sampled rows in `ssweber.github.io/plan/rule-decisions.md`.
   `DISAGREEMENTS`, grouped by what is to be done. A new grid is new work for the runner. Tighten a field's rule
   when its answers arrive.
 
-## 3. Canonical constants (CLICK)
-
-Addresses are written canonical everywhere, and tested. Math and a single Copy source are written as CLICK
-stores them. A Math real that CLICK would save as another value is refused, and the refusal names CLICK's form
-(Settled).
-
-Modbus hex addresses are already canonical.
-
 ## Open CLICK questions (CLICK)
 
 Each is a dialog check or a capture. Until CLICK answers, the code keeps the behaviour named.
 
-- **Math real form:** This item records the rule, and nothing in it is open. CLICK's Math saves a real in
-  positional form for an exponent from -4 to 6, and in exponent form otherwise. Typed without an `E`, a real
-  keeps 6 digits after the point (`0.00012345` is saved as `0.000123`, `12345678.9` as `1.234568E+07`). Typed
-  with an `E`, it keeps 7 significant digits (`1.2345E-04` as `0.00012345`, `1.2345678E+15` as `1.234568E+15`).
-  The rules refuse each real that CLICK saves as another value and name the saved text. A real typed with a
-  lowercase `e` follows the rule for a real typed without an `E`: CLICK saves `1.2345e-04` as `0.000123` and
-  `1.2345678e15` as `1.234568E+15`. The rules refuse both.
 - **Captures for motion and Email:** native Home, Velocity and Position, one per mode, and an Email with To,
   Cc, Bcc, Subject and both body modes filled, each field a distinct value. Their field maps are inferred and
   stay `raw(...)`. Include an Email with an address in its message, an ON/OFF message, a dynamic subject and a
@@ -177,68 +167,58 @@ Each is a dialog check or a capture. Until CLICK answers, the code keeps the beh
   count up to 0xFE. If CLICK saves 64 to 126 characters in another form, `decode_program()` reads them wrong.
   Save a Compare whose text is 64, 126 and 127 characters long, and a Math formula of 500 characters to see
   that Math uses the same form.
-- **The program rules of `check()`.** CLICK v4.00's Syntax Check answers are in
-  `tests/fixtures/program_check/click/`. `devtools/gen_program_answers.py` builds a table of the project
-  shapes from them. A finding gets CLICK's id, with `captured` True, only when the whole project has one of
-  those shapes and CLICK reported that finding there. The shapes that CLICK has not answered are on the shelf.
-  - Done: an End in a subroutine and a Return in Main. Sam ruled on 2026-11-26 that neither is allowed there.
-    pyrung's builder refuses them, and laddercodec adds no finding and no refusal. `check()` counts neither,
-    so a program that holds one gets `missing-return` or `missing-end`. CLICK v4.00 pastes an empty rung in
-    place of such a rung. Its Syntax Check then reports C0201 or C0105 for the saved program, which no longer
-    holds the rung. f3 and f4 are among the answered cases. Their saves are answered shapes, and their
-    `program/` is a shape CLICK never checked, so it gets no CLICK id (`CHANGED_ON_PASTE`).
+## For pyrung's export (another repo)
 
-## For pyrung's export (another repo first)
-
-This comes from the ecosystem plan's item 2. It waits until pyrung's export goes through laddercodec.
-
-- A check on a whole program, approved by Sam 2026-11-16, moving from pyrung. `check()` on a `Program` or
-  a `Project` reports For/Next pairing and nesting depth, a One Shot or a Return inside a loop, and nested
-  calls. It also reports `too-many-steps` above 8,000 steps, from `steps()`. That replaces pyrung's
-  `click/ladder/steps.py`. pyrung can use the check
-  once its export goes through laddercodec, because only then does pyrung hold a laddercodec program to pass
-  in. See the Syntax Check rules item in Later.
-  - CLICK answered the two places where pyrung and laddercodec differed, and laddercodec's reading matches
-    both. CLICK reports `for-nesting-depth` (C010D) at the 4th For, not at the outermost For of the nest. It
-    reports `return-inside-loop` (C0115) at a Return and at an End inside a loop. The pyrung session changes
-    its check to match.
+pyrung's export runs `check()` on the project it writes (pyrung #196). Two parts are left. pyrung PR #201 moves
+pyrung's step count (`click/ladder/steps.py`) onto `steps()`, and merges once 0.11.0 is on PyPI. pyrung's own
+For/Next check (`click/validation/portability.py`) reports two findings at a different place from CLICK. It
+reports `CLK_FORLOOP_NESTING_DEPTH` at the outermost For of a nest. CLICK reports C010D (`for-nesting-depth`) at
+the 4th For. It reports `CLK_FORLOOP_RETURN_INSIDE` at the loop's For. CLICK reports C0115
+(`return-inside-loop`) at the Return or End inside the loop. laddercodec's `check()` matches CLICK in both. The
+pyrung session changes its check to match.
 
 ## Waits on another repo
 
-**For pyrung** (one line each; unchecked against pyrung's current source):
-- Send/Receive: `device_id` accepts 248-255 on RTU and 0 on Receive RTU. There is no `com_port` for CPU Port 3
-  or WLAN. A slave ID given as a DS address is not in the DSL, exporter, codegen or backends.
+**For pyrung:**
+- pyrung checks every instruction family through laddercodec.
 - `raw()` stays a no-op, and its status tags (once laddercodec exposes them) count as written outside the
   ladder.
-- `to_text(exponential=True)` from an integer source: refuse it or drop it.
-- The translator writes both `to_text` keys (`suppress_zero` and `exponential`). It should write only
-  `exponential` for a DF address, a DF pointer or a real constant source, which refuse `suppress_zero` now. It
-  should write only `suppress_zero` for any other source.
-- The translator writes a pointer with an offset (`DS[DS1+5]`) for a mapped block. CLICK refuses it.
-- `COMPARE_COMPATIBILITY` is never called.
-- `coil_target` allows X, T and CT. On/off-delay constants have no floor. Drum presets have no 32767 cap.
-  Counter presets have no range.
-- `search()` accepts a DINT result. CLICK needs DS.
-- The shift register has no C-bank role.
-- Math: the destination table has no hex/decimal split. It does not refuse text constants, or hex constants in
-  a decimal Math.
-- Block Copy's bank table disagrees with CLICK's rules.
-- `fill("AB", txt[1:5])` builds, and only the simulator objects. It also accepts codes 128-255, which CLICK's
-  dialog does not.
-- An End inside a subroutine is not flagged.
 - A slave ID out of range at run time: pyrung assumes an error bit and no send. Only a PLC shows what
-  happens.
+  happens. This applies only to a slave ID given as a DS tag.
+- `fill("AB", txt[1:5])` builds, and only the simulator objects. Validation and the export refuse it through
+  laddercodec.
 
 ## Stable public API (nothing; ClickNick follows)
 
-- ClickNick also imports `csv.contract.CONDITION_COLUMNS` and `csv.writer.decoded_rung_to_rows`. Either these
-  move to the top level or ClickNick stops using them.
+- Two private imports remain in ClickNick: `laddercodec.operands.unchecked.unchecked` in a test, and
+  `decode_program._parse_header` and `_walk_until_framing_error` in `devtools/click_runner.py`.
+  Either laddercodec makes them public, or ClickNick stops using them.
 - The tag-id fields of `Email`, `Home`, `PositionMove` and `VelocityMove` (`tag_60a5`, and so on) are still to
   be renamed.
 - Everything else is internal. A test pins `__all__`. Message text is not part of the API.
 
 ## Settled (don't reopen)
 
+- **Blank arguments:** a blank argument of an AF token reads as its field `missing`. An absent keyword is a
+  `CsvReadError`, and so is a Math `mode=` that is neither `decimal` nor `hex`. Every blank in a token is tried
+  in the same form. The blanks that are still a syntax error are on the shelf.
+- **Math real form:** CLICK's Math saves a real in positional form for an exponent from -4 to 6, and in
+  exponent form otherwise. Typed without an `E`, a real keeps 6 digits after the point (`0.00012345` is saved as
+  `0.000123`, `12345678.9` as `1.234568E+07`). Typed with an `E`, it keeps 7 significant digits (`1.2345E-04`
+  as `0.00012345`, `1.2345678E+15` as `1.234568E+15`). The rules refuse each real that CLICK saves as another
+  value and name the saved text. A real typed with a lowercase `e` follows the rule for a real typed without an
+  `E`: CLICK saves `1.2345e-04` as `0.000123` and `1.2345678e15` as `1.234568E+15`. The rules refuse both. The
+  refusal does not name CLICK's saved text yet (item 1).
+- **The program rules of `check()`:** CLICK v4.00's Syntax Check answers are in
+  `tests/fixtures/program_check/click/`. `devtools/gen_program_answers.py` builds a table of the project
+  shapes from them. A finding gets CLICK's id, with `captured` True, only when the whole project has one of
+  those shapes and CLICK reported that finding there. The shapes that CLICK has not answered are on the shelf.
+  Sam ruled on 2026-11-26 that an End in a subroutine and a Return in Main are not allowed. pyrung's builder
+  refuses them, and laddercodec adds no finding and no refusal. `check()` counts neither, so a program that
+  holds one gets `missing-return` or `missing-end`. CLICK v4.00 pastes an empty rung in place of such a rung.
+  Its Syntax Check then reports C0201 or C0105 for the saved program, which no longer holds the rung. In the
+  cases `click/f3` and `click/f4`, CLICK's save is an answered shape. Their `program/` is a shape that CLICK
+  never checked, so it gets no CLICK id (`CHANGED_ON_PASTE`).
 - **A real in a Math formula (Sam, 2026-12-05):** CLICK 4.00's Math dialog saved `DF1 * 3.0E+38` as
   `DF1 * 3E+38`, which is the form that laddercodec writes. CLICK's Copy dialog saved `3.0E+38`, `1.0E-20`
   and `16777220.0` as `3E+38`, `1E-20` and `1.677722E+07`. The clipboard copy `math_real_point_zero.bin`
@@ -282,7 +262,8 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 - **Canonical constants (Sam, 2026-11-16):** the encoder writes the form that CLICK's dialog stores, wherever
   that correction keeps the meaning. That includes a typed `+` and a hex Copy source's leading zeros. Where the
   correction would change what the CSV says (hex Math digits without `h`, a Copy `EH` or `1Eh`), the encoder
-  refuses the text, and the message names the fix.
+  refuses the text, and the message names the fix. Addresses are written canonical everywhere, and tested.
+  Modbus hex addresses are already canonical.
 - **Hex Math words without `h` (Sam):** CLICK reads a word of hex digits typed without `h` as a hex constant:
   `abc`, `5`, `-5`, `005`, `C0`, `DD0`, `DF0`, `1E5`, `1-2`, `RAND(5,Ah)`, and `DH0` as `D0h`. laddercodec
   keeps refusing them. A CSV says what it means, so laddercodec refuses `DH0` meaning `D0h` and `10` meaning
@@ -367,8 +348,6 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **A blank that a CSV token reads as syntax.** `pack_bits(,)`, `unpack_to_bits(,)`, `toggle(C1,on_acc=)`,
   `rise()`, `DS1==` and `~` raise a `CsvReadError` with no field. The coil parser accepts `out(C1,)`, and it reads
   `out(,oneshot=)` as an `address` refusal of `oneshot=`.
-- **A falsy Send or Receive status field.** `Send(..., sending=0)`, `sending=None` and `sending=[]` are accepted.
-  The code checks a status field only when its value is true.
 - **A large array count in `raw(...)`.** `raw(Home,0x2734,1,2237[100000000]=0)` builds one field per entry, 10^8
   in all, and can hang.
 - **Refusals that could name CLICK's save.** `fill(1E,DS1..DS2)` and `copy(E5,DS1)` are refused as addresses.
@@ -425,8 +404,6 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   number outside its bank, such as `out(C0)`?
 - **A coil range with two refusals.** `out(C1..SC1)`, `out(immediate(Y001..C2))` and `out(C1..DS0)` report OBJ-008
   or the end's OBJ-004 first, and no answer covers them. `out(Y001..X[DS1])` gets no id, and CLICK reports OBJ-005.
-- **A falsy unit.** An event drum or a toggle built with `unit=None` or `unit=0` is accepted. The annotations on
-  `Drum.unit` and `OutVariant.unit` say that it is refused with `OPTION_NOT_OFFERED`.
 - **The example in a refusal.** Helpers such as `example_address` pick the example from tables, and the
   instruction is not rebuilt with it, so the example can be one that the instruction refuses. No form that
   shows it is recorded. `_source_span` rebuilds a Send with its example.
@@ -458,7 +435,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   - In a Fill into TXT, CLICK saves `Eh` as `0.0`, and the code refuses `Eh`. CLICK has not answered
     `fill(AEh,TXT1..TXT2)`, which the code refuses with OBJ-023, or `fill(0Eh,TXT1..TXT2)`, which it refuses
     with no id. CLICK has not answered `fill(Eh,DS1..DS2)`, which the code accepts.
-- **Speed on a large project.** On a made-up project of 1,200 rungs on a busy machine, decode took 0.8 s,
+- **Speed on a large project.** These timings are from before #224-#227 and were not repeated after them. On a
+  made-up project of 1,200 rungs on a busy machine, decode took 0.8 s,
   `csv_rows` one rung at a time 1.7 s, `write_csv` 1.8 s and `read_csv` 0.9 s. 42% of the profiled time was the
   check that rebuilds each rung from its rows (`_validate_roundtrip`). Keep that check. ClickNick first removes
   its own repeated calls.
@@ -500,8 +478,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   option slot, or the lists that CLICK stores on a CPU with I/O modules. The code refuses a range with an end in
   021-036, with three exceptions.
 - **Math real form, the open parts.** The refusal of `math(1.2345e-04,DF1,mode=decimal)` says "may have more
-  digits", and could name CLICK's save, `0.000123`. Which forms CLICK cuts and which it only normalizes (`1e5`,
-  `1.`, `0.0015`) is not known.
+  digits", and could name CLICK's save, `0.000123` (item 1). Which forms CLICK cuts and which it only normalizes
+  (`1e5`, `1.`, `0.0015`) is not known.
 - **Math real stored type.** CLICK stores `1E5` as `W100000`, `1.5E+3` as `H1500`, `1234567.0` as `W1234567` and
   `1e6` as `W1000000`, and the encoder writes reals. The code stays unchanged until a branch adopts CLICK's
   forms. Whether the stored type changes what the Math computes is open. CLICK has not answered `5e5`, `2.5e6`
@@ -652,9 +630,6 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
 - **A program name that is not text.** If a subroutine's name is not text, `check()` of the Project raises
   `AttributeError` at `sub.name.casefold()` in `_program_check.py`. If Main's name is bytes, `check()` of the
   Program or the Project raises `TypeError` at `json.dumps` when it reports a finding.
-- **Copy flags without `to_text`.** `Copy("1", "DS1", suppress_zero=True)` and `exponential=True` are accepted,
-  and `to_csv` drops the flag. Outside `to_text`, the code refuses a flag in only one case: `suppress_zero=True` with a TXT
-  source.
 - **`constant_text("€")`.** It raises "above $FF", and a Fill accepts `"€"`.
 - **A Block Copy blob with tag 0x3216 set and no tag 0x1221.** It decodes with no termination code, and the
   code in 0x3216 is lost. No one knows whether CLICK writes that form.
@@ -690,8 +665,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   Sam said no on 2026-12-05. Sam decides later whether `allow=` keeps only Syntax Check findings, stays as
   it is, or applies the same limits to every instruction class.
 - **A `decode_project()` for a set of `Scr*.tmp` files (Sam).** laddercodec has no function that builds a
-  `Project` from CLICK's program files. `tests/test_program_check.py` builds one in `_scr_project()`:
-  `Scr1.tmp` is main, and each later file is a subroutine. BOB ruled on 2026-11-25 not to add a public
+  `Project` from CLICK's program files. `tests/test_program_check.py` and `tests/test_steps.py` each build one in
+  `_scr_project()`: `Scr1.tmp` is main, and each later file is a subroutine. BOB ruled on 2026-11-25 not to add a public
   function yet. Sam decides whether laddercodec adds one, and what it is called.
 - **A formula refusal's place in the CSV cell (nothing).** When `read_csv` refuses a Math formula,
   `FieldError.span` gives the place within the formula argument, without the spaces at its ends. It does not
@@ -713,15 +688,14 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
   reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
   and OR.
-- **Email, Home, Position and Velocity readers:** each `from_csv_token` reads a `raw(...)` token of its class.
-  Check whether `read_csv` reaches them, or only a direct call does, and delete or wire what is dead.
 - **SCR blob dataclass** (Sam's idea):
   - One frozen dataclass per instruction class: its ordered tags, defaults, array sizes and func code.
   - SCR decode lays the sparse tags that it stores over that dataclass to build the full blob. An unknown
     class fails loudly.
   - Proof: the native SCR and clipboard pairs (793 AF blobs, 755 conditions). Today 120 of the 793 differ.
-- The Home `11f5` flag doesn't round-trip.
-- A guard that a REFUSED entry has gone stale.
+- **The Home `11f5` flag.** `home.py`, `position.py` and `velocity.py` read tag 0x11F5 as set when its value is
+  `-1`, `1` or blank, and write `1` or `0`. So a blob that stores `-1` or a blank there is encoded again as `1`.
+  The item dates from #31 and does not say which blob failed. Whether CLICK writes such a blob is not recorded.
 - A Hypothesis property test.
 - **Home, Velocity, Position and Email status bits:** read-only `outputs` with busy, complete, success,
   error and error code (Email: sending, success, error, error code). The `raw(...)` token stays as it is.
@@ -738,4 +712,3 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   - a motion instruction that names an axis that does not exist.
 
   Decide which are worth a Finding. Sam decides which of them join the program rules.
-- **ASCII Send and Receive** are not modelled (they stay `raw`).
