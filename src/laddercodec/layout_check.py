@@ -7,7 +7,7 @@ only when its syntax check runs.  laddercodec encodes and writes these rungs as 
 CLICK can't hold such a rung.  ``check()`` also reports a rung comment that ``encode()``
 refuses as too long.  On a ``Program`` or a ``Project``, it also reports the rules of For/Next
 loops and of Calls.  On a ``Project``, it also reports a missing End or Return
-(``_program_check.py``).
+(``_program_check.py``), and a project of more than 8,000 steps (``_steps.py``).
 """
 
 from __future__ import annotations
@@ -30,6 +30,7 @@ from ._layout.tree import (
     reduce,
 )
 from ._program_check import Answer, ProgramFinding, answers, check_program, check_project
+from ._steps import STEP_LIMIT, at_most, steps
 from .codes import CLICK_IDS, Code
 from .csv.contract import CONDITION_COLUMNS, OUTPUT_COLUMN
 from .encode import COMMENT_MAX_BYTES, MAX_ROWS, _comment_bytes
@@ -55,13 +56,15 @@ class Finding:
     rung:
         Index of the rung in the checked list, or in its program's ``rungs``, from 0.  A
         ``"missing-end"`` or ``"missing-return"`` finding is at ``len(program.rungs)``, the
-        empty rung after the program's last rung.  The messages count rungs from 1.
+        empty rung after the program's last rung.  A ``"too-many-steps"`` finding is at
+        ``len(project.main.rungs)``.  The messages count rungs from 1.
     code:
         The :class:`~laddercodec.Code` that names the shape.  In the decoding guide, the
         table under "Check for rungs CLICK's syntax check rejects or redraws" gives each
         code's shape and CLICK id.
     click_id:
         CLICK's syntax check error code for the shape, or ``None`` where no code is known.
+        For ``"too-many-steps"``, it is ``GUI-039``, the id of the box that CLICK shows.
     captured:
         Whether CLICK's syntax check is known to report this shape with ``click_id``.
         ``False`` for every finding with no CLICK id.  Also ``False`` for the findings
@@ -90,6 +93,10 @@ class Finding:
         finding there.  A larger project that contains such a shape is not captured.  A
         ``"nested-call"`` finding has no CLICK id.
 
+        A ``"too-many-steps"`` finding is captured, with ``GUI-039``, when
+        :func:`~laddercodec.steps` has a measured cost for every instruction of the project,
+        and the project has no Syntax Check error.  Otherwise it has no CLICK id.
+
         These findings are provisional.  Their codes may be renamed or dropped once CLICK's
         response to those shapes is captured.  An ``"undecoded-rung"`` finding is not
         provisional.  It reports an undecoded marker, which CLICK never sees.
@@ -117,7 +124,10 @@ class Finding:
         ``"comment-too-long"`` finding ends by saying how many bytes to cut from the comment.
         A program finding, such as ``"for-without-next"``, gives its CLICK id, or says that
         CLICK's response is not captured.  A ``"nested-call"`` finding says that it has no
-        CLICK id.  It then ends with what to change.
+        CLICK id.  It then ends with what to change.  A ``"too-many-steps"`` finding gives
+        its CLICK id, or says that its count is an estimate.  It then names what has no
+        measured cost, or says that CLICK shows the box only after a Syntax
+        Check with no errors.  It then says how many steps to remove.
     program:
         The ``Program.name`` of the program that holds the rung, such as ``"Main Program"``.
         It is ``None`` when ``check()`` was given rungs.
@@ -166,6 +176,13 @@ def check(rungs: Rung | Iterable[Rung] | Program | Project) -> list[Finding]:
       alone gets neither finding.  A ``Program`` is often a few rungs cut from a larger
       program.  A ``"missing-end"`` finding on every such ``Program`` would hide its other
       findings.
+    - ``"too-many-steps"``: a ``Project`` of more than the 8,000 steps that CLICK holds, as
+      :func:`~laddercodec.steps` counts them, gets a finding.  It comes after the main
+      program's findings, at the rung after main's last rung, with no row or column.  A
+      ``Program`` alone gets none.  CLICK shows its box only after a Syntax Check with no
+      errors.  So in a ``Project`` with a Syntax Check error, the finding has no CLICK id
+      and is not captured.  A Syntax Check error is a finding whose code comes with a CLICK
+      id that starts with C, such as ``"missing-end"``, captured or not.
 
     In a ``Project``, the loops around a Call in the main program count in the subroutine
     that the Call names.  They count for its depth and for One Shot.  In that subroutine, a
@@ -260,11 +277,15 @@ def check(rungs: Rung | Iterable[Rung] | Program | Project) -> list[Finding]:
             _check_shapes(program.rungs, f"{program.name}, rung ")
         programs = check_project(rungs)
         answered = _answers(rungs, [f for _, found in programs for f in found])
-        return [
-            finding
-            for program, found in programs
-            for finding in _check_program(program, found, answered)
-        ]
+        out: list[Finding] = []
+        after_main = 0
+        for index, (program, found) in enumerate(programs):
+            out += _check_program(program, found, answered)
+            if index == 0:
+                after_main = len(out)
+        has_error = any(_is_syntax_error(f) for f in out)
+        out[after_main:after_main] = _too_many_steps(rungs, has_error)
+        return out
     if isinstance(rungs, Program):
         _check_shapes(rungs.rungs, f"{rungs.name}, rung ")
         found = check_program(rungs)
@@ -289,6 +310,59 @@ def _check_shapes(rungs: Iterable[Rung], label: str) -> None:
     """
     for index, rung in enumerate(rungs, start=1):
         _check_shape(rung.conditions, rung.instructions, f"{label}{index}")
+
+
+def _is_syntax_error(finding: Finding) -> bool:
+    """Return whether *finding* is an error of CLICK's Syntax Check.
+
+    That is a finding whose code comes with a Syntax Check id, one that starts with C, such
+    as C0201 for ``"missing-end"``.  It counts whether or not the finding is captured.
+    CLICK shows the box GUI-039 only after a Syntax Check with no such error.
+    """
+    return any(click_id.startswith("C") for click_id in CLICK_IDS.get(finding.code, ()))
+
+
+def _too_many_steps(project: Project, has_error: bool) -> list[Finding]:
+    """Return the ``"too-many-steps"`` finding of *project*, or no finding.
+
+    The finding is captured, with CLICK's id GUI-039, when ``steps()`` has a measured cost for
+    every instruction of the project, and *has_error* is false.  CLICK shows that box when
+    Program Size is above 8,000, after a Syntax Check with no errors.  When a cost is not
+    measured, or the project has a Syntax Check error, the finding is not captured.
+    ``steps()`` gives the same count before and after you fix the error.
+    """
+    # The layout of each rung takes most of the time of a count, and at_most() lays out none.
+    if at_most(project) <= STEP_LIMIT:
+        return []
+    count = steps(project)
+    if count.total <= STEP_LIMIT:
+        return []
+    then = f"Remove rungs or instructions worth at least {count.total - STEP_LIMIT:,} steps."
+    if count.unmeasured or has_error:
+        why = []
+        if has_error:
+            why.append("CLICK shows this only after a Syntax Check with no errors")
+        if count.unmeasured:
+            names = ", ".join(count.unmeasured)
+            why.append(f"these have no measured cost: {names}")
+        message = (
+            f"the project needs about {count.total:,} steps, and CLICK holds at most "
+            f"{STEP_LIMIT:,} (an estimate: {'; '.join(why)}). {then}"
+        )
+        click_id = None
+    else:
+        message = (
+            f"the project needs {count.total:,} steps, and CLICK holds at most "
+            f"{STEP_LIMIT:,} (CLICK: GUI-039). {then}"
+        )
+        click_id = "GUI-039"
+    rung = len(project.main.rungs)
+    program = project.main.name
+    return [
+        Finding(
+            rung, Code.TOO_MANY_STEPS, click_id, click_id is not None, None, None, message, program
+        )
+    ]
 
 
 def _answers(project: Project, found: list[ProgramFinding]) -> frozenset[Answer] | None:

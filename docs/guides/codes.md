@@ -177,6 +177,14 @@ Compare, Search, Out variants, Drum, Send and Receive, For, and laddercodec's ow
 | `missing-end` | A main program with no End that always runs. An End behind a contact does not count. | C0201 |
 | `missing-return` | A subroutine with no Return that always runs. A Return behind a contact does not count. | C0105 |
 
+## Project size
+
+`check()` reports this only on a `Project`, about the whole project. Its `click_id` is `GUI-039` only when `steps()` has a measured cost for each form in the project, and the project has no Syntax Check error.
+
+| Code | Meaning | CLICK id |
+|---|---|---|
+| `too-many-steps` | A project of more than the 8,000 program steps that CLICK holds. CLICK's box GUI-039 is not a Syntax Check error, and CLICK still saves the project. | GUI-039 |
+
 ## Layout
 
 These codes come from laying a rung out. `check()` reports only `layout-too-tall` of them. `lay_out()` raises a `LayoutError` with one of these codes. When `write_csv` refuses a rung because of its layout, the `__cause__` of its `CsvWriteError` can be a `LayoutError` with one of these codes. For a rung that needs more than 32 rows, `read_csv` raises a `CsvReadError` and `write_csv` raises a `CsvWriteError`, and the code of each is `layout-too-tall`.

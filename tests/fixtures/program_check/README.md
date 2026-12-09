@@ -56,7 +56,58 @@ That table gives a program finding its CLICK id. Run it after you add a case.
 | e7 | Main calls Sub1. Sub1 holds `X003 -> Return`, then `Return` |
 | e8 | `X002 -> End`, then `End`, in Main |
 
-The runner also ran the 8,000-step cases. They are not here, because `check()` does not count steps.
+`tests/test_steps.py` compares `steps()` with each case's `program_size.txt`.
+
+## steps/: past 8,000 steps
+
+ClickNick's runner pasted each case into a new CLICK v4.00 project in one paste, with a C2-03CPU and no
+PLC. Each case is N rungs of `math(DS1 + DS2 + ... + DS20,DS100,mode=decimal)` and a rung of `end()`. The
+runner then opened Local Program Information and ran Syntax Check. Each case folder holds:
+
+- `program/`: the bundle that was pasted.
+- `<case>_errors.txt`: the Syntax Check output, as CLICK printed it.
+- `program_size.txt`: the step count in CLICK's status bar at each save.
+- `q9n308_box.txt`: the text of the box that CLICK showed from Local Program Information and from Syntax
+  Check.
+
+| Case | N | Program Size | Box |
+|---|---|---|---|
+| q9n307 | 307 | 7,985 | none |
+| q9n308 | 308 | 8,011 | GUI-039 |
+
+These cases are not in `click/`, because `make program-answers` would put their rungs in the table of
+answers. `tests/test_steps.py` reads them. The `.gitattributes` keeps every file byte for byte. Do not
+edit these files.
+
+`probe/program/` is pyrung's step probe project (`devtools/click_step_probe.py` in pyrung): 59 main rungs of
+one instruction each, an End, and the subroutine `Probe_Sub`. pyrung wrote the bundle when this fixture was
+added. CLICK read the project's steps once whole, then again after each deletion of main's rungs from the
+bottom up, and then of the subroutine's rungs. `tests/test_steps.py` holds those readings.
+
+`program_size/` holds the main program of 108 cases that ClickNick's runner pasted into a new CLICK v4.00
+project, with a C2-03CPU and no PLC. Each case passed Syntax Check with no errors. `tests/test_steps.py`
+holds the Program Size that CLICK showed for each case.
+
+V1 to V62 each hold at most one rung before End. Each one measures one form: a comment, a NOP, a coil of a
+range, One Shot or Immediate, a Math operator, function, sign or bank, a form of Copy, Block Copy or Search,
+or a rung of two or three outputs. V37 is missing, because the runner can't type a Math formula.
+
+W1 to W17 each hold a drum rung with a reset row, and End. W1 to W5 are event drums of 1, 3, 4, 8 and 16
+steps, with U1's addresses. W6 to W11 are time drums, and W12 to W17 time and event drums, of 1, 2, 3, 4, 8
+and 16 steps.
+
+X1 to X17 each hold one rung before End, with a shape from a real program: a Math with constants or 4-digit
+addresses, an OR leg in pairs with and without it, a Copy, and a Reset of a range of 3. X14 pasted the same
+bytes as X15, so it has no file.
+
+| Case | Main program | Program Size |
+|---|---|---|
+| U1 | the coverage golden `event_drum__basic`: an event drum of 2 steps with a reset row | 18 |
+| U2 | `event_drum__jog`: U1 with a jog row | 19 |
+| U3 | `event_drum__jump`: U1 with a jump row | 19 |
+| U4 | `event_drum__full`: an event drum of 3 steps with reset, jump and jog rows | 21 |
+| U5 | `drum__v4`: 7 time drums and time and event drums of 2 or 3 steps | 131 |
+| U6 to U14 | `send__*` and `receive__*`: one Send or Receive, RTU or TCP, with or without each status bit | 11 |
 
 ## own/: laddercodec's own reading
 

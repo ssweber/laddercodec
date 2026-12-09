@@ -1,0 +1,2 @@
+GUI-039
+The total program size is too large. It cannot exceed 8,000 steps.
