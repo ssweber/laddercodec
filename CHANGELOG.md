@@ -4,42 +4,38 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.11.0 (2026-12-09)
+
+`steps()` estimates a project's program steps, and `check()` reports a project over CLICK's 8,000-step limit. The instruction classes refuse more values that CLICK cannot hold. `write_csv` runs three to four times faster, and `read_csv` and `check()` take about half the time or less. Some errors change class or code, so read Breaking changes before you upgrade.
 
 ### Breaking changes
 
-- `encode()` now names the rung, counted from 1, in every error that it raises for a list or other iterable of rungs, even one that holds a single rung. A row or token error starts with the rung, such as `Rung 3:`. Any other error, such as a `FieldError`, ends with it, such as `(rung 3)`. 0.10.0 named the rung only in some `EncodeError` messages, and only for two or more rungs. The error's class, `code` and `click_id` do not change. If you match message text, expect the rung in it.
-- Each instruction's `from_csv_token()` now reads a token as `read_csv` reads that cell, so the class, `code` and message of the error it raises can differ from 0.10.0. For example, `Coil.from_csv_token("out()")` now raises `AddressError` with code `blank-field`, where 0.10.0 raised `CsvReadError` with no code. Catch `LaddercodecError` and match its `code`, not a narrower class or the message.
-- `read_csv`, `read_bundle` and `RawInstruction.from_csv_token()` now raise `CsvReadError` with code `invalid-token` for a `raw(...)` or `undecoded(...)` token that does not follow its syntax, such as `raw(Foo,zz)`. `RawInstruction.from_csv_token()` raises the same for a token that is not a `raw(...)` call, such as `hello` or `out(Y1)`, unless `read_csv` refuses that token. 0.10.0 raised `FieldError` with the same code and message, no `field`, and a `reason` of `form` or `range`. The new error's `reason` is `None`. Catch `CsvReadError`, or catch `LaddercodecError` and match its `code`.
-- `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now refuse a token whose type marker is not the class's, such as `raw(Home,0x9999,...)`, or that holds a field the class does not write. A `rows=` or `sub=` that is not a whole number in range now raises `FieldError` with code `invalid-raw`, which names `RawInstruction.rows` or `RawInstruction.sub`. A height other than the box's, such as `rows=2,sub=2` on a Home, raises `CsvReadError` with code `invalid-token`. 0.10.0 did not check the type marker or the fields, and it raised `FieldError` with code `invalid-token` and no field for both kinds of `rows=` and `sub=` refusal.
-- `Send` and `Receive` now raise `AddressError` with code `not-an-address` when `sending`, `receiving`, `success`, `error` or `exception_response` is None, False, 0, or an empty list or tuple. 0.10.0 accepted these values. Its `encode()` wrote a box that decoded with other values, and its `write_csv` raised `CsvWriteError`. Pass `""` to leave a status field off.
-- `Drum` now raises `FieldError` with code `option-not-offered` in three cases that 0.10.0 accepted:
-  - an event drum whose `unit` is None or False;
-  - an event drum whose `accumulator` is an address, such as `TD1`;
-  - a drum whose `jump_enabled` is False and whose `jump_step` is not blank, such as `DS1`.
-
-  0.10.0's `write_csv` raised `CsvWriteError` for each of these, and its `read_csv` dropped the accumulator from `event_drum(...,accumulator=TD1)`. `read_csv` now raises the `FieldError`. Leave these fields blank, or set `jump_enabled` to True.
-- `Copy` now raises `FieldError` with code `option-not-offered` when `suppress_zero` or `exponential` is True and `convert` is not `"to_text"`. 0.10.0 accepted the flag and encoded the copy, and its `write_csv` raised `CsvWriteError`. Set the flag to False.
-- `RawInstruction` now raises `FieldError` with code `invalid-raw` when `class_name` or `part_count` differs from the value in the blob, or when the blob is shorter than 11 bytes. `read_csv` raises the same error for a token such as `raw(Math,<the hex of a Copy blob>)` or `raw(Math,00)`. 0.10.0 accepted these values. Its `decode(encode(...))` returned the blob's class name and part count, decoded an empty blob as a wire, and raised `EncodeError` for a blob of 1 to 10 bytes. Pass the class name and part count that the blob holds, and the whole blob.
+- `encode()` now names the rung, counted from 1, in every error that it raises for a list or other iterable of rungs, such as `Rung 3:` or `(rung 3)`. 0.10.0 named the rung only in some `EncodeError` messages, and only for two or more rungs. The class, `code` and `click_id` do not change, so only a match on message text needs the rung.
+- Each instruction's `from_csv_token()` now reads a token as `read_csv` reads that cell, so its error can differ from 0.10.0 in class, `code` and message. For example, `Coil.from_csv_token("out()")` now raises `AddressError` with code `blank-field`, where 0.10.0 raised `CsvReadError`. Catch `LaddercodecError` and match its `code`.
+- `read_csv`, `read_bundle` and `RawInstruction.from_csv_token()` now raise `CsvReadError` with code `invalid-token` for a `raw(...)` or `undecoded(...)` token that breaks its syntax, such as `raw(Foo,zz)`. `RawInstruction.from_csv_token()` raises the same for a token that is not a `raw(...)` call, such as `out(Y1)`. 0.10.0 raised `FieldError` with the same code and a `reason` of `form` or `range`, where the new error's `reason` is None. Catch `CsvReadError`, or catch `LaddercodecError` and match its `code`.
+- `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now refuse a token whose type marker or fields are not the class's, such as `raw(Home,0x9999,...)`. A `rows=` or `sub=` that is not a whole number in range raises `FieldError` with code `invalid-raw`, and one that gives a height other than the box's raises `CsvReadError` with code `invalid-token`. 0.10.0 accepted any marker and fields, and raised `FieldError` with code `invalid-token` for both errors.
+- Some instructions now raise `FieldError` for a value that 0.10.0 accepted but could not write back as given. Change the value as the list says:
+  - `Send` and `Receive`, `AddressError` with code `not-an-address`: a status field that is None, False, 0 or empty. Pass `""` to leave it off.
+  - `Drum`, code `option-not-offered`: an event drum with no `unit` or with an `accumulator`, or a `jump_step` while `jump_enabled` is False. `read_csv` raises the same error for such a token. Leave those fields blank, or set `jump_enabled` to True.
+  - `Copy`, code `option-not-offered`: `suppress_zero` or `exponential` without `convert="to_text"`. Set the flag to False.
+  - `RawInstruction`, code `invalid-raw`: a `class_name` or `part_count` that differs from the blob, or a blob shorter than 11 bytes. `read_csv` raises the same error for such a token. Pass what the blob holds.
 - `check()` on a `Project` can now return a `too-many-steps` finding where 0.10.0 returned `[]`. Filter on `code` if your code expects `[]` from a valid project.
 
 ### Added
 
-- `steps()` estimates the program steps of a `Project` or a `Program`, as CLICK's Program Size shows them. Its `StepCount` gives the total, the steps of each program, and the names of the items whose cost is a guess or a rule applied past what CLICK measured. `check()` on a `Project` now reports `too-many-steps` when the count is above `STEP_LIMIT`, 8,000, with CLICK's id `GUI-039` when the project has no Syntax Check error ([Count a project's steps](https://pyrung.com/laddercodec/guides/decoding/#count-a-projects-steps)).
-- `csv_rows` and `write_csv` now accept a `Circuit` wherever they accept a `Rung`, and write the rungs of `lay_out(circuit)`. They do not lay those rungs out a second time, so this takes about 40% less time than calling `lay_out()` and passing its rungs to them. For a circuit that `lay_out()` refuses, they raise `CsvWriteError` with the `code` and `click_id` of the `LayoutError`, and with that `LayoutError` as `__cause__`.
+- `steps()` estimates the program steps of a `Project` or a `Program`, as CLICK's Program Size shows them. Its `StepCount` gives the total, the steps of each program, and the names of the items whose cost is a guess or a rule applied past what CLICK measured. `check()` on a `Project` reports `too-many-steps` above `STEP_LIMIT`, 8,000, with CLICK's id `GUI-039` when the project has no Syntax Check error ([Count a project's steps](https://pyrung.com/laddercodec/guides/decoding/#count-a-projects-steps)).
+- `csv_rows` and `write_csv` now accept a `Circuit` wherever they accept a `Rung`, and write the rungs of `lay_out(circuit)` in about 40% less time than calling `lay_out()` yourself. For a circuit that `lay_out()` refuses, they raise `CsvWriteError` with the `code` and `click_id` of the `LayoutError`.
 
 ### Changed
 
-- `csv_rows`, `write_csv` and `write_bundle` now take between a quarter and a third of the time that 0.10.0 took for each rung. The rows that they write, and the errors and warnings that they raise, stay the same.
-- `read_csv` and `read_bundle` now take about 40% less time for each rung than in 0.10.0, and `check()` about half the time. Their results, errors and warnings stay the same.
-- Building a `CompareContact` now takes about half the time that it took in 0.10.0. It refuses the same values with the same errors.
+- `csv_rows`, `write_csv` and `write_bundle` now take a quarter to a third of 0.10.0's time for each rung. `read_csv` and `read_bundle` take about 40% less, and `check()` and building a `CompareContact` about half. Their results, errors and warnings do not change.
 
 ### Fixed
 
-- `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
-- `Copy.from_csv_token()` now reads a quoted source that holds a comma, an `=`, a parenthesis or a line break, such as `copy("A,B",TXT1)`. 0.10.0 refused these tokens, and `read_csv` read them.
+- `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range. 0.10.0 reported it as v4-only.
+- `Copy.from_csv_token()` now reads a quoted source that holds a comma, an `=`, a parenthesis or a line break, such as `copy("A,B",TXT1)`. 0.10.0 refused these tokens, though `read_csv` read them.
 - `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now read a flag stored as `0` as clear, and read the fields of a hex token such as `raw(Home,<hex>)`. 0.10.0 read such a flag as set, and returned the default box for a hex token.
-- `OutVariant` now raises `FieldError` for a toggle whose `unit` is None or False. 0.10.0 accepted it, and `encode()` then raised `KeyError` and `write_csv` raised `CsvWriteError`.
+- `OutVariant` now raises `FieldError` for a toggle whose `unit` is None or False. 0.10.0 accepted it, and then `encode()` raised `KeyError` and `write_csv` raised `CsvWriteError`.
 
 ## 0.10.0 (2026-12-06)
 
