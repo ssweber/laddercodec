@@ -21,9 +21,11 @@
   0.10.0's `write_csv` raised `CsvWriteError` for each of these, and its `read_csv` dropped the accumulator from `event_drum(...,accumulator=TD1)`. `read_csv` now raises the `FieldError`. Leave these fields blank, or set `jump_enabled` to True.
 - `Copy` now raises `FieldError` with code `option-not-offered` when `suppress_zero` or `exponential` is True and `convert` is not `"to_text"`. 0.10.0 accepted the flag and encoded the copy, and its `write_csv` raised `CsvWriteError`. Set the flag to False.
 - `RawInstruction` now raises `FieldError` with code `invalid-raw` when `class_name` or `part_count` differs from the value in the blob, or when the blob is shorter than 11 bytes. `read_csv` raises the same error for a token such as `raw(Math,<the hex of a Copy blob>)` or `raw(Math,00)`. 0.10.0 accepted these values. Its `decode(encode(...))` returned the blob's class name and part count, decoded an empty blob as a wire, and raised `EncodeError` for a blob of 1 to 10 bytes. Pass the class name and part count that the blob holds, and the whole blob.
+- `check()` on a `Project` can now return a `too-many-steps` finding where 0.10.0 returned `[]`. Filter on `code` if your code expects `[]` from a valid project.
 
 ### Added
 
+- `steps()` counts the program steps of a `Project` or a `Program`, as CLICK's Program Size shows them. Its `StepCount` gives the total, the steps of each program, and the forms that have no measured cost. `check()` on a `Project` now reports `too-many-steps` when the count is above `STEP_LIMIT`, 8,000, with CLICK's id `GUI-039` only when every cost is measured and the project has no Syntax Check error ([Count a project's steps](https://pyrung.com/laddercodec/guides/decoding/#count-a-projects-steps)).
 - `csv_rows` and `write_csv` now accept a `Circuit` wherever they accept a `Rung`, and write the rungs of `lay_out(circuit)`. They do not lay those rungs out a second time, so this takes about 40% less time than calling `lay_out()` and passing its rungs to them. For a circuit that `lay_out()` refuses, they raise `CsvWriteError` with the `code` and `click_id` of the `LayoutError`, and with that `LayoutError` as `__cause__`.
 
 ### Changed

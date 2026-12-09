@@ -622,6 +622,182 @@ main program alone has the shape of a project with no subroutines. A subroutine 
 and a rung with a cell that the CSV can't hold, are never captured.
 `nested-call` has no CLICK id.
 
+### Count a project's steps
+
+CLICK holds at most 8,000 program steps in a project. `steps()` counts them, as
+CLICK's Program Size shows them.
+
+```python
+from laddercodec import STEP_LIMIT, read_bundle, steps
+
+count = steps(read_bundle("my_program"))
+print(count.total, count.programs, count.unmeasured)
+# 31 {'Main Program': 20, 'Sub1': 11} ()
+print(count.total <= STEP_LIMIT)
+# True
+```
+
+`programs` gives the steps of each program by name, main first. You can also pass
+one `Program`. `steps()` counts a `Program` with `prog_idx` 1 as the main program,
+and any other as a subroutine.
+
+`check()` on a `Project` reports `too-many-steps` when the count is above 8,000. The
+finding is about the whole project. It comes after the main program's findings, at
+`rung` `len(project.main.rungs)`, with no `row` or `column`. Its `click_id` is
+`GUI-039`, the box that CLICK shows from Syntax Check and from Local Program
+Information. That box is not a Syntax Check error, and CLICK still saves the
+project. `check()` on a `Program` alone does not report it.
+
+CLICK shows the box only after a Syntax Check with no errors. When `check()` also
+reports a Syntax Check error, the `too-many-steps` finding has no `click_id` and
+`captured=False`. A Syntax Check error is a finding whose code comes with a CLICK id
+that starts with C, such as `missing-end` (C0201), whether or not it is captured.
+`steps()` gives the same count before and after you fix the error.
+
+`steps()` counts each rung as CLICK's syntax check lays it out. These are the costs:
+
+| part | steps |
+|---|---|
+| the main program, with the End that closes it | 3 |
+| a subroutine, with the Return that closes it | 4 |
+| a contact (NO, NC, edge, immediate) | 1 |
+| a compare contact | 3 |
+| a rung with no contact on its first row | 1 more |
+| a rung with two or more outputs | 1 more, see below |
+| a rung with no contact and no output, or only a NOP | 0 |
+| Out, Set, Reset, Toggle, Call, Return, End, Next, Break, Continue | 1 |
+| an Out, Set or Reset of a range, On Delay, Off Delay, Count Up, Count Down, Shift, For | 2 |
+| Flasher, Copy, Fill, Unpack to bits, Unpack to words | 4 |
+| a text constant of L characters in a Copy, a Fill, a compare contact or a Search | `ceil((L - 1) / 2)` more |
+| Block Copy, Pack bits, Pack words | 5 |
+| Search | 6 |
+| Send, Receive, with any status bits | 7 |
+| an event drum or a time drum | 11, and 1 for each step |
+| a time and event drum | 11, and 2 for each step |
+| Math | see below |
+
+One Shot and Immediate add nothing. Neither do a Copy's pointer or conversion, a TXT
+register as a Copy's source, a Block Copy's conversion, or a continuous Search. A Copy of a
+text constant costs 4 for 1 character and 5 for 3.
+
+A rung with two or more outputs costs 1 more, and 1 more for each output that has no
+contact on its own row. The output on the first row counts as one with no contact of
+its own.
+
+A drum's outputs cost nothing. A drum costs 1 more when its current step has 4 digits,
+its accumulator has 3 or more, or its completion flag has 4 or more, such as
+`current_step=DS1201`, `accumulator=TD101` or `completion_flag=C1401`. In each drum that
+was measured, the three were long together or short together, so `steps()` counts 1
+more when any of them is long.
+
+A comment costs nothing. The contacts of a pin row, such as a `.reset()` row, cost
+the same as any other contact. That includes a drum's jump and jog rows.
+
+An OR block is two or more legs in parallel. `steps()` reads the blocks of a rung from
+the way CLICK's syntax check joins its contacts. A leg is one contact, or contacts and
+blocks in series. Each leg after the first that holds two or more contacts or blocks in
+series costs 1 more.
+A block that comes after a contact or another block in series costs 1 more. So `X001` OR
+`X002` before an Out costs 3, and `DS3==1` then `C1217` OR `C1202` before a Copy costs
+3 + 1 + 1 + 1 + 4.
+
+These OR blocks were measured, each in a rung of one output:
+
+- two or three legs of one contact from the rail;
+- two legs of contacts in series from the rail;
+- two legs of one contact after a contact.
+
+A shape counts a run of contacts in series as one part, whatever its length.
+
+These outputs were measured: one output, two to four outputs after a contact, an output
+and then a branch of one contact to a second output, and two or three outputs each behind
+a contact of its own.
+
+CLICK stops counting a program at its first End (in main) or Return (in a
+subroutine) that always runs, as `missing-end` and `missing-return` read it. The rungs
+after it cost nothing. When that End or Return is alone on its rung, its rung costs
+nothing more than the 3 or 4 of its program. `steps()` counts a program with no such
+End or Return as if one followed its last rung. CLICK shows 0 steps for such a
+project until the error is fixed.
+
+A Math costs `3 + ceil(Q / 4) + constants`. Q adds up quarter steps:
+
+| token | quarter steps |
+|---|---|
+| each digit of a register address | 1 |
+| an X or Y address | 2 |
+| an operator (`+ - * / ^ MOD AND OR XOR`) before a constant or `PI` | 2 |
+| any other operator | 3 |
+| a sign at the start, before an address, such as the `-` of `- DS101` | 0 |
+| an integer constant of D characters, see below | D - 1 |
+| a real constant, one with `.` or `E` | 2 |
+| a parenthesis | 1 |
+| a range colon | 4 |
+| a function name or `PI` of 2 or 3 letters | 2 |
+| a function name of 4 letters | 4 |
+| a comma | 0 |
+
+These weights give CLICK's cost for each Math formula that was measured. For a colon
+and an X or Y address, two weights give it, and the table gives the larger.
+
+The bank letters of a register address cost nothing. `DS1` has 1 quarter step, `DS101`
+has 3 and `DS1000` has 4. Both ends of a range count. XD and YD count as DS does. An X
+or Y address in a SUM range has 2, so `X001` and `X101` cost the same.
+
+D is the number of characters that CLICK stores for an integer constant, without its
+`H`, `W` or `UH` prefix and its sign. `5` and `-2` have 0 quarter steps, `100` has 2,
+and `10000` has 4. CLICK stores the hex `FFFFh` as `UH65535`, so it has 4.
+
+**constants** adds `ceil(D / 4) - 1` for each real constant, where D is the number of
+characters that CLICK stores for it, without its `F` prefix. `1.25` adds 0, and
+`123456.78` adds 2.
+
+`DS101 + DS102 + DS103` has 3 + 3 + 3 + 3 + 3 = 15 quarter steps, so it costs
+`3 + ceil(15 / 4) + 0`, which is 7. `( DF1 * 1.8 ) + 32.0` has
+1 + 1 + 2 + 2 + 1 + 2 + 2 = 11, so it costs 6. `( DS7 * 10 ) + 2991` has
+1 + 1 + 2 + 1 + 1 + 2 + 3 = 11, so it costs 6.
+
+The count is exact only for the forms that CLICK measured. A form is the kind of a
+contact or an instruction, its options, and the shape of each operand. The shape of an
+address is its bank and its number of digits. The shape of a constant is its kind and
+its length, and the shape of a text is its length. So `copy(1,DS10)` and `copy(1,DS101)`
+have different forms, and CLICK measured only the first. A Math is measured when CLICK
+measured each of its tokens and its result. A rung is measured when CLICK measured the
+shape of its OR blocks and the shape of its outputs.
+
+`unmeasured` names each form that CLICK did not measure. An instruction is named by its
+CSV name, such as `math` or `copy`. A contact is `contact` or `compare`. A NOP is `NOP`,
+a condition that did not decode is `unknown condition`, and an undecoded marker is
+`undecoded`. A rung's shape is `OR shapes`, `output shapes` or `pin shapes`. When
+`unmeasured` is not empty, the count is an estimate above CLICK's. A `too-many-steps`
+finding then has no `click_id` and `captured=False`.
+
+Each form that CLICK did not measure counts high, and 1 more:
+
+- A contact or an instruction counts the larger of the rule and the largest cost that
+  CLICK measured for its kind. A Copy counts at least 5, and an Out, a Set or a Reset at
+  least 2. A Break or a Continue in a For/Next loop counts at least For's 2. CLICK
+  measured each of them only outside a loop.
+- A Copy or a Fill of a `$hh` code counts at least 8.
+- A drum counts the rule as if its addresses were long, and 1 for each preset that is a
+  register.
+- A Math counts 1 more for each token and for a result that CLICK did not measure. A sign
+  at the start that comes before anything other than an address counts as an operator.
+  For a decoded Math that keeps the text CLICK saved, such as `DS001` for `DS1`, the rule
+  is read over both texts, and the larger counts. For a formula that `steps()` can't
+  read, the rule is read over its words. That count is at least 2 more than the number
+  of words other than parentheses and commas.
+- Each OR block of a shape that CLICK did not measure counts 1 more. Each output of a
+  rung whose outputs have a shape that CLICK did not measure counts 1 more. A pin row
+  with no contact counts 2.
+- An instruction that CLICK never measured in any form, such as Email, Home, Position or
+  Velocity, counts 8, and 1 for every 2 characters of each of its fields. A NOP on a rung
+  with a contact or another output counts 8, and so do a condition that did not decode
+  and an undecoded marker.
+
+The 8 is a guess. It is above the cost that CLICK measured for each instruction other
+than a drum. An undecoded marker may stand for more steps than it is counted for.
+
 ## Round-trip identity
 
 For all supported instruction types:

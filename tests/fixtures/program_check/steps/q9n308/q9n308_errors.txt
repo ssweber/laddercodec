@@ -1,0 +1,6 @@
+--------------------Configuration: q9n308_info - Syntax Check--------------------
+Compiler version 1, 0, 4, 0
+Syntax Check...
+Main Program
+
+q9n308_info - 0 error(s), 0 warning(s)

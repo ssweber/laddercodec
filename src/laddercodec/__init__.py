@@ -10,8 +10,10 @@ lines connect in a way that CLICK's Syntax Check refuses or may refuse. It also 
 marker that stands in for a rung that laddercodec could not decode. ``lay_out()`` returns
 the rungs that CLICK's Syntax Check draws for a ``Circuit``. ``addresses()`` lists every
 address that the rungs use, so that a CLICK project can hold them before you paste.
+``steps()`` counts the program steps of a project, as CLICK's Program Size shows them.
 """
 
+from ._steps import STEP_LIMIT, StepCount, steps
 from .circuit import Box, Branch, Circuit, Parallel, Series, Term, lay_out
 from .codes import CLICK_IDS, Code
 from .compat import find_v4_only, is_v4_only
@@ -123,6 +125,9 @@ __all__ = [
     "addresses",
     "check",
     "Finding",
+    "steps",
+    "StepCount",
+    "STEP_LIMIT",
     "lay_out",
     "Circuit",
     "Branch",
