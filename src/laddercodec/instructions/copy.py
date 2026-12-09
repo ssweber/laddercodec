@@ -1701,12 +1701,13 @@ class Copy(Instruction, AllowsRefusals):
         source. ``True`` suppresses zeros and ``False`` does not. ``None`` is read as
         ``False``. A DF source or a real constant copied with ``"to_text"`` has no such
         option. For it the attribute holds ``None``, and any other value is refused. A TXT
-        source refuses ``True``.
+        source refuses ``True``. A copy whose ``convert`` is not ``"to_text"`` refuses
+        ``True``.
     exponential:
         The numbering option of a copy to text, for a DF source or a real constant:
         ``False`` for real numbering and ``True`` for exponential. Any other source has no
         such option and refuses ``True``. A copy whose ``convert`` is not ``"to_text"``
-        refuses ``True`` in either option.
+        refuses ``True``.
     termination_code:
         The termination code. Only a copy into TXT accepts one, from one of these sources:
 

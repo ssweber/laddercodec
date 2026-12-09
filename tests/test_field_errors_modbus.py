@@ -349,10 +349,10 @@ def test_raw_gives_every_refusal() -> None:
 
 def test_raw_part_count_and_rows_reasons() -> None:
     for bad, reason in ((None, Reason.FORM), (True, Reason.FORM), (-1, Reason.RANGE)):
-        (error,) = _refusals(lambda: RawInstruction("X", b"", bad))  # noqa: B023
+        (error,) = _refusals(lambda: RawInstruction("X", b"\xff" * 11, bad))  # noqa: B023
         assert (error.field, error.reason) == ("RawInstruction.part_count", reason)
     for bad, reason in ((1.5, Reason.FORM), (256, Reason.RANGE)):
-        (error,) = _refusals(lambda: RawInstruction("X", b"", 1, bad))  # noqa: B023
+        (error,) = _refusals(lambda: RawInstruction("X", b"\xff" * 11, 1, bad))  # noqa: B023
         assert (error.field, error.reason) == ("RawInstruction.rows", reason)
 
 

@@ -512,7 +512,7 @@ class Drum(PinnedInstruction, AllowsRefusals):
     unit: TimeUnit | Literal[""] = ""  # blank for an event drum
     jog_enabled: bool = False
     jump_enabled: bool = False
-    jump_step: str = ""  # DS address
+    jump_step: str = ""  # DS address; blank while the jump is off
     #: The rows of the reset, jump and jog inputs, counting the main row as 0.  OR legs
     #: under a pin push the later pins down.  An unused pin keeps a row of its own.
     pin_rows: tuple[int, ...] = (1, 2, 3)
@@ -633,7 +633,7 @@ class Drum(PinnedInstruction, AllowsRefusals):
                             bank_id="OBJ-004",
                         )
             if self.jump_enabled is True:
-                self._check_jump_step(check)
+                check("jump_step", check_address, banks={"DS"})
             if not check.refused("kind"):
                 if kind == "event_drum":
                     _refuse_blank_steps(
@@ -648,16 +648,13 @@ class Drum(PinnedInstruction, AllowsRefusals):
                     self._check_timed(check, kind, steps, sizes_ok)
             self._check_unwritten(check, kind)
 
-    def _check_jump_step(self, check: Refusals) -> None:
-        """Refuse a jump step that is not a DS address."""
-        check("jump_step", check_address, banks={"DS"})
-
     def _check_unwritten(self, check: Refusals, kind: str) -> None:
         """Refuse a value that the drum's CSV token would drop.
 
         These checks run last, so that the refusals before them keep their order."""
         if kind == "event_drum":
-            # Only "" leaves the unit blank. A truthy unit was refused with the kind.
+            # The kind checks refused a unit such as "Ts". This check refuses an empty
+            # value that is not "", such as None, False or [].
             if not self.unit and not _is_empty_text(self.unit):
                 check.refuse(
                     "unit",
@@ -674,10 +671,16 @@ class Drum(PinnedInstruction, AllowsRefusals):
                     code=Code.OPTION_NOT_OFFERED,
                     then="Leave accumulator blank.",
                 )
-        # A jump step must be a DS address even while jump is off, so that a value such as
-        # " " is refused and not dropped from the CSV.
-        if self.jump_enabled is not True and not _is_empty_text(self.jump_step):
-            self._check_jump_step(check)
+        # The CSV token writes the jump step only in the .jump() pin, which a drum with the
+        # jump off does not have.
+        if self.jump_enabled is False and not _is_empty_text(self.jump_step):
+            check.refuse(
+                ("jump_step", "jump_enabled"),
+                says("{jump_step} is set, but the jump is off", jump_step=operand(self.jump_step)),
+                Reason.CONFLICT,
+                code=Code.OPTION_NOT_OFFERED,
+                then="Set jump_enabled to True, or leave jump_step blank.",
+            )
 
     def _freeze_pattern(self) -> None:
         """Store the pattern as a tuple of tuples, even if it was given as lists of lists.

@@ -147,7 +147,8 @@ def test_token_raises_as_read_csv_raises_for_the_cell(
         "receive",
         "send(target=",
         'send(target="unclosed)',
-        "raw(SD,00)",
+        # A blob long enough to encode that does not parse.
+        f"raw(SD,{'ff' * 11})",
     ],
 )
 def test_token_that_does_not_parse(cls: type[Send | Receive], token: str) -> None:

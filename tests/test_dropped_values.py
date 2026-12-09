@@ -3,8 +3,9 @@
 If an instruction accepts a value, ``write_csv`` writes a token that ``read_csv`` reads back
 as the same instruction, and ``decode(encode(...))`` returns the same instruction.  The sweep
 takes one rung for each instruction class and kind in the golden CSV files.  It sets each
-field to a value of the wrong type, such as None or False, or to ``" "``.  Each value must
-be refused, or it must survive both round trips.
+field to a value of the wrong type, such as None or False, or to ``" "``.  A field that holds
+text, a bool or None also gets values of the right type, such as ``"DS1"`` and ``True``.
+Each value must be refused, or it must survive both round trips.
 """
 
 from __future__ import annotations
@@ -44,6 +45,31 @@ GOLDEN = ROOT / "tests" / "fixtures"
 
 #: The values that each field gets in turn.
 ODD: list[Any] = [None, False, 0, (), [], " "]
+
+#: The values of the right type that a field gets when it holds text, a bool or None.
+RIGHT: list[Any] = [
+    True,
+    "DS1",
+    "DS5",
+    "C1",
+    "TD1",
+    "X001",
+    "Ts",
+    "1",
+    "0",
+    "T1",
+    "CT1",
+    "DF1",
+    "TXT1",
+]
+
+
+def _values(current: Any) -> list[Any]:
+    """Return the values to try in a field that holds ``current``."""
+    if current is None or isinstance(current, (str, bool)):
+        return ODD + [value for value in RIGHT if value != current]
+    return ODD
+
 
 #: The fields that set the rows of a box's pins.  A rung's rows follow these fields, so
 #: changing one alone leaves a rung that does not match its box.
@@ -109,7 +135,7 @@ def _cases() -> list[Any]:
 def test_an_accepted_value_survives_both_round_trips(
     rung: Rung, where: tuple[Any, ...], inst: Any, name: str, tmp_path: Path
 ) -> None:
-    for value in ODD:
+    for value in _values(getattr(inst, name)):
         try:
             new = dataclasses.replace(inst, **{name: value})
         except FieldError:
@@ -229,11 +255,13 @@ def test_read_csv_refuses_an_event_drum_accumulator(tmp_path: Path) -> None:
     assert err.value.code == Code.OPTION_NOT_OFFERED
 
 
-@pytest.mark.parametrize("value", [" ", "0", "1", "C1"])
-def test_a_jump_step_with_the_jump_off_must_be_a_ds_address(value: str) -> None:
-    with pytest.raises(AddressError) as err:
+@pytest.mark.parametrize("value", [" ", "0", "1", "C1", "DS1", "DS5"])
+def test_a_jump_step_with_the_jump_off_is_refused(value: Any) -> None:
+    with pytest.raises(FieldError) as err:
         _event_drum(jump_step=value)
-    assert err.value.field == "Drum.jump_step"
+    assert err.value.fields == ("Drum.jump_step", "Drum.jump_enabled")
+    assert err.value.code == Code.OPTION_NOT_OFFERED
+    assert str(err.value).endswith("Set jump_enabled to True, or leave jump_step blank.")
 
 
 def test_a_blank_jump_step_with_the_jump_off_is_accepted() -> None:
@@ -308,5 +336,13 @@ def test_a_raw_that_matches_its_blob_is_accepted() -> None:
     assert RawInstruction("Copy", _blob(), 1).class_name == "Copy"
 
 
+@pytest.mark.parametrize("blob", [b"", b"x", b"\xff" * 10])
+def test_a_raw_refuses_a_blob_too_short_to_encode(blob: bytes) -> None:
+    with pytest.raises(FieldError) as err:
+        RawInstruction("Copy", blob)
+    assert err.value.field == "RawInstruction.blob"
+    assert err.value.code == Code.INVALID_RAW
+
+
 def test_a_raw_whose_blob_does_not_parse_is_not_compared() -> None:
-    assert RawInstruction("Zzz", b"\x00", part_count=3).part_count == 3
+    assert RawInstruction("Zzz", b"\xff" * 11, part_count=3).part_count == 3

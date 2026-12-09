@@ -421,7 +421,7 @@ def test_a_break_after_an_undecoded_marker_gets_no_finding() -> None:
 
 @pytest.mark.parametrize(
     "stop",
-    [marker_rung(Undecoded("why", 1)), _rung(RawInstruction("Call", b"\x00"))],
+    [marker_rung(Undecoded("why", 1)), _rung(RawInstruction("Call", b"\xff" * 11))],
     ids=["marker", "raw-call"],
 )
 def test_a_stop_in_main_hides_the_loops_around_a_later_call(stop: Rung) -> None:
@@ -558,9 +558,9 @@ def test_an_empty_program_gets_missing_end_or_missing_return() -> None:
     "stop",
     [
         marker_rung(Undecoded("why", 1)),
-        _rung(RawInstruction("End", b"\x00")),
-        _rung(RawInstruction("Return", b"\x00")),
-        _rung(RawInstruction("Call", b"\x00")),
+        _rung(RawInstruction("End", b"\xff" * 11)),
+        _rung(RawInstruction("Return", b"\xff" * 11)),
+        _rung(RawInstruction("Call", b"\xff" * 11)),
     ],
     ids=["marker", "raw-end", "raw-return", "raw-call"],
 )
@@ -780,9 +780,9 @@ def test_the_table_reads_only_findings_that_click_reported() -> None:
 
 
 def test_a_raw_for_or_next_stops_the_walk() -> None:
-    raw = _rung(RawInstruction("For", b"\x00"))
+    raw = _rung(RawInstruction("For", b"\xff" * 11))
     assert _found(check(_project([raw, NEXT, END]))) == []
-    raw = _rung(RawInstruction("Next", b"\x00"))
+    raw = _rung(RawInstruction("Next", b"\xff" * 11))
     assert _found(check(_project([_for("X001"), raw, OUT, END]))) == []
 
 
