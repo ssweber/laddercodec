@@ -40,6 +40,7 @@ from .address import (
     ADDRESS_BANKS,
     Address,
     Example,
+    _address_parts,
     check_address,
     example_address,
     normalize_fields,
@@ -796,7 +797,10 @@ def bank_of(
     """
     if not isinstance(value, str):
         return None
-    if not pointer and split_pointer(value) is not None:
+    if split_pointer(value) is None:
+        if _address_parts(value) is None:
+            return None  # check_address refuses text that is not spelled as an address
+    elif not pointer:
         return None
     try:
         return check_operand(value, field, pointer=pointer, pointer_banks=pointer_banks).bank
