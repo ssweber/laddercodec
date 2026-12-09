@@ -11,7 +11,8 @@ def kind_of(inst: Any, attr: str) -> str | None:
     """Return the ``kind`` field of ``inst``, or ``None`` if its class has no ``kind``.
 
     For the ``jump_step`` field, the returned kind also says whether the jump is on, as in
-    ``"event_drum, jump off"``.  A drum checks its ``jump_step`` only while its jump is on.
+    ``"event_drum, jump off"``.  A drum with its jump on refuses a blank ``jump_step``, and a
+    drum with its jump off refuses any other.
     """
     kind = getattr(inst, "kind", None)
     if kind is not None and attr == "jump_step":

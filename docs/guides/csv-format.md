@@ -797,6 +797,9 @@ Producer may emit:
   fields are the blob's tagged fields (`60a5=1`, `68b1[250]=`). The older form
   `raw(ClassName,hex)` holds the whole blob as a hex string, and may be followed
   by `rows=R,sub=S`.
+  - The hex form raises `FieldError` with the code `invalid-raw` for a blob
+    shorter than 11 bytes, and for a blob whose class name is not `ClassName`.
+    It accepts a blob of 11 bytes or more that does not parse.
   - `rows` is the box's row span, 1 to 32, and `sub` is its sub-rows, 1 to 255.
     The writer always writes both. Both go right after the part count (or the
     hex), `rows` first. On read each is optional:
@@ -911,6 +914,9 @@ currently emit:
     - An event drum has no time unit. `event_drum(...,unit=Ts)` and
       `Drum(kind="event_drum", unit="Ts", ...)` raise `FieldError` with the code
       `option-not-offered`. A blank `unit=` is accepted.
+    - An event drum has no accumulator either. `event_drum(...,accumulator=TD1)`
+      raises `FieldError` with the code `option-not-offered`. A blank
+      `accumulator=` is accepted.
   - Drum events are X, Y, C, T, CT or SC. A duration is `0`-`32767` (no sign) or a
     `DS` address. No output appears twice or equals the completion flag, compared as
     addresses (`C1` and `C001` are the same bit).

@@ -119,9 +119,11 @@ def test_raw_math_past_500_interiors_or_with_rand_is_v4_only() -> None:
 def test_raw_math_whose_fields_do_not_parse_is_not_flagged(blob: bytes) -> None:
     """A raw Math whose blob does not parse is not v4-only, and the check does not raise.
 
-    Reading ``raw(Math,00)`` from CSV gives such a blob.
+    The blob is too short to encode, so the raw keeps a refusal.
     """
-    raw = RawInstruction("Math", blob)
+    with unchecked():
+        raw = RawInstruction("Math", blob)
+    assert refusals(raw)
     assert not is_v4_only(raw)
     rung = Rung(conditions=[["-"] * 31], instructions=[raw], comment=None)
     assert find_v4_only(rung) == []
@@ -215,13 +217,28 @@ def test_a_raw_fill_of_a_hex_digit_into_txt_is_v4_only(value: str) -> None:
         _raw_fill("10h", "TXT1"),
         _raw_fill("Fh", "DS1"),
         _raw_fill("Fh", "TXT1", kind="abc"),
-        RawInstruction("Copy", b"\x00"),
-        RawInstruction("Copy", b""),
-        RawInstruction("Copy", "Copy".encode("utf-16-le") + b"\x00\x00"),
-        RawInstruction("Copy", Math("DS1 + 1", "DS2").build_blob()),
+        RawInstruction("Copy", b"\xff" * 11),
+        RawInstruction("Copy", "Copy".encode("utf-16-le") + b"\x00\x00\x01"),
     ],
 )
 def test_any_other_raw_copy_is_not_v4_only(raw: RawInstruction) -> None:
+    assert not is_v4_only(raw)
+
+
+@pytest.mark.parametrize("blob", [b"", b"\x00", "Copy".encode("utf-16-le") + b"\x00\x00"])
+def test_a_raw_copy_with_a_short_blob_is_not_v4_only(blob: bytes) -> None:
+    """The blob is too short to encode, so the raw keeps a refusal."""
+    with unchecked():
+        raw = RawInstruction("Copy", blob)
+    assert refusals(raw)
+    assert not is_v4_only(raw)
+
+
+def test_a_raw_copy_that_holds_another_class_is_not_v4_only() -> None:
+    """The class name differs from the one in the blob, so the raw keeps a refusal."""
+    with unchecked():
+        raw = RawInstruction("Copy", Math("DS1 + 1", "DS2").build_blob())
+    assert refusals(raw)
     assert not is_v4_only(raw)
 
 

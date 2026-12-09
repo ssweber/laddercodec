@@ -12,6 +12,15 @@
 - Each instruction's `from_csv_token()` now reads a token as `read_csv` reads that cell, so the class, `code` and message of the error it raises can differ from 0.10.0. For example, `Coil.from_csv_token("out()")` now raises `AddressError` with code `blank-field`, where 0.10.0 raised `CsvReadError` with no code. Catch `LaddercodecError` and match its `code`, not a narrower class or the message.
 - `read_csv`, `read_bundle` and `RawInstruction.from_csv_token()` now raise `CsvReadError` with code `invalid-token` for a `raw(...)` or `undecoded(...)` token that does not follow its syntax, such as `raw(Foo,zz)`. `RawInstruction.from_csv_token()` raises the same for a token that is not a `raw(...)` call, such as `hello` or `out(Y1)`, unless `read_csv` refuses that token. 0.10.0 raised `FieldError` with the same code and message, no `field`, and a `reason` of `form` or `range`. The new error's `reason` is `None`. Catch `CsvReadError`, or catch `LaddercodecError` and match its `code`.
 - `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now refuse a token whose type marker is not the class's, such as `raw(Home,0x9999,...)`, or that holds a field the class does not write. A `rows=` or `sub=` that is not a whole number in range now raises `FieldError` with code `invalid-raw`, which names `RawInstruction.rows` or `RawInstruction.sub`. A height other than the box's, such as `rows=2,sub=2` on a Home, raises `CsvReadError` with code `invalid-token`. 0.10.0 did not check the type marker or the fields, and it raised `FieldError` with code `invalid-token` and no field for both kinds of `rows=` and `sub=` refusal.
+- `Send` and `Receive` now raise `AddressError` with code `not-an-address` when `sending`, `receiving`, `success`, `error` or `exception_response` is None, False, 0, or an empty list or tuple. 0.10.0 accepted these values. Its `encode()` wrote a box that decoded with other values, and its `write_csv` raised `CsvWriteError`. Pass `""` to leave a status field off.
+- `Drum` now raises `FieldError` with code `option-not-offered` in three cases that 0.10.0 accepted:
+  - an event drum whose `unit` is None or False;
+  - an event drum whose `accumulator` is an address, such as `TD1`;
+  - a drum whose `jump_enabled` is False and whose `jump_step` is not blank, such as `DS1`.
+
+  0.10.0's `write_csv` raised `CsvWriteError` for each of these, and its `read_csv` dropped the accumulator from `event_drum(...,accumulator=TD1)`. `read_csv` now raises the `FieldError`. Leave these fields blank, or set `jump_enabled` to True.
+- `Copy` now raises `FieldError` with code `option-not-offered` when `suppress_zero` or `exponential` is True and `convert` is not `"to_text"`. 0.10.0 accepted the flag and encoded the copy, and its `write_csv` raised `CsvWriteError`. Set the flag to False.
+- `RawInstruction` now raises `FieldError` with code `invalid-raw` when `class_name` or `part_count` differs from the value in the blob, or when the blob is shorter than 11 bytes. `read_csv` raises the same error for a token such as `raw(Math,<the hex of a Copy blob>)` or `raw(Math,00)`. 0.10.0 accepted these values. Its `decode(encode(...))` returned the blob's class name and part count, decoded an empty blob as a wire, and raised `EncodeError` for a blob of 1 to 10 bytes. Pass the class name and part count that the blob holds, and the whole blob.
 
 ### Added
 
@@ -28,6 +37,7 @@
 - `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
 - `Copy.from_csv_token()` now reads a quoted source that holds a comma, an `=`, a parenthesis or a line break, such as `copy("A,B",TXT1)`. 0.10.0 refused these tokens, and `read_csv` read them.
 - `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now read a flag stored as `0` as clear, and read the fields of a hex token such as `raw(Home,<hex>)`. 0.10.0 read such a flag as set, and returned the default box for a hex token.
+- `OutVariant` now raises `FieldError` for a toggle whose `unit` is None or False. 0.10.0 accepted it, and `encode()` then raised `KeyError` and `write_csv` raised `CsvWriteError`.
 
 ## 0.10.0 (2026-12-06)
 

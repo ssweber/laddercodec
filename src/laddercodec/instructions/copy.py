@@ -1701,11 +1701,13 @@ class Copy(Instruction, AllowsRefusals):
         source. ``True`` suppresses zeros and ``False`` does not. ``None`` is read as
         ``False``. A DF source or a real constant copied with ``"to_text"`` has no such
         option. For it the attribute holds ``None``, and any other value is refused. A TXT
-        source refuses ``True``.
+        source refuses ``True``. A copy whose ``convert`` is not ``"to_text"`` refuses
+        ``True``.
     exponential:
         The numbering option of a copy to text, for a DF source or a real constant:
         ``False`` for real numbering and ``True`` for exponential. Any other source has no
-        such option and refuses ``True``.
+        such option and refuses ``True``. A copy whose ``convert`` is not ``"to_text"``
+        refuses ``True``.
     termination_code:
         The termination code. Only a copy into TXT accepts one, from one of these sources:
 
@@ -1888,6 +1890,21 @@ class Copy(Instruction, AllowsRefusals):
                         Reason.CONFLICT,
                         code=Code.OPTION_NOT_OFFERED,
                     )
+            elif not check.refused("convert"):
+                # Only a copy to text has these options. No other copy writes them.
+                for name in ("suppress_zero", "exponential"):
+                    if getattr(self, name) is True and not check.refused(name):
+                        check.refuse(
+                            (name, "convert"),
+                            says(
+                                "{name}=True needs convert=to_text, not {convert}",
+                                name=name,
+                                convert=operand(self.convert),
+                            ),
+                            Reason.CONFLICT,
+                            code=Code.OPTION_NOT_OFFERED,
+                            then=f"Set {name} to False.",
+                        )
             _check_termination_form(check, self)
             if const is not None:
                 const = check("source", _check_source_text)

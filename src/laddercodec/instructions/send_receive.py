@@ -39,6 +39,7 @@ from ..operands.address import (
     address_shape,
     digits_value,
     parse_address,
+    require_text,
     too_long,
     xy_points,
     xy_room,
@@ -816,6 +817,17 @@ def _check_status(
         label = f"{type(inst).__name__} {name}"
         return check(name, check_address, banks, label=label, bank_id=_BANK_ID)
     return None
+
+
+def _check_status_text(check: Refusals, inst: Send | Receive, names: tuple[str, ...]) -> None:
+    """Refuse a status field that is empty but not ``""``, such as None, False or [].
+
+    Only ``""`` leaves a status field off. The constructor runs this check last, so that
+    the refusals before it keep their order."""
+    for name in names:
+        value = getattr(inst, name)
+        if not value and not isinstance(value, str):
+            check(name, require_text, label=f"{type(inst).__name__} {name}")
 
 
 def _check_status_bits(
@@ -1869,6 +1881,7 @@ class Receive(Instruction, AllowsRefusals):
                 fc, default_fc = found
                 object.__setattr__(self, "function_code", None if fc == default_fc else fc)
             check.flag("word_swap")
+            _check_status_text(check, self, ("receiving", "success", "error", "exception_response"))
         assert found is not None  # a refusal ended the block
 
     @property
@@ -2003,6 +2016,7 @@ class Send(Instruction, AllowsRefusals):
                 fc, default_fc = found
                 object.__setattr__(self, "function_code", None if fc == default_fc else fc)
             check.flag("word_swap")
+            _check_status_text(check, self, ("sending", "success", "error", "exception_response"))
         assert found is not None  # a refusal ended the block
 
     @property

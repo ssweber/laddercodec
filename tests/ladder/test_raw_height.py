@@ -209,14 +209,14 @@ def test_cell_rows_take_part_in_equality() -> None:
 @pytest.mark.parametrize("bad", [0, 256, -1, True, "2", 2.0])
 def test_cell_rows_refused(bad: object) -> None:
     with pytest.raises(FieldError, match="RawInstruction.rows"):
-        RawInstruction("Zzz", b"", rows=bad)  # type: ignore[arg-type]
+        RawInstruction("Zzz", b"\xff" * 11, rows=bad)  # type: ignore[arg-type]
     with pytest.raises(FieldError, match="RawInstruction.sub"):
-        RawInstruction("Zzz", b"", sub=bad)  # type: ignore[arg-type]
+        RawInstruction("Zzz", b"\xff" * 11, sub=bad)  # type: ignore[arg-type]
 
 
 def test_sub_rows_default_to_the_given_span() -> None:
-    assert RawInstruction("Zzz", b"", rows=3).cell_params() == {"visual_rows": 3}
-    assert RawInstruction("Zzz", b"", rows=1, sub=1).cell_params() == {}
+    assert RawInstruction("Zzz", b"\xff" * 11, rows=3).cell_params() == {"visual_rows": 3}
+    assert RawInstruction("Zzz", b"\xff" * 11, rows=1, sub=1).cell_params() == {}
 
 
 # ---------------------------------------------------------------------------

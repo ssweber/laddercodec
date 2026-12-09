@@ -136,7 +136,7 @@ def test_blob_with_unwritable_pin_rows_stays_raw() -> None:
 @pytest.mark.parametrize("bad", ["1", 1.0, None, True, -1, 65536])
 def test_raw_part_count_refused(bad) -> None:
     with pytest.raises(FieldError, match="RawInstruction.part_count"):
-        RawInstruction("Zzz", b"", part_count=bad)
+        RawInstruction("Zzz", b"\xff" * 11, part_count=bad)
 
 
 def test_raw_blob_and_name_types_refused() -> None:
@@ -147,8 +147,8 @@ def test_raw_blob_and_name_types_refused() -> None:
 
 
 def test_raw_keeps_every_part_count_decode_makes() -> None:
-    assert RawInstruction("Zzz", b"", part_count=0).part_count == 0
-    assert RawInstruction("Zzz", b"", part_count=0xFFFF).part_count == 0xFFFF
+    assert RawInstruction("Zzz", b"\xff" * 11, part_count=0).part_count == 0
+    assert RawInstruction("Zzz", b"\xff" * 11, part_count=0xFFFF).part_count == 0xFFFF
 
 
 @pytest.mark.parametrize("bad", [[], {}, {1}, [1, 2]], ids=repr)
@@ -253,7 +253,8 @@ def test_counter_csv_read_keeps_reset() -> None:
 _FLAG_FIELDS = {
     "Timer.retained": lambda v: Timer("on_delay", "T1", "TD1", "5", "Ts", retained=v),
     "Drum.jog_enabled": lambda v: _drum(jog_enabled=v),
-    "Drum.jump_enabled": lambda v: _drum(jump_enabled=v, jump_step="DS2"),
+    # A drum with the jump off refuses a jump step.
+    "Drum.jump_enabled": lambda v: _drum(jump_enabled=v, jump_step="DS2" if v else ""),
 }
 
 

@@ -369,7 +369,6 @@ CSV_BLANKS: dict[tuple[str, str | None, str], str] = {
     **{("OutVariant", "toggle", attr): "toggle(C1)" for attr in TIMING},
     ("OutVariant", "timed", "off_acc"): TIMED,
     ("OutVariant", "timed", "off_preset"): TIMED,
-    ("RawInstruction", None, "class_name"): "raw(,0000)",
     **{
         ("Receive", None, attr): _blank(RECEIVE, attr)
         for attr in ("error", "exception_response", "receiving", "success")

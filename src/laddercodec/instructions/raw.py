@@ -42,6 +42,7 @@ from ..binary_helpers import (
     _utf16le_null,
     _variant_tagged_field,
 )
+from ..cell import _INSTR_DATA_OFFSET
 from ..codes import Code
 from ..errors import CsvReadError
 from ..model import FieldError, Instruction, Reason
@@ -49,6 +50,7 @@ from ..operands.address import digits_value, too_long
 from ..operands.checks import Refusals
 from ..operands.message import Rule, make_refusal, says, syntax_error
 from ..operands.unchecked import AllowsRefusals
+from ..topology import CELL_SIZE
 from .family import AfFromTagsParser, AfInstructionFamilySpec, cell_rows_spec
 
 if TYPE_CHECKING:
@@ -59,6 +61,10 @@ if TYPE_CHECKING:
 # ---------------------------------------------------------------------------
 
 _STANDARD_SENTINEL = b"\xff\xff\xff\xff"
+
+#: An instruction cell is the header, the blob and a 16-byte tail, and it fills at least one
+#: cell.  The encoder can't write a shorter blob, and it writes an empty one as a data cell.
+_MIN_BLOB_SIZE = CELL_SIZE - _INSTR_DATA_OFFSET - 16
 
 
 def _read_utf16le_boundary(raw: bytes, offset: int) -> tuple[str, int]:
@@ -366,10 +372,14 @@ class RawInstruction(Instruction, AllowsRefusals):
     class_name:
         The class name in the blob, such as ``"Copy"`` or ``"Cnt"``.  The
         CSV token shows it so that a person can read it.  It is also inside
-        *blob*.
+        *blob*.  If the blob parses, the constructor refuses a class name or a
+        part count that differs from the one in the blob, with the code
+        ``invalid-raw``.
     blob:
         Full instruction blob bytes (from cell offset +0x25 to the end
-        of tagged fields, excluding tail).
+        of tagged fields, excluding tail).  An instruction cell holds a blob of
+        11 bytes or more, and the constructor refuses a shorter one with the
+        code ``invalid-raw``.  It accepts a blob that does not parse.
     part_count:
         The number of parts: 1 for a single-row box, more for a multi-row
         box.  The clipboard decoder reads it from the blob.  So does the CSV
@@ -445,6 +455,19 @@ class RawInstruction(Instruction, AllowsRefusals):
                     Reason.FORM,
                     code=Code.INVALID_RAW,
                 )
+            elif len(self.blob) < _MIN_BLOB_SIZE:
+                check.refuse(
+                    "blob",
+                    says(
+                        "a blob of length {size} is too short",
+                        "an instruction cell holds a blob of {least} bytes or more",
+                        size=len(self.blob),
+                        least=_MIN_BLOB_SIZE,
+                    ),
+                    Reason.RANGE,
+                    code=Code.INVALID_RAW,
+                    then="Pass the whole blob that the cell holds.",
+                )
             part_count = self.part_count
             if type(part_count) is not int:
                 check.refuse(
@@ -475,6 +498,42 @@ class RawInstruction(Instruction, AllowsRefusals):
                     check.refuse(name, rule, Reason.FORM, code=Code.INVALID_RAW)
                 elif not 1 <= rows <= 0xFF:
                     check.refuse(name, rule, Reason.RANGE, code=Code.INVALID_RAW)
+            if not check.refused("class_name", "blob", "part_count"):
+                self._check_blob_header(check)
+
+    def _check_blob_header(self, check: Refusals) -> None:
+        """Refuse a class name or a part count that differs from the one in the blob.
+
+        The encoder writes only the blob, and the decoder reads both values from it.  A blob
+        that does not parse is not checked here."""
+        try:
+            class_name, _marker, part_count, _extra, _fields = _decompose_blob(self.blob)
+        except (ValueError, IndexError, struct.error):
+            return
+        if self.class_name != class_name:
+            check.refuse(
+                "class_name",
+                says(
+                    "{class_name!r} differs from the class name in the blob, {blob_name!r}",
+                    class_name=self.class_name,
+                    blob_name=class_name,
+                ),
+                Reason.CONFLICT,
+                code=Code.INVALID_RAW,
+                then=f"Pass class_name={class_name!r}.",
+            )
+        if self.part_count != part_count:
+            check.refuse(
+                "part_count",
+                says(
+                    "{part_count} differs from the part count in the blob, {blob_count}",
+                    part_count=self.part_count,
+                    blob_count=part_count,
+                ),
+                Reason.CONFLICT,
+                code=Code.INVALID_RAW,
+                then=f"Pass part_count={part_count}.",
+            )
 
     def cell_params(self) -> dict:
         """Return ClickCell kwargs intrinsic to this instruction."""

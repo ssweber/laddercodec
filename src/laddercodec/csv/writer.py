@@ -502,10 +502,8 @@ def _cells_read_back(rung: Rung) -> bool:
     For a rung in CLICK's layout, the writer reads the rows back only if this returns
     False.  The layout drew the rows of such a rung, so whether they read back depends
     only on laddercodec's code.  ``tests/csv/test_trusted_read_back.py`` checks that on the
-    fixtures and on random circuits.  Each token is still read back on its own, because some checked constructors
-    accept a value that the CSV text can't hold.  ``Send(..., error=None)`` is an example.
-    Its text reads back with ``error=""``, and the read-back of the rows raises
-    ``CsvWriteError``.
+    fixtures and on random circuits.  Each token is still read back on its own, so that the
+    writer refuses a checked token whose CSV text drops a value.
     """
     for row in rung.conditions:
         for cell in row:

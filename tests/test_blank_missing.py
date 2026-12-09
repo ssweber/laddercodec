@@ -102,7 +102,6 @@ ACCEPTS_BLANK = frozenset(
         ("OutVariant", "toggle", "unit"),
         ("OutVariant", "timed", "off_acc"),  # a timed box has an on phase only
         ("OutVariant", "timed", "off_preset"),
-        ("RawInstruction", None, "class_name"),
         *(
             (cls, None, field)  # each is an optional status bit
             for cls, fields in {
