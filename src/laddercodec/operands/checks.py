@@ -1043,6 +1043,8 @@ class Refusals:
 
     def refused(self, *attrs: str) -> bool:
         """Whether any of ``attrs`` was refused, or an item of it, or the list it is in."""
+        if not self._errors:
+            return False  # nothing is refused yet, so skip building the field names
         return self._names_refused(tuple(self.field(attr) for attr in attrs))
 
     def _names_refused(self, fields: tuple[str, ...], kept: int | None = None) -> bool:
