@@ -41,6 +41,16 @@ class GridCell:
     down: bool
 
 
+_BLANK = GridCell(None, False, False)
+#: The cell of each wire token.  Most cells of a grid are wires or blanks, so ``cell_of``
+#: returns one of these shared cells for them.
+_WIRE_CELLS = {
+    "-": GridCell(None, True, False),
+    "T": GridCell(None, True, True),
+    "|": GridCell(None, False, True),
+}
+
+
 def cell_of(token: object) -> GridCell:
     """Return the grid cell that a decoded or CSV-read condition token stands for.
 
@@ -50,8 +60,7 @@ def cell_of(token: object) -> GridCell:
         return GridCell(token.contact, True, True)
     if isinstance(token, (Condition, UnknownCondition)):
         return GridCell(token, True, False)
-    text = str(token)
-    return GridCell(None, text in ("-", "T"), text in ("T", "|"))
+    return _WIRE_CELLS.get(str(token), _BLANK)
 
 
 @dataclass(frozen=True)
