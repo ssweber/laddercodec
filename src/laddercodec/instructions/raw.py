@@ -47,7 +47,7 @@ from ..errors import CsvReadError
 from ..model import FieldError, Instruction, Reason
 from ..operands.address import digits_value, too_long
 from ..operands.checks import Refusals
-from ..operands.message import Rule, make_refusal, says
+from ..operands.message import Rule, make_refusal, says, syntax_error
 from ..operands.unchecked import AllowsRefusals
 from .family import AfFromTagsParser, AfInstructionFamilySpec, cell_rows_spec
 
@@ -282,19 +282,21 @@ _FIELD_SPEC_RE = re.compile(
 )
 
 
-def _token_error(
-    said: Rule,
-    *,
-    field: str | None = None,
-    reason: Reason = Reason.FORM,
-    code: Code = Code.INVALID_TOKEN,
-) -> FieldError:
-    """Return the error for a raw token that does not follow the token syntax.
+def _token_error(said: Rule) -> CsvReadError:
+    """Return the ``CsvReadError`` for a raw token that does not follow the token syntax.
 
-    Unless the caller says otherwise, the ``FieldError`` names no field, and its reason is
-    ``Reason.FORM``.  The message has no label.
+    Its code is ``invalid-token``.  The message has no label.
     """
-    return make_refusal(FieldError, None, said, field=field, reason=reason, code=code)
+    return syntax_error(None, said, code=Code.INVALID_TOKEN)
+
+
+def _field_error(said: Rule, *, field: str, reason: Reason) -> FieldError:
+    """Return the ``FieldError`` that refuses the ``rows=`` or ``sub=`` value of a raw token.
+
+    ``field`` names the refused field, ``RawInstruction.rows`` or ``RawInstruction.sub``.
+    The code is ``invalid-raw``.  The message has no label.
+    """
+    return make_refusal(FieldError, None, said, field=field, reason=reason, code=Code.INVALID_RAW)
 
 
 def _fromhex(text: str) -> bytes:
@@ -588,7 +590,10 @@ class RawInstruction(Instruction, AllowsRefusals):
 
         The method reads the token as ``read_csv`` reads an AF cell. If ``read_csv`` refuses
         a call of an instruction, the method raises the same error. Any other token that is
-        not a ``raw(...)`` call raises ``FieldError``.
+        not a ``raw(...)`` call raises ``CsvReadError`` with the code ``invalid-token``. So
+        does a ``raw(...)`` call that does not follow the syntax above. A ``rows=`` or
+        ``sub=`` value that is not a whole number in range, and a ``rows=`` that does not
+        fit ``pins=``, raise ``FieldError``.
         """
         from ..csv.converter import read_af_token  # the csv package imports this module
 
@@ -663,14 +668,13 @@ class RawInstruction(Instruction, AllowsRefusals):
                     "from 0 to 65535",
                     class_name=class_name,
                     part_count=parts[1].lstrip("0") if too_long(parts[1]) else part_count,
-                ),
-                reason=Reason.RANGE,
+                )
             )
         rows, sub, pins, field_specs = _take_box_rows(class_name, parts[2:])
         extra_bytes = _pin_rows(class_name, part_count, pins)
         if extra_bytes and rows is not None and rows != extra_bytes[-1] + 1:
             stated = "pins=" + pins if pins is not None else "no pins= (rows 1, 2, ...)"
-            raise _token_error(
+            raise _field_error(
                 says(
                     "raw({class_name},...): rows={rows} does not fit {stated}",
                     "the box ends one row below its last pin (rows={last})",
@@ -680,7 +684,7 @@ class RawInstruction(Instruction, AllowsRefusals):
                     last=extra_bytes[-1] + 1,
                 ),
                 field="RawInstruction.rows",
-                code=Code.INVALID_RAW,  # the token's rows= and pins= disagree
+                reason=Reason.FORM,
             )
 
         fields = _parse_field_specs(field_specs)
@@ -691,8 +695,7 @@ class RawInstruction(Instruction, AllowsRefusals):
                     "from 0 to 0xFFFFFFFF",
                     class_name=class_name,
                     marker=parts[0],
-                ),
-                reason=Reason.RANGE,
+                )
             )
         blob = _compose_blob(class_name, type_marker, part_count, extra_bytes, fields)
         return cls(class_name, blob, part_count, rows, sub)
@@ -718,7 +721,7 @@ def _take_box_rows(
             text = parts[i][len(key) + 1 :]
             digits = text.isascii() and text.isdigit()
             if not (digits and 1 <= digits_value(text) <= limits[key]):
-                raise _token_error(
+                raise _field_error(
                     says(
                         "raw({class_name},...): {key}={text!r} is not a whole number "
                         "from 1 to {high}",
@@ -731,7 +734,6 @@ def _take_box_rows(
                     # A number out of range has reason RANGE.  Text that is not a number
                     # has reason FORM.
                     reason=Reason.RANGE if digits else Reason.FORM,
-                    code=Code.INVALID_RAW,
                 )
             values[key] = digits_value(text)
             i += 1
@@ -767,8 +769,7 @@ def _pin_rows(class_name: str, part_count: int, text: str | None) -> bytes:
                     "raw({class_name},...): {part_count} parts need pins=, each row 1 to 31",
                     class_name=class_name,
                     part_count=part_count,
-                ),
-                reason=Reason.RANGE,
+                )
             )
         return bytes(range(1, want + 1))
     if want == 0:
@@ -838,7 +839,8 @@ def read_fixed_box_token(
     box. It raises ``CsvReadError`` too if the instruction writes a blob other than the
     token's, such as for a token that holds a tag the class does not write. Otherwise the
     instruction would drop that tag without a word. A *class_name* box is always *params*
-    tall, so a token that states another height raises ``FieldError``.
+    tall, so a token that states another height raises ``CsvReadError`` with the code
+    ``invalid-token``.
     """
     from ..csv.converter import read_af_token  # the csv package imports this module
 
@@ -866,8 +868,8 @@ def read_fixed_box_token(
 def _check_fixed_height(
     class_name: str, rows: int | None, sub: int | None, params: dict[str, int]
 ) -> None:
-    """Raise FieldError if a token's ``rows=`` and ``sub=`` state a height other than the
-    class's (*params*). The typed object always writes its class's height."""
+    """Raise ``CsvReadError`` if a token's ``rows=`` and ``sub=`` state a height other than
+    the class's (*params*). The typed object always writes its class's height."""
     span = params["visual_rows"]
     want = (span, params.get("sub_rows", span))
     got_rows = span if rows is None else rows
@@ -907,7 +909,7 @@ def parse_af_call(call: AfCall) -> RawInstruction:
     return RawInstruction._read_token(call.to_token())
 
 
-def _not_raw(token: str) -> FieldError:
+def _not_raw(token: str) -> CsvReadError:
     """Return the error for *token*, which is not a ``raw(...)`` call."""
     return _token_error(says("Not a raw token: {token!r}", token=token))
 

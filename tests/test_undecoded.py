@@ -21,6 +21,7 @@ from pathlib import Path
 import pytest
 
 from laddercodec import (
+    CsvReadError,
     EncodeError,
     FieldError,
     Program,
@@ -625,26 +626,28 @@ def test_csv_round_trip(marker: Undecoded, tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("token", "message"),
+    ("token", "error", "message"),
     [
-        ("undecoded(rung=1,stop=end)", "must be undecoded"),
-        ('undecoded("x",rung=1,bogus=2,stop=end)', "must be undecoded"),
-        ('undecoded("x",stop=end)', "has no rung="),
-        ('undecoded("x",rung=1)', "has no stop="),
-        ('undecoded("x",rung=1,stop=halt)', "must be 'end' or 'return'"),
-        ('undecoded("x",rung=-1,stop=end)', "must be a whole number from 0"),
-        ('undecoded("x",rung=1,column=32,stop=end)', "must be None or 0 to 31"),
-        ('undecoded("x",rung=1,stop=end,to_the_end=2)', "to_the_end: 2 is not 1 or 0"),
-        ('undecoded("x",rung=1,stop=end,to_the_end=yes)', "'yes' is not 1 or 0"),
+        ("undecoded(rung=1,stop=end)", CsvReadError, "must be undecoded"),
+        ('undecoded("x",rung=1,bogus=2,stop=end)', CsvReadError, "must be undecoded"),
+        ('undecoded("x",stop=end)', FieldError, "has no rung="),
+        ('undecoded("x",rung=1)', FieldError, "has no stop="),
+        ('undecoded("x",rung=1,stop=halt)', FieldError, "must be 'end' or 'return'"),
+        ('undecoded("x",rung=-1,stop=end)', FieldError, "must be a whole number from 0"),
+        ('undecoded("x",rung=1,column=32,stop=end)', FieldError, "must be None or 0 to 31"),
+        ('undecoded("x",rung=1,stop=end,to_the_end=2)', FieldError, "to_the_end: 2 is not 1 or 0"),
+        ('undecoded("x",rung=1,stop=end,to_the_end=yes)', FieldError, "'yes' is not 1 or 0"),
     ],
 )
-def test_csv_token_errors(token: str, message: str, tmp_path: Path) -> None:
+def test_csv_token_errors(token: str, error: type[Exception], message: str, tmp_path: Path) -> None:
+    """A token that does not follow the syntax raises ``CsvReadError``.  A refused field
+    value raises ``FieldError``."""
     write_csv(tmp_path / "m.csv", [marker_rung(Undecoded("x", 1))])
     text = (tmp_path / "m.csv").read_text(encoding="utf-8")
     bad = text.replace('"undecoded(""x"",rung=1,stop=end)"', '"' + token.replace('"', '""') + '"')
     assert bad != text
     (tmp_path / "m.csv").write_text(bad, encoding="utf-8")
-    with pytest.raises(FieldError, match=message):
+    with pytest.raises(error, match=message):
         read_csv(tmp_path / "m.csv")
 
 

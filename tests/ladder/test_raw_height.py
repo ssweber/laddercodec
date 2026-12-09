@@ -26,6 +26,7 @@ from laddercodec.csv.writer import (
     decoded_rung_to_rows,
     write_csv,
 )
+from laddercodec.errors import CsvReadError
 from laddercodec.instructions import (
     Coil,
     Email,
@@ -404,21 +405,23 @@ def test_raw_token_rows_fields_are_optional(fields: str, rows: int | None, sub: 
 
 
 @pytest.mark.parametrize(
-    ("fields", "match"),
+    ("fields", "error", "match"),
     [
-        ("rows=0,", "rows='0' is not a whole number from 1 to 32"),
-        ("rows=33,", "rows='33' is not a whole number from 1 to 32"),
-        ("sub=0,", "sub='0' is not a whole number from 1 to 255"),
-        ("rows=3,sub=256,", "sub='256'"),
-        ("rows=x,", "rows='x'"),
-        ("rows=,", "rows=''"),
-        ("sub=3,rows=3,", "goes right after the part count"),
-        ("rows=3,rows=3,", "goes right after the part count"),
-        ("0001=a,rows=3,", "goes right after the part count"),
+        ("rows=0,", FieldError, "rows='0' is not a whole number from 1 to 32"),
+        ("rows=33,", FieldError, "rows='33' is not a whole number from 1 to 32"),
+        ("sub=0,", FieldError, "sub='0' is not a whole number from 1 to 255"),
+        ("rows=3,sub=256,", FieldError, "sub='256'"),
+        ("rows=x,", FieldError, "rows='x'"),
+        ("rows=,", FieldError, "rows=''"),
+        ("sub=3,rows=3,", CsvReadError, "goes right after the part count"),
+        ("rows=3,rows=3,", CsvReadError, "goes right after the part count"),
+        ("0001=a,rows=3,", CsvReadError, "goes right after the part count"),
     ],
 )
-def test_raw_token_rows_fields_refused(fields: str, match: str) -> None:
-    with pytest.raises(FieldError, match=match):
+def test_raw_token_rows_fields_refused(fields: str, error: type[Exception], match: str) -> None:
+    """A refused ``rows=`` or ``sub=`` value is a ``FieldError``.  A misplaced one is token
+    syntax, a ``CsvReadError``."""
+    with pytest.raises(error, match=match):
         RawInstruction.from_csv_token(f"raw(Zzz,0x1234,1,{fields}0001=a,0000=)")
 
 
@@ -434,8 +437,9 @@ def test_typed_token_refuses_another_height(cls: type[Instruction], class_name: 
     for same in ("rows=3,sub=3,", "rows=3,", ""):
         cls.from_csv_token(token.replace("rows=3,sub=3,", same))
     for other in ("rows=1,sub=1,", "rows=1,", "sub=2,", "rows=3,sub=1,"):
-        with pytest.raises(FieldError, match=rf"is not the {class_name} box's height"):
+        with pytest.raises(CsvReadError, match=rf"is not the {class_name} box's height") as raised:
             cls.from_csv_token(token.replace("rows=3,sub=3,", other))
+        assert raised.value.code == "invalid-token"
 
 
 def test_legacy_hex_token_takes_rows_fields() -> None:
@@ -555,19 +559,31 @@ def test_raw_token_pins_default_and_height() -> None:
         ("raw(Zzz,0x1234,1,pins=1,0000=)", "only for a box of 2 or more parts"),
         ("raw(Zzz,0x1234,3,pins=1/2,rows=3,0000=)", "goes right after the part count"),
         ("raw(Zzz,0x1234,3,0001=a,pins=1/2,0000=)", "goes right after the part count"),
-        ("raw(Zzz,0x1234,3,rows=3,sub=3,pins=1/3,0000=)", r"rows=3 does not fit pins=1/3"),
-        ("raw(Zzz,0x1234,3,rows=4,0000=)", r"rows=4 does not fit no pins="),
         ("raw(Email,4142,pins=1)", "can't follow the hex"),
     ],
 )
 def test_raw_token_pins_refused(token: str, match: str) -> None:
-    with pytest.raises(FieldError, match=match):
+    with pytest.raises(CsvReadError, match=match) as raised:
         RawInstruction.from_csv_token(token)
+    assert raised.value.code == "invalid-token"
+
+
+@pytest.mark.parametrize(
+    ("token", "match"),
+    [
+        ("raw(Zzz,0x1234,3,rows=3,sub=3,pins=1/3,0000=)", r"rows=3 does not fit pins=1/3"),
+        ("raw(Zzz,0x1234,3,rows=4,0000=)", r"rows=4 does not fit no pins="),
+    ],
+)
+def test_raw_token_rows_that_do_not_fit_the_pins_refused(token: str, match: str) -> None:
+    with pytest.raises(FieldError, match=match) as raised:
+        RawInstruction.from_csv_token(token)
+    assert (raised.value.field, raised.value.code) == ("RawInstruction.rows", "invalid-raw")
 
 
 def test_typed_token_refuses_pins() -> None:
     token = Email().to_csv().replace("rows=3,sub=3,", "rows=3,sub=3,pins=1,")
-    with pytest.raises(FieldError, match="only for a box of 2 or more parts"):
+    with pytest.raises(CsvReadError, match="only for a box of 2 or more parts"):
         Email.from_csv_token(token)
 
 

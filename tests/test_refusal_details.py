@@ -78,7 +78,6 @@ NO_DETAIL: dict[Code, str] = {
     Code.INVALID_INPUT_ROWS: "a wrong pin_rows value; the short names the shape",
     Code.INVALID_RAW: "a wrong value in a raw() instruction",
     Code.INVALID_UNDECODED: "a wrong value in an Undecoded marker",
-    Code.INVALID_TOKEN: "the short names the form of the token",
     Code.COPY_TXT_NEEDS_CONVERT: "the short names the converters to write",
     Code.TIMER_PAIR_MISMATCH: "the short names the address to write",
     Code.DEBOUNCE_NEEDS_PHASE: "the short names the fields to set",
@@ -179,8 +178,6 @@ CASES: dict[str, Callable[[], object]] = {
         + '),remote_start="DS1",source=DS1)'
     ),
     "csv-flag": _token("copy(DS1,DS2,oneshot=2)"),
-    "csv-raw-token": _token("raw(Search,zz,1)"),
-    "csv-undecoded-token": _token("undecoded(why)"),
     "copy-converter-bank-to-text": lambda: Copy("TXT1", "DS1", convert="to_text"),
     "copy-converter-bank-to-value": lambda: Copy("DS1", "TXT1", convert="to_value"),
     "copy-converter-bank-to-binary": lambda: Copy("TXT1", "DS1", convert="to_binary"),
@@ -276,6 +273,8 @@ _REFUSAL_PLACES = ("instructions", "operands", "circuit.py", "csv")
 NOT_A_FIELD_ERROR: dict[Code, str] = {
     Code.DUPLICATE_SUBROUTINE_NAME: "read_bundle and write_bundle raise it as CsvReadError or "
     "CsvWriteError, which the sources here do not collect",
+    Code.INVALID_TOKEN: "a CSV token that does not follow its syntax raises it as CsvReadError, "
+    "which the sources here do not collect",
 }
 
 
@@ -694,8 +693,9 @@ _FIELD = re.compile(r"([A-Z]\w*)\.([a-z_]\w*)(?:\[\d+\])?")
 def _field_problems(error: FieldError) -> list[str]:
     """Return a message for each item of ``error.fields`` that names no field of a class."""
     problems = []
-    if error.field is None and not error.fields:
-        return []  # a refusal of a token's syntax, such as raw(...), names no field
+    if not error.fields:
+        # A token's syntax raises CsvReadError, so every FieldError names a field.
+        return ["the refusal names no field"]
     if error.field != error.fields[0]:
         problems.append(f"field {error.field!r} is not the first of fields {error.fields!r}")
     for field in error.fields:

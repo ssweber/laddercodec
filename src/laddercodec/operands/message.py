@@ -34,6 +34,8 @@ from enum import Enum
 from string import Formatter
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
 
+from ..errors import CsvReadError
+
 if TYPE_CHECKING:
     from ..codes import Code
     from ..errors import LaddercodecError
@@ -53,6 +55,7 @@ __all__ = [
     "says",
     "set_parts",
     "shown",
+    "syntax_error",
     "type_name",
     "with_click_id",
     "wrong_type",
@@ -544,6 +547,18 @@ def from_parts(
 ) -> _E:
     """Return a ``cls`` error whose message is the text of ``parts``, and keep the parts."""
     error = cls(parts.text(), field=field, reason=reason, code=code, click_id=click_id)
+    error._parts = parts
+    return error
+
+
+def syntax_error(label: str | None, said: Rule, *, code: Code) -> CsvReadError:
+    """Return the ``CsvReadError`` for a CSV token that does not follow its syntax.
+
+    The message is ``label: said``, as :func:`make_refusal` writes it, and the error keeps
+    the parts.  The error names no field and no reason.
+    """
+    parts = Parts(label, said.short, said.detail, None, False, "")
+    error = CsvReadError(parts.text(), code=code)
     error._parts = parts
     return error
 

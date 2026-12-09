@@ -60,8 +60,9 @@ class FieldError(LaddercodecError):
         The refused field, written as ``Class.attr``, with ``[i]`` for an item of a list
         field, such as ``Coil.range_end`` or ``Drum.outputs[2]``.  ``Class`` is the class
         whose checks refused the value.  It is an instruction or a Modbus target
-        (``ModbusTcpTarget.port``).  ``attr`` is one of its dataclass fields.  ``field``
-        is None only for a CSV token that does not follow its instruction's syntax.
+        (``ModbusTcpTarget.port``).  ``attr`` is one of its dataclass fields.  Each
+        ``FieldError`` that reaches you names a field.  A CSV token that does not follow its
+        instruction's syntax raises :class:`~laddercodec.CsvReadError` instead.
     fields:
         Every field that the refusal is about, with :attr:`field` first.  It is
         ``(field,)`` for one field, and holds both fields for a pair, such as
