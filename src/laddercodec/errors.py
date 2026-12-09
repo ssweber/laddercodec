@@ -253,12 +253,16 @@ class CsvWriteError(LaddercodecError):
 
     ``write_csv``, ``csv_rows`` and ``write_bundle`` raise it for a rung that needs more than
     the 32 rows of a CLICK rung.  The ``__cause__`` is then a :class:`LayoutError` with the
-    code ``layout-too-tall``.
+    code ``layout-too-tall``.  ``write_csv`` and ``csv_rows`` also raise it for a
+    :class:`~laddercodec.Circuit` that :func:`~laddercodec.lay_out` refuses.  The
+    ``__cause__`` is then the ``LayoutError`` that ``lay_out`` raised.
 
-    ``code`` and ``click_id`` are ``None``, except in these two cases:
+    ``code`` and ``click_id`` are ``None``, except in these cases:
 
     - For a rung that needs more than 32 rows, ``code`` is ``layout-too-tall`` and
       ``click_id`` is ``None``.
+    - For a circuit that ``lay_out`` refuses, ``code`` and ``click_id`` are those of the
+      ``LayoutError``.
     - For two subroutines whose names are equal when the case of A-Z is ignored, ``code`` is
       ``duplicate-subroutine-name`` and ``click_id`` is ``GUI-036``.
     """

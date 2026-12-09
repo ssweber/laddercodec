@@ -148,6 +148,30 @@ comes before or after a box whose pin is used, such as a retentive `Timer` with 
 `.reset` term, when the output hangs off that box's input circuit. CLICK doesn't
 allow an output there. Put the output in a `Circuit` of its own.
 
+### Write A Circuit To CSV
+
+```python
+from laddercodec import csv_rows, write_csv
+
+write_csv("pump.csv", [circuit])
+rows = csv_rows([circuit])
+```
+
+`write_csv` and `csv_rows` accept a `Circuit` wherever they accept a `Rung`, and one
+list can hold both. They write the rungs that `lay_out(circuit)` returns, with the
+same rows, errors and warnings as `write_csv("pump.csv", lay_out(circuit))`. They do
+not lay those rungs out a second time, so this is faster than calling `lay_out()`
+first. The rung numbers count each rung that `lay_out()` returns. That holds for the
+`Rung 3:` at the start of an error message and for the numbers that `index=True` writes.
+
+For a circuit that `lay_out()` refuses, they raise `CsvWriteError`. Its message starts
+with the number of the first rung that the circuit would write, such as `Rung 3: `,
+followed by the message of the `LayoutError`. Its `code` and
+`click_id` are those of the `LayoutError`, and its `__cause__` is the `LayoutError`.
+
+`write_bundle` writes a `Project`, and a program of a `Project` holds rungs. Call
+`lay_out()` on a circuit before you put its rungs in a program.
+
 ## Wire Tokens
 
 Condition columns accept four wire tokens as strings:

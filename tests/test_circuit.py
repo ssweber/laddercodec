@@ -12,6 +12,7 @@ from laddercodec import (
     Circuit,
     Code,
     Coil,
+    CompareContact,
     Contact,
     Copy,
     Counter,
@@ -30,6 +31,8 @@ from laddercodec import (
     encode,
     lay_out,
 )
+from laddercodec._layout import canonical
+from laddercodec.csv.writer import _same_grid
 
 C = Contact
 X1, X2, X3 = C("X001"), C("X002"), C("X003")
@@ -661,3 +664,76 @@ def test_two_nops_on_the_rail() -> None:
     error = _layout_error(Circuit(Branch((), (Box("NOP"), Box("NOP")))), Code.LAYOUT_NOP_SPLIT)
     assert "or all of them are NOPs" in str(error)
     assert "Circuit(Branch((), (Box('NOP'),)))" in str(error)
+
+
+class _Shapes:
+    """Build random circuits of many shapes: compares, wire legs, NOPs and pinned boxes."""
+
+    def __init__(self, seed: int) -> None:
+        self.rng = random.Random(seed)
+        self.count = 0
+
+    def contact(self) -> Contact | CompareContact:
+        self.count += 1
+        if self.rng.random() < 0.1:
+            return CompareContact("==", f"DS{self.count % 4500 + 1}", "5")
+        return C(f"C{self.count % 2000 + 1}")
+
+    def term(self, depth: int) -> Term:
+        roll = self.rng.random()
+        if depth <= 0 or roll < 0.5:
+            return self.contact()
+        parts = [self.term(depth - 1) for _ in range(self.rng.randint(2, 3))]
+        if roll < 0.75:
+            return Series(parts)
+        if self.rng.random() < 0.15:
+            parts.insert(self.rng.randint(0, len(parts)), Series(()))
+        return Parallel(parts)
+
+    def box(self) -> Box:
+        roll = self.rng.random()
+        self.count += 1
+        k = self.count % 250 + 1
+        if roll < 0.5:
+            return Box(Coil(f"Y{k % 16 + 1:03d}"))
+        if roll < 0.6:
+            return Box("NOP")
+        if roll < 0.75:
+            timer = Timer("on_delay", f"T{k}", f"TD{k}", "100", "Tms", retained=True)
+            return Box(timer, {".reset": self.term(1)} if self.rng.random() < 0.8 else {})
+        if roll < 0.85:
+            down = self.rng.random() < 0.5
+            counter = Counter("count_up", f"CT{k}", f"CTD{k}", "10", down_enabled=down)
+            labels = zip(counter.pin_names(), counter.pin_labels(), strict=True)
+            used = [name for name, label in labels if label]
+            pins = {name: self.term(1) for name in used if self.rng.random() < 0.7}
+            return Box(counter, pins)
+        return Box(Copy("5", f"DS{k}"))
+
+    def branch(self, depth: int) -> Branch:
+        terms = [self.term(2) for _ in range(self.rng.randint(0, 3))]
+        outputs: list[Box | Branch] = [
+            self.branch(depth - 1) if depth > 0 and self.rng.random() < 0.35 else self.box()
+            for _ in range(self.rng.randint(1, 3))
+        ]
+        return Branch(terms, outputs)
+
+
+def test_the_layout_keeps_each_rung_of_lay_out() -> None:
+    """The grid layout returns each rung of ``lay_out()`` unchanged, or finds no layout.
+
+    ``csv_rows`` writes the rungs of a ``Circuit`` without the grid layout, and relies on this.
+    """
+    shapes = _Shapes(seed=7)
+    laid_out = 0
+    for _ in range(800):
+        circuit = Circuit(shapes.branch(2))
+        try:
+            rungs = lay_out(circuit)
+        except LayoutError:
+            continue
+        for rung in rungs:
+            laid_out += 1
+            parts = canonical(rung)
+            assert parts is None or (len(parts) == 1 and _same_grid(rung, parts[0])), circuit
+    assert laid_out > 400

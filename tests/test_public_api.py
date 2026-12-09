@@ -188,6 +188,26 @@ def test_root_public_api_supports_basic_roundtrip(tmp_path: Path) -> None:
     assert reread[0].comment == decoded.comment
 
 
+def test_root_csv_writers_accept_a_circuit(tmp_path: Path) -> None:
+    import typing
+    from collections.abc import Iterable
+
+    circuit = laddercodec.Circuit(
+        laddercodec.Branch((Contact("X001"),), (laddercodec.Box(Coil("Y001")),)),
+        comment="Motor start circuit",
+    )
+    rungs = laddercodec.lay_out(circuit)
+    assert laddercodec.csv_rows([circuit]) == laddercodec.csv_rows(rungs)
+
+    csv_path = tmp_path / "circuit.csv"
+    write_csv(csv_path, [circuit])
+    assert read_csv(csv_path) == rungs
+
+    for writer in (laddercodec.csv_rows, write_csv):
+        hint = typing.get_type_hints(writer)["rungs"]
+        assert hint == Iterable[Rung | laddercodec.Circuit]
+
+
 def test_program_and_project_models_are_root_exports() -> None:
     main = Program(name="Main", prog_idx=1, rungs=[])
     project = Project(main=main)

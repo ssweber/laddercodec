@@ -6,8 +6,8 @@ that round-trip through ``read_csv()`` and back to ``encode()``.
 Public API
 ----------
 
-    write_csv(path, rungs)              — list[Rung] → CSV file
-    csv_rows(rungs)                     — list[Rung] → the file's rows after the header
+    write_csv(path, rungs)              — rungs and circuits → CSV file
+    csv_rows(rungs)                     — rungs and circuits → the file's rows after the header
     decoded_rung_to_rows(rung)          — Rung → list of CSV row lists
 
 Layout
@@ -49,8 +49,10 @@ from pathlib import Path
 from typing import get_args
 
 from .._grid import _check_shape
-from .._layout import LayoutError, circuit, drawn
+from .._layout import LayoutError, circuit, drawn, rows_needed
+from ..circuit import Circuit, lay_out
 from ..decode import Rung
+from ..encode import MAX_ROWS
 from ..errors import CsvWriteError
 from ..instructions import (
     CompareContact,
@@ -419,6 +421,12 @@ def _read_back(
     return rebuilt[0], False
 
 
+def _holds_refusal(rung: Rung) -> bool:
+    """Return True if a token of *rung* holds a refusal."""
+    tokens = [*(t for row in rung.conditions for t in row), *rung.instructions]
+    return any(refusals(t) for t in tokens if not isinstance(t, str))
+
+
 def _validate_roundtrip(
     rung: Rung, rows: Sequence[Sequence[str]], *, exact: bool = False, settled: bool = False
 ) -> None:
@@ -437,9 +445,7 @@ def _validate_roundtrip(
     copy keeps the token's refusals.  So the layout would return the rows read back
     unchanged as well.
     """
-    tokens = [*(t for row in rung.conditions for t in row), *rung.instructions]
-    held = any(refusals(t) for t in tokens if not isinstance(t, str))
-    rebuilt, same = _read_back(rows, held=held, like=rung if settled else None)
+    rebuilt, same = _read_back(rows, held=_holds_refusal(rung), like=rung if settled else None)
     if same:
         return
 
@@ -543,6 +549,27 @@ def decoded_rung_to_rows(rung: Rung, subject: str = "The rung") -> list[list[str
     return rows
 
 
+def _laid_out_rows(rung: Rung, subject: str) -> list[list[str]]:
+    """Return the rows that :func:`decoded_rung_to_rows` returns for *rung*, a rung that
+    ``lay_out()`` returned, without laying *rung* out again.
+
+    This function assumes that the layout returns each rung of ``lay_out()`` unchanged, or
+    finds no layout for it.  ``tests/csv/test_csv_rows_circuit.py`` checks that assumption
+    on the circuits of the fixtures, and ``tests/test_circuit.py`` checks it on random
+    circuits.  In both cases ``decoded_rung_to_rows`` writes the
+    rung's own cells, and passes them if they read back to the same cells.  This function
+    writes those cells and reads them back in the same way.  If the rung needs more than 32
+    rows, or if its rows read back to other cells, it calls ``decoded_rung_to_rows``.  That
+    call returns the same rows, raises the same error or issues the same warning as it does
+    for the rung.
+    """
+    if rows_needed(rung) > MAX_ROWS:
+        return decoded_rung_to_rows(rung, subject)
+    rows = _rung_rows(rung)
+    _, same = _read_back(rows, held=_holds_refusal(rung), like=rung)
+    return rows if same else decoded_rung_to_rows(rung, subject)
+
+
 def _drawn(rung: Rung, subject: str) -> list[tuple[Rung, bool, bool]]:
     """Return the rungs to write for *rung*, each with whether it is in CLICK's layout and
     whether the layout returns it unchanged.
@@ -614,7 +641,7 @@ def _rung_rows(rung: Rung) -> list[list[str]]:
 
 
 def csv_rows(
-    rungs: Iterable[Rung],
+    rungs: Iterable[Rung | Circuit],
     *,
     index: bool = False,
     stop: UndecodedStop = "end",
@@ -631,6 +658,11 @@ def csv_rows(
     splits into, each with its own ``R`` row.  A rung that has no layout keeps its
     cells where they are (see :func:`decoded_rung_to_rows`).
 
+    For a :class:`~laddercodec.Circuit`, ``csv_rows`` returns the rows that it returns
+    for the rungs of ``lay_out(circuit)``, and it raises and warns as it does for them.
+    It writes the cells of those rungs without laying them out again, so you need not
+    call ``lay_out()`` first.
+
     No CSV token can hold the bytes of an unknown condition or instruction.  A
     rung that holds one becomes an undecoded marker rung, with an
     ``UndecodedRungWarning``.
@@ -638,7 +670,9 @@ def csv_rows(
     Parameters
     ----------
     rungs:
-        Any iterable of decoded rungs, such as the list ``decode()`` returns.
+        Any iterable of rungs and circuits, such as the list ``decode()`` returns.
+        The rung numbers in error messages and in ``index=True`` count each rung
+        that ``lay_out()`` returns for a circuit.
     index:
         When ``True``, each rung's ``R`` marker gets the rung's number, counted
         from 1 across the whole call: ``R1``, ``R2``, ``R3`` and so on.  A rung
@@ -662,45 +696,66 @@ def csv_rows(
         then starts with the rung, counted from 1, such as ``Rung 4``.  The
         error's ``code`` is ``layout-too-tall``, and its ``__cause__`` is a
         ``LayoutError`` with the same code.
+
+        It is also raised for a circuit that ``lay_out()`` refuses.  The message is
+        that of the ``LayoutError`` after the number of the rung that the circuit
+        would start, such as ``Rung 4: ``.  The error has the ``code`` and
+        ``click_id`` of the ``LayoutError``, and its ``__cause__`` is the
+        ``LayoutError``.
     """
     return _csv_rows(rungs, index=index, stop=stop, caller="csv_rows")
 
 
 def _csv_rows(
-    rungs: Iterable[Rung], *, index: bool, stop: UndecodedStop, caller: str
+    rungs: Iterable[Rung | Circuit], *, index: bool, stop: UndecodedStop, caller: str
 ) -> list[list[str]]:
     """Return the rows of :func:`csv_rows`, with *caller* named in a bad-``stop`` error.
 
     Only ``csv_rows``, ``write_csv`` and ``write_bundle`` call this.  The
     ``UndecodedRungWarning`` points two frames up, at the line that called one of them.
+    Each rung that ``lay_out()`` returns for a circuit counts as one rung of *rungs*.
     """
     if stop not in get_args(UndecodedStop):
         raise CsvWriteError(f"{caller}: stop={stop!r} must be 'end' or 'return'")
     out: list[list[str]] = []
     rung_number = 0  # Counts the rungs written. A rung CLICK would split counts as several.
-    for rung_index, rung in enumerate(rungs):
-        label = f"Rung {rung_index + 1}"
-        _check_shape(rung.conditions, rung.instructions, label, CsvWriteError)
-        unknown = _unknown_cell(rung)
-        if unknown is None:
-            rows = decoded_rung_to_rows(rung, label)
+    rung_index = 0  # Counts the rungs given, with each rung of a circuit's lay_out().
+    for item in rungs:
+        if isinstance(item, Circuit):
+            try:
+                parts = [(part, True) for part in lay_out(item)]
+            except LayoutError as exc:
+                raise CsvWriteError(
+                    f"Rung {rung_index + 1}: {exc}", code=exc.code, click_id=exc.click_id
+                ) from exc
         else:
-            row, column, error = unknown
-            marker = Undecoded(error, rung_index, row, column, stop)
-            warnings.warn(UndecodedRungWarning(marker), stacklevel=3)
-            rows = decoded_rung_to_rows(marker_rung(marker, rung.comment))
-        for row in rows:
-            if row and row[0] == "R":
-                rung_number += 1
-                if index:
-                    row = [f"R{rung_number}", *row[1:]]
-            out.append(row)
+            parts = [(item, False)]
+        for rung, laid_out in parts:
+            label = f"Rung {rung_index + 1}"
+            _check_shape(rung.conditions, rung.instructions, label, CsvWriteError)
+            unknown = _unknown_cell(rung)
+            if unknown is None:
+                rows = (
+                    _laid_out_rows(rung, label) if laid_out else decoded_rung_to_rows(rung, label)
+                )
+            else:
+                row, column, error = unknown
+                marker = Undecoded(error, rung_index, row, column, stop)
+                warnings.warn(UndecodedRungWarning(marker), stacklevel=3)
+                rows = decoded_rung_to_rows(marker_rung(marker, rung.comment))
+            for row in rows:
+                if row and row[0] == "R":
+                    rung_number += 1
+                    if index:
+                        row = [f"R{rung_number}", *row[1:]]
+                out.append(row)
+            rung_index += 1
     return out
 
 
 def write_csv(
     path: Path | str,
-    rungs: Iterable[Rung],
+    rungs: Iterable[Rung | Circuit],
     *,
     index: bool = False,
     stop: UndecodedStop = "end",
@@ -712,7 +767,8 @@ def write_csv(
     CLICK's syntax check draws it.  If CLICK would split a rung, the file holds the
     rungs it splits into, so the file can hold more rungs than *rungs*.  A rung
     that has no layout is written with its cells where they are (see
-    :func:`decoded_rung_to_rows`).
+    :func:`decoded_rung_to_rows`).  A :class:`~laddercodec.Circuit` is written as
+    the rungs of ``lay_out(circuit)``, as :func:`csv_rows` writes it.
 
     No CSV token can hold the bytes of an unknown condition or instruction.
     A rung that holds one is written as an undecoded marker rung, with an
@@ -725,7 +781,7 @@ def write_csv(
     path:
         Output file path.
     rungs:
-        Any iterable of decoded rungs, such as the list ``decode()`` returns.
+        Any iterable of rungs and circuits, such as the list ``decode()`` returns.
     index:
         When ``True``, each rung's ``R`` marker gets the rung's number, counted
         from 1 across the whole file: ``R1``, ``R2``, ``R3`` and so on.  The
@@ -741,8 +797,9 @@ def write_csv(
     CsvWriteError
         If *stop* is neither ``"end"`` nor ``"return"``, or if a rung can't be
         written, such as one whose shape the CSV can't hold.  It is also raised
-        for a rung that needs more than the 32 rows of a CLICK rung, as
-        :func:`csv_rows` raises it.  ``write_csv`` builds every row before it opens
+        for a rung that needs more than the 32 rows of a CLICK rung, and for a
+        circuit that ``lay_out()`` refuses, as :func:`csv_rows` raises it.
+        ``write_csv`` builds every row before it opens
         *path*.  If it raises ``CsvWriteError``, it has not created or changed the file.
     """
     write_rows(Path(path), _csv_rows(rungs, index=index, stop=stop, caller="write_csv"))
