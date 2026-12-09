@@ -205,11 +205,21 @@ def _operand_group(
     ``other`` is the other operand and its constants. The address that a refusal suggests
     is in the other operand's group. Opposite an operand that is not text, the refusal of
     text names no ``$hh`` code."""
-    group = None if other is None else _group_or_none(*other)
-    example = None if group is None else GROUP_BANKS[group]
-    if group is not None and group != "text":
-        constants = replace(constants, char_code=False)
-    operand = check_operand(value, name, _DATA_BANKS, constants, example=example)
+    refused = False
+    try:
+        operand = check_operand(value, name, _DATA_BANKS, constants)
+    except FieldError:
+        if other is None:
+            raise
+        refused = True
+    if refused and other is not None:
+        # The other operand changes only the refusal's text.  So its group, which takes a
+        # full check of it, is worked out only to word a refusal.
+        group = _group_or_none(*other)
+        example = None if group is None else GROUP_BANKS[group]
+        if group is not None and group != "text":
+            constants = replace(constants, char_code=False)
+        operand = check_operand(value, name, _DATA_BANKS, constants, example=example)
     const = operand.constant
     if const is not None:
         if const.kind is Kind.TEXT and not constants.printable:
