@@ -13,7 +13,7 @@ from ..codes import Code
 from ..model import FieldError, Instruction, Reason
 from ..operands.address import digits_value, too_long
 from ..operands.checks import Refusals, check_csv_flag
-from ..operands.message import make_refusal, says
+from ..operands.message import make_refusal, says, syntax_error
 from ..operands.unchecked import AllowsRefusals
 from .family import AfInstructionFamilySpec
 
@@ -219,8 +219,7 @@ def parse_af_call(call: AfCall) -> Undecoded:
     known = {"rung", "row", "column", "stop", "to_the_end"}
     extra = sorted(set(call.kwargs) - known)
     if len(call.args) != 1 or not call.args[0].startswith('"') or extra:
-        raise make_refusal(
-            FieldError,
+        raise syntax_error(
             "Undecoded",
             says(
                 "{token!r} must be "
@@ -228,8 +227,6 @@ def parse_af_call(call: AfCall) -> Undecoded:
                 "row, column and to_the_end optional",
                 token=call.to_token(),
             ),
-            field=None,  # The token's syntax is wrong, not a field's value.
-            reason=Reason.FORM,
             code=Code.INVALID_TOKEN,
         )
     rung = _whole_number(call, "rung")

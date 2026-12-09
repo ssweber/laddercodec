@@ -52,7 +52,16 @@ from ..operands.checks import (
     choice_operand,
 )
 from ..operands.constants import Kind, hex_display
-from ..operands.message import Op, Rule, make_refusal, operand, or_list, says, wrong_type
+from ..operands.message import (
+    Op,
+    Rule,
+    make_refusal,
+    operand,
+    or_list,
+    says,
+    syntax_error,
+    wrong_type,
+)
 from ..operands.unchecked import (
     AllowsRefusals,
     allowed,
@@ -2670,12 +2679,9 @@ def parse_af_call(call: AfCall) -> Receive | Send:
             function_code=cast("SendFunctionCode | None", function_code),
         )
 
-    raise make_refusal(
-        FieldError,
+    raise syntax_error(
         None,
-        says("Unsupported send_receive instruction: {name}", name=Op(call.name)),
-        field=None,  # token syntax, not a field value
-        reason=Reason.FORM,
+        says("Unsupported send_receive instruction: {name!r}", name=call.name),
         code=Code.INVALID_TOKEN,
     )
 

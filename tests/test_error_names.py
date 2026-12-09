@@ -1086,15 +1086,31 @@ def test_a_text_that_looks_like_an_address_is_never_renamed() -> None:
     ],
 )
 def test_a_raw_token_refusal_keeps_its_parts(token: str, short: str) -> None:
-    error = _refusal(lambda: RawInstruction.from_csv_token(token))
+    """A refused ``rows=`` or ``sub=`` value is a ``FieldError``.  Any other refusal of the
+    token is a ``CsvReadError`` with the code ``invalid-token``."""
+    with pytest.raises(LaddercodecError) as raised:
+        RawInstruction.from_csv_token(token)
+    error = raised.value
+    if token in _RAW_FIELD_TOKENS:
+        assert isinstance(error, FieldError)
+    else:
+        assert isinstance(error, CsvReadError)
+        assert error.code == Code.INVALID_TOKEN
     assert parts_of(error) is not None
     assert error.short() == short
     assert error.message(_MISC_NAMES) == str(error)
 
 
+#: The raw tokens above whose refusal is of a ``rows=`` or ``sub=`` value.
+_RAW_FIELD_TOKENS = frozenset(
+    {"raw(Foo,0x1234,3,rows=2,pins=1/2)", "raw(Foo,0102,rows=0)", "raw(Foo,0102,sub=256)"}
+)
+
+
 def test_a_raw_token_refusal_that_states_what_the_box_needs_has_a_detail() -> None:
-    error = _refusal(lambda: RawInstruction.from_csv_token("raw(Foo,0102,pins=1)"))
-    assert error.detail() == "the blob holds the part bytes"
+    with pytest.raises(CsvReadError) as raised:
+        RawInstruction.from_csv_token("raw(Foo,0102,pins=1)")
+    assert raised.value.detail() == "the blob holds the part bytes"
     error = _refusal(lambda: RawInstruction.from_csv_token("raw(Foo,0x1234,3,rows=2,pins=1/2)"))
     assert error.detail() == "the box ends one row below its last pin (rows=3)"
 
@@ -1135,10 +1151,12 @@ def test_an_undecoded_csv_token_refusal_keeps_its_parts(
     tmp_path: Path, af: str, short: str
 ) -> None:
     """These refusals come from parsing the CSV token, which the guard in
-    ``tests/conftest.py`` does not see."""
-    with pytest.raises(FieldError) as raised:
+    ``tests/conftest.py`` does not see.  A token that does not follow the syntax raises
+    ``CsvReadError``, and the others raise ``FieldError``."""
+    with pytest.raises(LaddercodecError) as raised:
         _read_af(tmp_path, af)
     error = raised.value
+    assert isinstance(error, CsvReadError if af.startswith("undecoded(why") else FieldError)
     assert parts_of(error) is not None
     assert error.short() == short
     assert error.message(_MISC_NAMES).startswith("Undecoded")

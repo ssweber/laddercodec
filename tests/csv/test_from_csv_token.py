@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 
-from laddercodec import CsvReadError, FieldError, read_csv
+from laddercodec import CsvLocation, CsvReadError, FieldError, read_csv
 from laddercodec.csv.contract import CONDITION_COLUMNS, CSV_HEADER
 from laddercodec.instructions import (
     Call,
@@ -78,6 +78,14 @@ AF_TOKENS: list[tuple[type, str]] = [
     (Shift, "shift(C1..)"),
     # A token that read_csv refuses as an instruction of another class.
     (Coil, "copy(,TXT1)"),
+    # raw(...) and undecoded(...) tokens that do not follow their syntax.
+    (RawInstruction, "raw(Foo)"),
+    (RawInstruction, "raw(Foo,zz)"),
+    (RawInstruction, "raw(Foo,0x1234,65536)"),
+    (RawInstruction, "raw(Foo,0x1234,3,pins=2/1)"),
+    (RawInstruction, "raw(Foo,0x1234,1,bad)"),
+    (Coil, "raw(Foo,zz)"),
+    (Coil, "undecoded(why)"),
     # Tokens that both read the same way.
     (Coil, "out(Y001)"),
     (Copy, 'copy("hi",TXT1)'),
@@ -195,6 +203,38 @@ def test_a_token_of_another_kind_is_refused(cls: type, token: str) -> None:
         cls.from_csv_token(token)
 
 
+@pytest.mark.parametrize("token", ["raw(Foo,zz)", "undecoded(why)"])
+@pytest.mark.parametrize("unchecked", [False, True])
+def test_a_token_with_bad_syntax_raises_csv_read_error_at_its_cell(
+    tmp_path: Path, token: str, *, unchecked: bool
+) -> None:
+    """The error names no field, keeps the code invalid-token and has the AF cell's location.
+    ``unchecked=True`` keeps no such error."""
+    path = tmp_path / "main.csv"
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(CSV_HEADER)
+        writer.writerow(["R", "X1", *(["-"] * (len(CONDITION_COLUMNS) - 1)), token])
+    with pytest.raises(CsvReadError) as raised:
+        read_csv(path, unchecked=unchecked)
+    error = raised.value
+    assert (error.code, error.field, error.reason, error.click_id) == (
+        "invalid-token",
+        None,
+        None,
+        None,
+    )
+    location = CsvLocation.of(error)
+    assert location is not None
+    assert (location.line, location.column_name) == (2, "AF")
+
+
+def test_a_raw_rows_value_is_still_a_field_error() -> None:
+    with pytest.raises(FieldError) as raised:
+        RawInstruction.from_csv_token("raw(Foo,0102,rows=0)")
+    assert (raised.value.field, raised.value.code) == ("RawInstruction.rows", "invalid-raw")
+
+
 # ---------------------------------------------------------------------------
 # Email, Home, PositionMove and VelocityMove read the box's blob
 # ---------------------------------------------------------------------------
@@ -236,8 +276,9 @@ def test_a_box_token_with_another_box_is_refused(cls: type, name: str) -> None:
 @pytest.mark.parametrize(("cls", "name"), MOTION)
 def test_a_box_token_with_an_odd_field_is_refused(cls: type, name: str) -> None:
     token = cls().to_csv().replace("rows=3,sub=3,", "rows=3,sub=3,zz=1,")
-    with pytest.raises(FieldError, match="^Invalid field spec: 'zz=1'"):
+    with pytest.raises(CsvReadError, match="^Invalid field spec: 'zz=1'") as raised:
         cls.from_csv_token(token)
+    assert raised.value.code == "invalid-token"
 
 
 @pytest.mark.parametrize(

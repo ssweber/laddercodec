@@ -176,7 +176,7 @@ class Code(StrEnum):
     FOR_COUNT_BANK = "for-count-bank"
     """A For loop count in a bank the count doesn't take."""
     INVALID_TOKEN = "invalid-token"
-    """A CSV token that doesn't follow its instruction's syntax."""
+    """A ``raw(...)`` or ``undecoded(...)`` CSV token that doesn't follow its syntax, such as ``raw(Foo,zz)``. ``RawInstruction.from_csv_token()`` also refuses a token that is not a ``raw(...)`` call, such as ``hello`` or ``out(Y1)``, with this code, unless ``read_csv`` refuses that token. The error is a ``CsvReadError``."""
     INVALID_RAW = "invalid-raw"
     """A ``RawInstruction`` field with a value of the wrong type or out of range, or a ``raw(...)`` token whose ``rows=`` does not fit its ``pins=``."""
     INVALID_UNDECODED = "invalid-undecoded"

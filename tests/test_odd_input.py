@@ -2,7 +2,8 @@
 
 The tests cover two kinds of input. One is a field of the wrong type, such as `Contact(5)`.
 The other is a number of more than 4300 digits, which `int()` refuses to convert. A long
-number gets the refusal that a number of the same field that is merely too large gets.
+number gets the refusal that a number of the same field that is merely too large gets. A
+long number in the syntax of a `raw(...)` token raises `CsvReadError` instead.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from laddercodec import (
     UndecodedCommentWarning,
     read_csv,
 )
+from laddercodec.errors import CsvReadError, LaddercodecError
 from laddercodec.instructions.call import Call
 from laddercodec.instructions.copy import BlockCopy, Copy, Fill, Pack, Unpack
 from laddercodec.instructions.drum import Drum
@@ -677,9 +679,9 @@ def test_a_function_code_with_too_many_digits_is_not_a_number(tmp_path: Path) ->
 
 
 def test_a_raw_part_count_with_too_many_digits_is_out_of_range() -> None:
-    with pytest.raises(FieldError) as long:
+    with pytest.raises(CsvReadError) as long:
         RawInstruction.from_csv_token(f"raw(Email,0x1,{_LONG})")
-    with pytest.raises(FieldError) as large:
+    with pytest.raises(CsvReadError) as large:
         RawInstruction.from_csv_token("raw(Email,0x1,99999)")
     assert str(large.value) == (
         "raw(Email,...): part count 99999 is not a whole number from 0 to 65535"
@@ -687,18 +689,18 @@ def test_a_raw_part_count_with_too_many_digits_is_out_of_range() -> None:
     assert str(long.value) == (
         f"raw(Email,...): part count {_LONG} is not a whole number from 0 to 65535"
     )
-    assert (long.value.code, long.value.reason) == ("invalid-token", Reason.RANGE)
+    assert (long.value.code, long.value.reason) == ("invalid-token", None)
     assert (long.value.code, long.value.reason) == (large.value.code, large.value.reason)
 
 
 def test_a_raw_type_marker_past_32_bits_is_out_of_range() -> None:
     marker = "0x1" + "0" * 8  # one past the largest 32-bit value
-    with pytest.raises(FieldError) as raised:
+    with pytest.raises(CsvReadError) as raised:
         RawInstruction.from_csv_token(f"raw(Email,{marker},1)")
     assert str(raised.value) == (
         f"raw(Email,...): type marker {marker} is not a whole number from 0 to 0x" + "F" * 8
     )
-    assert (raised.value.code, raised.value.reason) == ("invalid-token", Reason.RANGE)
+    assert (raised.value.code, raised.value.reason) == ("invalid-token", None)
 
 
 def test_a_raw_rows_count_with_too_many_digits_is_out_of_range() -> None:
@@ -716,7 +718,7 @@ def test_a_raw_rows_count_with_too_many_digits_is_out_of_range() -> None:
 
 
 def test_a_raw_array_count_with_too_many_digits_is_an_invalid_field_spec() -> None:
-    with pytest.raises(FieldError) as raised:
+    with pytest.raises(CsvReadError) as raised:
         RawInstruction.from_csv_token(f"raw(Email,0x1,1,2237[{_LONG}]=0)")
     assert str(raised.value) == f"Invalid field spec: '2237[{_LONG}]=0'"
 
@@ -735,11 +737,20 @@ def test_a_33_bit_raw_type_marker_does_not_hide_an_earlier_refusal() -> None:
     """The type marker is checked after the rest of the token is read."""
     marker = f"0x{2**32:X}"
     for rest in ("99999", "1,rows=99", "1,zz", "2,pins=99"):
-        with pytest.raises(FieldError) as small:
+        with pytest.raises(LaddercodecError) as small:
             RawInstruction.from_csv_token(f"raw(Email,0x1,{rest})")
-        with pytest.raises(FieldError) as large:
+        with pytest.raises(LaddercodecError) as large:
             RawInstruction.from_csv_token(f"raw(Email,{marker},{rest})")
-        heads = [(str(e), e.field, e.code, e.reason) for e in (small.value, large.value)]
+        heads = [
+            (
+                type(e),
+                str(e),
+                getattr(e, "field", None),
+                getattr(e, "code", None),
+                getattr(e, "reason", None),
+            )
+            for e in (small.value, large.value)
+        ]
         assert heads[0] == heads[1], rest
 
 
@@ -761,7 +772,7 @@ def test_a_raw_part_count_of_many_leading_zeros_is_zero() -> None:
 
 
 def test_a_long_raw_part_count_is_shown_without_its_leading_zeros() -> None:
-    with pytest.raises(FieldError) as raised:
+    with pytest.raises(CsvReadError) as raised:
         RawInstruction.from_csv_token(f"raw(Email,0x1,{_ZEROS}{_LONG})")
     assert str(raised.value) == (
         f"raw(Email,...): part count {_LONG} is not a whole number from 0 to 65535"

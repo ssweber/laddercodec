@@ -4,7 +4,9 @@ Each class gives every refusal a reason and a field of its own. A refusal from S
 also holds CLICK's id for it, where laddercodec records one. A refusal raised while a target
 is built names the target's own field, such as ``ModbusTcpTarget.port``, and it is raised
 before any Send or Receive exists. A check that Send or Receive makes of its target names the
-instruction's field, such as ``Receive.target``.
+instruction's field, such as ``Receive.target``. A CSV token that does not follow its syntax
+raises ``CsvReadError`` with the code ``invalid-token``, and that error names no field and no
+reason.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import pytest
 
 import laddercodec
 from laddercodec import (
+    Code,
     CsvReadError,
     FieldError,
     ModbusAddress,
@@ -360,16 +363,9 @@ def test_raw_part_count_and_rows_reasons() -> None:
         ("raw(Tmr,0x2718,2,rows=99)", "RawInstruction.rows", Reason.RANGE),
         ("raw(Tmr,0x2718,2,rows=1,sub=256)", "RawInstruction.sub", Reason.RANGE),
         ("raw(Tmr,0x2718,2,rows=5,pins=2)", "RawInstruction.rows", Reason.FORM),
-        ("raw(Tmr,0x2718,1,pins=1)", None, Reason.FORM),
-        ("raw(Tmr,0x2718,3,pins=2/1)", None, Reason.FORM),
-        ("raw(Tmr,0x2718,2,pins=40)", None, Reason.FORM),
-        ("raw(Tmr,0x2718,2,sub=1,rows=1)", None, Reason.FORM),
-        ("raw(Tmr,00,pins=1)", None, Reason.FORM),
     ],
 )
-def test_raw_token_syntax_refusals_have_a_reason(
-    token: str, field: str | None, reason: Reason
-) -> None:
+def test_raw_token_field_refusals_have_a_reason(token: str, field: str, reason: Reason) -> None:
     with pytest.raises(FieldError) as caught:
         RawInstruction.from_csv_token(token)
     assert (caught.value.field, caught.value.reason) == (field, reason)
@@ -410,12 +406,10 @@ def test_undecoded_reasons(kwargs: dict[str, Any], field: str, reason: Reason) -
         ({"stop": "end"}, ['"why"'], "Undecoded.rung", Reason.MISSING),
         ({"rung": "1"}, ['"why"'], "Undecoded.stop", Reason.MISSING),
         ({"rung": "1", "stop": "halt"}, ['"why"'], "Undecoded.stop", Reason.CHOICE),
-        ({"rung": "1", "stop": "end"}, [], None, Reason.FORM),
-        ({"rung": "1", "stop": "end", "extra": "1"}, ['"why"'], None, Reason.FORM),
     ],
 )
 def test_undecoded_token_refusals_have_a_reason(
-    kwargs: dict[str, str], args: list[str], field: str | None, reason: Reason
+    kwargs: dict[str, str], args: list[str], field: str, reason: Reason
 ) -> None:
     with pytest.raises(FieldError) as caught:
         undecoded.parse_af_call(
@@ -500,24 +494,59 @@ def test_a_count_no_start_could_take_is_refused_beside_a_refused_address() -> No
 
 
 # ---------------------------------------------------------------------------
-# Token syntax: no field, the reason form
+# Token syntax: a CsvReadError with the code invalid-token
 # ---------------------------------------------------------------------------
+
+
+def _assert_syntax_error(error: CsvReadError) -> None:
+    """Assert that *error* is the refusal of a token's syntax, not of a field's value."""
+    assert not isinstance(error, FieldError)
+    assert (error.code, error.field, error.reason) == (Code.INVALID_TOKEN, None, None)
 
 
 @pytest.mark.parametrize(
     "token",
-    ["nope", "raw(Tmr)", "raw(Tmr,zz)", "raw(Tmr,0x2718,x)", "raw(Tmr,0x2718,2,zz)"],
+    [
+        "nope",
+        "raw(Tmr)",
+        "raw(Tmr,zz)",
+        "raw(Tmr,0x2718,x)",
+        "raw(Tmr,0x2718,2,zz)",
+        "raw(Tmr,0x2718,1,pins=1)",
+        "raw(Tmr,0x2718,3,pins=2/1)",
+        "raw(Tmr,0x2718,2,pins=40)",
+        "raw(Tmr,0x2718,2,sub=1,rows=1)",
+        "raw(Tmr,00,pins=1)",
+    ],
 )
-def test_raw_token_that_does_not_parse_is_form(token: str) -> None:
-    with pytest.raises(FieldError) as caught:
+def test_raw_token_that_does_not_parse_is_a_read_error(token: str) -> None:
+    with pytest.raises(CsvReadError) as caught:
         RawInstruction.from_csv_token(token)
-    assert (caught.value.field, caught.value.reason) == (None, Reason.FORM)
+    _assert_syntax_error(caught.value)
 
 
-def test_send_receive_token_that_does_not_parse_is_form() -> None:
-    with pytest.raises(FieldError) as caught:
+@pytest.mark.parametrize(
+    ("kwargs", "args"),
+    [
+        ({"rung": "1", "stop": "end"}, []),
+        ({"rung": "1", "stop": "end", "extra": "1"}, ['"why"']),
+    ],
+)
+def test_undecoded_token_that_does_not_parse_is_a_read_error(
+    kwargs: dict[str, str], args: list[str]
+) -> None:
+    with pytest.raises(CsvReadError) as caught:
+        undecoded.parse_af_call(
+            AfCall(name="undecoded", args=tuple(args), known=True, kwargs=kwargs)
+        )
+    _assert_syntax_error(caught.value)
+
+
+def test_send_receive_token_that_does_not_parse_is_a_read_error() -> None:
+    with pytest.raises(CsvReadError) as caught:
         parse_af_call(_call("poll"))
-    assert (caught.value.field, caught.value.reason) == (None, Reason.FORM)
+    _assert_syntax_error(caught.value)
+    assert str(caught.value) == "Unsupported send_receive instruction: 'poll'"
 
 
 @pytest.mark.parametrize("text", ["nonsense", 'Unknown(name="x")'])
@@ -530,7 +559,7 @@ def test_target_that_does_not_parse_is_a_read_error(text: str) -> None:
 
 
 @pytest.mark.parametrize("token", ["raw(Foo,0x1234,70000)", "raw(Foo,0x1234,300)"])
-def test_raw_token_with_too_many_parts_is_a_range_refusal(token: str) -> None:
-    with pytest.raises(FieldError) as caught:
+def test_raw_token_with_too_many_parts_is_a_read_error(token: str) -> None:
+    with pytest.raises(CsvReadError) as caught:
         RawInstruction.from_csv_token(token)
-    assert (caught.value.field, caught.value.reason) == (None, Reason.RANGE)
+    _assert_syntax_error(caught.value)

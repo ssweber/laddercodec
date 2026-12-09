@@ -131,7 +131,7 @@ Compare, Search, Out variants, Drum, Send and Receive, For, and laddercodec's ow
 | `remote-address-out-of-range` | A remote start outside the MODBUS 984 ranges, or past FFFDh. | OBJ-010 |
 | `invalid-modbus-target` | A Modbus target with a bad device_id, IP or port, or a Send or Receive target that is no Modbus target. |  |
 | `for-count-bank` | A For loop count in a bank the count doesn't take. | OBJ-004 |
-| `invalid-token` | A CSV token that doesn't follow its instruction's syntax. |  |
+| `invalid-token` | A `raw(...)` or `undecoded(...)` CSV token that doesn't follow its syntax, such as `raw(Foo,zz)`. `RawInstruction.from_csv_token()` also refuses a token that is not a `raw(...)` call, such as `hello` or `out(Y1)`, with this code, unless `read_csv` refuses that token. The error is a `CsvReadError`. |  |
 | `invalid-raw` | A `RawInstruction` field with a value of the wrong type or out of range, or a `raw(...)` token whose `rows=` does not fit its `pins=`. |  |
 | `invalid-undecoded` | An `Undecoded` field refused. |  |
 | `invalid-tee` | A `Tee` built around something other than one contact. |  |

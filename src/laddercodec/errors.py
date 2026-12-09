@@ -33,7 +33,8 @@ class LaddercodecError(ValueError):
     ``RawInstruction``, ``Undecoded``, ``Series``, ``Parallel``, ``Box``, ``Branch`` and
     ``Circuit`` name no address, but they still split into :meth:`short` and
     :meth:`detail`.  A
-    ``CsvReadError`` about the shape of a token shows no names.  For example,
+    ``CsvReadError`` about the shape of a token shows no names.  If its code is
+    ``invalid-token``, it still splits into :meth:`short` and :meth:`detail`.  For example,
     ``read_csv`` refuses ``blockcopy(DS1,DS10..DS20)`` with ``'DS1' is not a range``, and
     :meth:`message` returns that text with no name in it.  A ``CsvReadError`` that wraps a
     box's refusal shows names as that refusal does.  Any other error ignores the names.
@@ -179,8 +180,16 @@ class CsvReadError(LaddercodecError):
     A ``CsvReadError`` that is not about a refused field has ``field`` and ``reason`` set to
     ``None``, an empty ``fields``, and ``errors == (self,)``.  A pin token that does not
     parse and a rung with no rows are two examples.  Such a ``CsvReadError`` has ``code`` and
-    ``click_id`` set to ``None``, except in these two cases:
+    ``click_id`` set to ``None``, except in these cases:
 
+    - ``read_csv``, ``read_bundle`` and each ``from_csv_token()`` raise it for a ``raw(...)``
+      or ``undecoded(...)`` token that does not follow its syntax.  Its ``code`` is then
+      ``invalid-token``, and its ``click_id`` is ``None``.  ``RawInstruction.from_csv_token()``
+      raises it with this code for a token that is not a ``raw(...)`` call, such as
+      ``hello`` or ``out(Y1)``, unless ``read_csv`` refuses that token.  The
+      ``from_csv_token()`` of ``Email``, ``Home``, ``PositionMove`` and ``VelocityMove``
+      raises it with this code for a ``raw(...)`` token whose ``rows=`` and ``sub=`` state a
+      height other than the box's.
     - ``read_csv`` and ``read_bundle`` raise it for a rung that needs more than the 32 rows
       of a CLICK rung, in strict and in relaxed mode.  Its ``code`` is then
       ``layout-too-tall``, its ``click_id`` is ``None``, and its location is the rung's
