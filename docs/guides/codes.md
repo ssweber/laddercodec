@@ -179,11 +179,11 @@ Compare, Search, Out variants, Drum, Send and Receive, For, and laddercodec's ow
 
 ## Project size
 
-`check()` reports this only on a `Project`, about the whole project. Its `click_id` is `GUI-039` only when `steps()` has a measured cost for each form in the project, and the project has no Syntax Check error.
+`check()` reports this only on a `Project`, about the whole project. Its `click_id` is `GUI-039` when the project has no Syntax Check error.
 
 | Code | Meaning | CLICK id |
 |---|---|---|
-| `too-many-steps` | A project of more than the 8,000 program steps that CLICK holds. CLICK's box GUI-039 is not a Syntax Check error, and CLICK still saves the project. | GUI-039 |
+| `too-many-steps` | A project whose step count, as `steps()` estimates it, is above the 8,000 program steps that CLICK holds. CLICK's box GUI-039 is not a Syntax Check error, and CLICK still saves the project. | GUI-039 |
 
 ## Layout
 

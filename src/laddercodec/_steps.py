@@ -14,8 +14,8 @@ What each part of a program costs, by the rule:
   ``T`` wire.  The rungs after it cost nothing.  When that End or Return is alone on its rung,
   the rung costs nothing either.  A program with no such End or Return is counted as if one
   followed its last rung.  CLICK shows 0 steps for a project with such a program.
-- A contact (NO, NC, edge, immediate) costs 1, and a compare contact costs 3.  The contacts
-  of a pin row, such as a ``.reset()`` row, cost the same.
+- A contact (NO, NC, edge, immediate) costs 1, whatever its bank and address, and a compare
+  contact costs 3.  The contacts of a pin row, such as a ``.reset()`` row, cost the same.
 - A rung with no contact on its first row costs 1 more, for the rail.  A comment costs
   nothing.  A rung with no contact and no output, or only a NOP, costs nothing.
 - A rung with two or more outputs costs 1 more, and 1 more for each output with no contact on
@@ -23,34 +23,37 @@ What each part of a program costs, by the rule:
 - An OR block costs 1 more for each of its branches after the first that holds two or more
   elements in series.  A block that follows an element in series costs 1 more
   (:func:`_block_steps`).
-- Each instruction costs what :data:`INSTRUCTION_COSTS` lists for it.  An Out, a Set or a
-  Reset of a range costs 2.  A text constant of L characters in a Copy, a Fill, a compare
-  contact or a Search costs ``ceil((L - 1) / 2)`` more.  A Math costs what :func:`math_steps`
-  returns, and a drum what :func:`_drum_steps` returns.
+- Each instruction costs what :data:`INSTRUCTION_COSTS` lists for it, whatever its operands
+  and options.  An Out, a Set or a Reset of a range costs 2.  A text constant of L characters
+  in a Copy, a Fill, a compare contact or a Search costs ``ceil((L - 1) / 2)`` more.  A Math
+  costs what :func:`math_steps` returns, and a drum what :func:`_drum_steps` returns.
 
-A count is exact only for a form that CLICK measured:
+These rules give CLICK's Program Size for every case that CLICK measured, and ``steps()``
+applies them to every form.  :attr:`StepCount.unmeasured` names two kinds of item.
 
-- a contact or an instruction whose form (:func:`_form`) is in :data:`MEASURED_FORMS`.  The
-  form is the instruction's CSV text with each address, constant and text replaced by its
-  shape;
-- a Math whose result is in :data:`MEASURED_MATH_RESULTS` and whose every token is in
-  :data:`MEASURED_MATH_TOKENS`;
-- a rung whose OR blocks have a shape in :data:`MEASURED_OR_SHAPES`, and whose outputs have a
-  shape in :data:`MEASURED_OUTPUT_SHAPES`.
+An item that no rule covers costs a guess:
 
-Every other form counts high, and :attr:`StepCount.unmeasured` names it.  Each such item adds
-its own :data:`SLACK`:
+- Email, Home, Position and Velocity cost :data:`GUESSED_COST`, and 1 for every 2 characters
+  of each of their fields.  CLICK measured none of them;
+- a ``raw(...)`` instruction and an undecoded marker cost :data:`GUESSED_COST`.  An undecoded
+  marker may stand for more steps than it costs here;
+- a NOP on a rung with a contact or another output costs nothing, and is not an output.
+  CLICK measured a NOP only alone on its rung;
+- a condition that did not decode costs what a compare contact costs;
+- the OR blocks of a laid-out rung that has no series-parallel tree cost 1 for each contact
+  after the first (:func:`_shape_steps`).
 
-- a contact or an instruction counts the larger of the rule and :data:`LARGEST_COSTS`, and 1
-  more.  A drum counts the rule with each address taken as long, 1 for each register preset,
-  and 1 more;
-- a Math counts 1 more for each token and for a result that were not measured;
-- each OR block of a shape that was not measured counts 1 more.  Each output of a rung whose
-  outputs have a shape that was not measured counts 1 more;
-- an instruction with no measured form at all, such as Email, counts :data:`UNMEASURED_COST`
-  and 1 for every 2 characters of each of its fields.  So does a NOP on a rung with a
-  contact or another output, a condition that did not decode, and an undecoded marker.  An
-  undecoded marker may stand for more steps than it costs here.
+An item that a rule covers, in a form past what CLICK measured, costs what the rule gives:
+
+- a text constant of a length that :data:`MEASURED_TEXT_LENGTHS` does not list for its
+  instruction, and a ``$hh`` code in a Copy or a Fill;
+- a Math with a token whose key (:func:`_token_key`) is not in :data:`MEASURED_MATH_TOKENS`,
+  a Math that keeps the text CLICK saved in another form, and a formula that does not parse;
+- a drum of a kind and address length that CLICK did not measure (:func:`_drum_steps`);
+- a Break or a Continue in a For/Next loop.  CLICK measured each only outside a loop;
+- an OR block of a shape outside :data:`MEASURED_OR_SHAPES`, a rung whose outputs have a
+  shape outside :data:`MEASURED_OUTPUT_SHAPES`, and a pin row with no contact.  A pin row
+  with no contact costs 1, as the rail does.
 """
 
 from __future__ import annotations
@@ -107,12 +110,10 @@ SUBROUTINE_BASE = 4
 RAIL = 1
 CONTACT = 1
 COMPARE_CONTACT = 3
-#: The steps that each item with no measured cost adds to its count, so that the count is
-#: high.
-SLACK = 1
-#: The steps of an instruction with no measured form at all, before its fields.  It is a
-#: guess, above the largest cost in :data:`LARGEST_COSTS`.
-UNMEASURED_COST = 8
+#: The guessed steps of an instruction of a kind that CLICK never measured, before its
+#: fields.  It is above the cost that CLICK measured for each instruction other than a Math
+#: or a drum.
+GUESSED_COST = 8
 
 #: The steps of each instruction by the rule, by its CSV name, without its contacts.
 INSTRUCTION_COSTS: dict[str, int] = {
@@ -144,18 +145,6 @@ INSTRUCTION_COSTS: dict[str, int] = {
     "send": 7,
     "receive": 7,
 }
-#: The largest cost that CLICK measured for each instruction or its family, by CSV name.  A
-#: form that was not measured counts at least this, and :data:`SLACK` more.  An Out, a Set
-#: or a Reset of a range costs 2.  A Copy of a text of 3 characters costs 5.  For, Next,
-#: Break and Continue share For's 2.
-LARGEST_COSTS: dict[str, int] = {
-    **INSTRUCTION_COSTS,
-    "contact": CONTACT,
-    "compare": COMPARE_CONTACT,
-    **dict.fromkeys(("out", "latch", "reset", "toggle"), 2),
-    "copy": 5,
-    **dict.fromkeys(("for", "next", "break", "continue"), 2),
-}
 #: The steps of a drum, without its contacts, by its kind: a base, and the steps for each
 #: step of its pattern.  A drum with a long address costs 1 more (:func:`_drum_steps`).
 DRUM_COSTS: dict[str, tuple[int, int]] = {
@@ -163,217 +152,34 @@ DRUM_COSTS: dict[str, tuple[int, int]] = {
     "time_drum": (11, 1),
     "time_event_drum": (11, 2),
 }
-
-#: The form (:func:`_form`) of each contact and instruction whose cost CLICK measured.  A
-#: Break or a Continue in a For/Next loop has the form of its CSV text and `` in a loop``.
-#: CLICK measured a Break and a Continue only outside a loop.
-MEASURED_FORMS: frozenset[str] = frozenset(
-    {
-        # Contacts.
-        "C####",
-        "C###",
-        "C##",
-        "C#",
-        "X###",
-        "X###.immediate",
-        "fall(X###)",
-        "rise(X###)",
-        "~C##",
-        "~X###",
-        "DD#>######",
-        "DF#>#.#",
-        "DS##==DS###",
-        "DS#==#",
-        "DS#==DS#",
-        "DS#>#",
-        # Instructions.
-        "blockcopy(DS###..DS###,DS###..DS###)",
-        "blockcopy(TXT###..TXT###,DS###..DS###,convert=to_ascii)",
-        "blockcopy(TXT###..TXT###,DS###..DS###,convert=to_value)",
-        "break()",
-        "call(<text 4>)",
-        "call(<text 7>)",
-        "call(<text 9>)",
-        "continue()",
-        "copy(#,DS##)",
-        "copy(#,DS##,oneshot=#)",
-        "copy(#,DS#)",
-        "copy(#.#,DF##)",
-        "copy(<text 1>,TXT###)",
-        "copy(<text 3>,TXT###)",
-        "copy(DF###,DD###)",
-        "copy(DF###,DD###,convert=to_binary)",
-        "copy(DS###,DS###)",
-        "copy(DS###,DS##)",
-        "copy(DS###,DS[DS###])",
-        "copy(DS###,TXT###,convert=to_binary)",
-        "copy(DS###,TXT###,convert=to_text(suppress_zero=#,termination_code=none))",
-        "copy(DS##,DS##)",
-        "copy(DS[DS###],DS###)",
-        "copy(TXT###,DS###,convert=to_ascii)",
-        "copy(TXT###,DS###,convert=to_value)",
-        "count_down(CT#,CTD#,preset=##)",
-        "count_up(CT#,CTD#,preset=##)",
-        "end()",
-        "event_drum(outputs=[C###*2],events=[C###*16],pattern=[[#*2]*16],current_step=DS###,completion_flag=C###)",
-        "event_drum(outputs=[C###*2],events=[C###*2],pattern=[[#*2]*2],current_step=DS###,completion_flag=C###)",
-        "event_drum(outputs=[C###*2],events=[C###*3],pattern=[[#*2]*3],current_step=DS###,completion_flag=C###)",
-        "event_drum(outputs=[C###*2],events=[C###*3],pattern=[[#*2]*3],current_step=DS##,completion_flag=C###)",
-        "event_drum(outputs=[C###*2],events=[C###*4],pattern=[[#*2]*4],current_step=DS###,completion_flag=C###)",
-        "event_drum(outputs=[C###*2],events=[C###*8],pattern=[[#*2]*8],current_step=DS###,completion_flag=C###)",
-        "event_drum(outputs=[C###*2],events=[C###],pattern=[[#*2]],current_step=DS###,completion_flag=C###)",
-        "event_drum(outputs=[C###*3],events=[C###*3],pattern=[[#*3]*3],current_step=DS###,completion_flag=C###)",
-        "fill(#,DS###..DS###)",
-        "flasher(C##,on_acc=TD##,on_preset=###,off_acc=TD##,off_preset=###,unit=Tms)",
-        "for(#)",
-        "for(#,oneshot=#)",
-        "latch(C##)",
-        "latch(C#..C#)",
-        "next()",
-        "off_delay(T#,TD#,preset=####,unit=Tms)",
-        "on_delay(T#,TD#,preset=####,unit=Tms)",
-        "on_delay(T#,TD#,preset=DS#,unit=Tms)",
-        "out(C###)",
-        "out(C##)",
-        "out(C#)",
-        "out(C#,oneshot=#)",
-        "out(C#..C#)",
-        "out(Y###)",
-        "out(immediate(Y###))",
-        "pack_bits(C###..C###,DS##)",
-        "pack_words(DH#..DH#,DD##)",
-        "receive(target=ModbusRtuTarget(name=<text 3>,com_port=<text 4>,device_id=#),remote_start=<text 3>,dest=DS#,receiving=C#,success=C#,error=C#,exception_response=DS###)",
-        "receive(target=ModbusRtuTarget(name=<text 3>,com_port=<text 4>,device_id=#),remote_start=<text 3>,dest=DS#..DS#,receiving=C#,success=C#,error=C#,exception_response=DS###)",
-        "reset(C####..C####)",
-        "reset(C##)",
-        "reset(C##..C##)",
-        "reset(C#..C#)",
-        "return()",
-        "search(DS###..DS### == #,result=DS##,found=C##)",
-        "search(DS###..DS### == DS###,result=DS###,found=C#)",
-        "search(DS###..DS### == DS###,result=DS###,found=C#,continuous=#)",
-        "search(TXT###..TXT### == <text 1>,result=DS###,found=C#)",
-        "search(TXT###..TXT### == TXT###,result=DS###,found=C#)",
-        "send(target=ModbusRtuTarget(name=<text 3>,com_port=<text 4>,device_id=#),remote_start=<text 3>,source=DS#,sending=C#,success=C#,error=C#,exception_response=DS###)",
-        "send(target=ModbusRtuTarget(name=<text 3>,com_port=<text 4>,device_id=#),remote_start=<text 3>,source=DS#..DS#,sending=C#,success=C#,error=C#,exception_response=DS###)",
-        "send(target=ModbusTcpTarget(name=<text 3>,ip=<text 12>,port=###,device_id=#),remote_start=<text 2>,source=C##,sending=C#,error=C#,exception_response=DS###)",
-        "send(target=ModbusTcpTarget(name=<text 3>,ip=<text 12>,port=###,device_id=#),remote_start=<text 2>,source=C##,sending=C#,success=C#,error=C#)",
-        "send(target=ModbusTcpTarget(name=<text 3>,ip=<text 12>,port=###,device_id=#),remote_start=<text 2>,source=C##,sending=C#,success=C#,error=C#,exception_response=DS###)",
-        "send(target=ModbusTcpTarget(name=<text 3>,ip=<text 12>,port=###,device_id=#),remote_start=<text 2>,source=C##,sending=C#,success=C#,exception_response=DS###)",
-        "send(target=ModbusTcpTarget(name=<text 3>,ip=<text 12>,port=###,device_id=#),remote_start=<text 2>,source=C##,success=C#,error=C#,exception_response=DS###)",
-        "shift(C###..C###)",
-        "time_drum(outputs=[C####*2],presets=[DS####*2],unit=Tms,pattern=[[#*2]*2],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_drum(outputs=[C####*2],presets=[DS####,###],unit=Ts,pattern=[[#*2]*2],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_drum(outputs=[C###*2],presets=[####*16],unit=Tms,pattern=[[#*2]*16],current_step=DS###,accumulator=TD#,completion_flag=C###)",
-        "time_drum(outputs=[C###*2],presets=[####*2],unit=Tms,pattern=[[#*2]*2],current_step=DS###,accumulator=TD#,completion_flag=C###)",
-        "time_drum(outputs=[C###*2],presets=[####*3],unit=Tms,pattern=[[#*2]*3],current_step=DS###,accumulator=TD#,completion_flag=C###)",
-        "time_drum(outputs=[C###*2],presets=[####*4],unit=Tms,pattern=[[#*2]*4],current_step=DS###,accumulator=TD#,completion_flag=C###)",
-        "time_drum(outputs=[C###*2],presets=[####*8],unit=Tms,pattern=[[#*2]*8],current_step=DS###,accumulator=TD#,completion_flag=C###)",
-        "time_drum(outputs=[C###*2],presets=[####],unit=Tms,pattern=[[#*2]],current_step=DS###,accumulator=TD#,completion_flag=C###)",
-        "time_drum(outputs=[C###*2],presets=[###*3],unit=Tms,pattern=[[#*2]*3],current_step=DS##,accumulator=TD##,completion_flag=C###)",
-        "time_event_drum(outputs=[C####*2],presets=[####*16],events=[C####*16],unit=Tms,pattern=[[#*2]*16],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[####*2],events=[C####*2],unit=Tms,pattern=[[#*2]*2],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[####*3],events=[C####*3],unit=Tms,pattern=[[#*2]*3],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[####*4],events=[C####*4],unit=Tms,pattern=[[#*2]*4],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[####*8],events=[C####*8],unit=Tms,pattern=[[#*2]*8],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[####],events=[C####],unit=Tms,pattern=[[#*2]],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[#*2],events=[C####*2],unit=Td,pattern=[[#*2]*2],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[#,None],events=[None,C####],unit=Th,pattern=[[#*2]*2],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*2],presets=[DS####,None],events=[C####*2],unit=Ts,pattern=[[#*2]*2],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*3],presets=[####,None,###],events=[None,C####*2],unit=Tms,pattern=[[#*3]*3],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "time_event_drum(outputs=[C####*3],presets=[#*2,None],events=[None,C####*2],unit=Tm,pattern=[[#*3]*3],current_step=DS####,accumulator=TD###,completion_flag=C####)",
-        "toggle(C##)",
-        "unpack_to_bits(DS##,C###..C###)",
-        "unpack_to_words(DD##,DH#..DH#)",
-    }
+#: The kind of each drum that CLICK measured, and whether its addresses were long.
+MEASURED_DRUMS: frozenset[tuple[str, bool]] = frozenset(
+    {("event_drum", False), ("time_drum", False), ("time_drum", True), ("time_event_drum", True)}
 )
 
-#: The mode, One Shot, bank and number of digits of each Math result that CLICK measured.
-MEASURED_MATH_RESULTS: frozenset[tuple[str, bool, str, int]] = frozenset(
-    {
-        ("decimal", False, "DD", 3),
-        ("decimal", False, "DF", 1),
-        ("decimal", False, "DF", 3),
-        ("decimal", False, "DS", 1),
-        ("decimal", False, "DS", 2),
-        ("decimal", False, "DS", 3),
-        ("decimal", True, "DF", 1),
-        ("hex", False, "DH", 1),
-        ("hex", False, "DH", 3),
-    }
-)
+#: The lengths of the text constants that CLICK measured, by the CSV name of the instruction
+#: or ``"compare"``.  CLICK measured no text constant in a Fill or a compare contact.
+MEASURED_TEXT_LENGTHS: dict[str, frozenset[int]] = {
+    "copy": frozenset({1, 3}),
+    "search": frozenset({1}),
+}
 
-#: The key (:func:`_token_key`) of each Math token that CLICK measured, after the mode.
+#: The banks of the Math addresses that CLICK measured.
+_MEASURED_MATH_BANKS = ("CTD", "DD", "DF", "DS", "SD", "TD", "X", "Y", "DH", "XD", "YD")
+#: The key (:func:`_token_key`) of each kind of Math token that CLICK measured.  An address
+#: is measured in every number of digits, a constant in every length and an operator in
+#: every word.
 MEASURED_MATH_TOKENS: frozenset[tuple[object, ...]] = frozenset(
     {
-        *(
-            ("decimal", "addr", bank, digits, False)
-            for bank, digits in (
-                ("CTD", 1),
-                ("CTD", 3),
-                ("DD", 3),
-                ("DF", 1),
-                ("DF", 3),
-                ("DS", 1),
-                ("DS", 2),
-                ("DS", 3),
-                ("DS", 4),
-                ("SD", 1),
-                ("SD", 2),
-                ("TD", 1),
-                ("TD", 3),
-                ("X", 3),
-                ("Y", 3),
-            )
-        ),
-        *(("decimal", "const", "F", "real", False, length) for length in (3, 4, 5, 8, 9)),
-        *(("decimal", "const", "H", "int", False, length) for length in (1, 2, 3, 4, 5)),
-        ("decimal", "const", "H", "int", True, 1),
-        *(("decimal", "const", "W", "int", False, length) for length in (5, 6, 9)),
-        *(
-            ("decimal", "func", name)
-            for name in (
-                "ABS",
-                "ACOS",
-                "ASIN",
-                "ATAN",
-                "AVG",
-                "COS",
-                "DEG",
-                "LN",
-                "LOG",
-                "MAX",
-                "MDN",
-                "MIN",
-                "RAD",
-                "RAND",
-                "SIN",
-                "SQRT",
-                "SUM",
-                "TAN",
-            )
-        ),
-        *(("decimal", "op", "*", "mid", after) for after in ("(", "addr", "const", "func", "pi")),
-        *(("decimal", "op", "+", "mid", after) for after in ("(", "addr", "const", "func")),
-        ("decimal", "op", "-", "mid", "addr"),
-        ("decimal", "op", "-", "start", "addr"),
-        ("decimal", "op", "/", "mid", "addr"),
-        ("decimal", "op", "MOD", "mid", "addr"),
-        ("decimal", "op", "^", "mid", "addr"),
-        *(("decimal", kind) for kind in ("(", ")", ",", ":", "pi")),
-        *(("hex", kind) for kind in ("(", ")", ",")),
-        ("hex", "addr", "DH", 1, False),
-        ("hex", "addr", "DH", 3, False),
-        ("hex", "addr", "XD", 1, False),
-        ("hex", "addr", "YD", 1, False),
-        ("hex", "const", "UH", "int", False, 1),
-        ("hex", "const", "UH", "int", False, 5),
-        *(("hex", "func", name) for name in ("LRO", "LSH", "RRO", "RSH")),
-        ("hex", "op", "+", "mid", "addr"),
-        ("hex", "op", "+", "mid", "const"),
-        ("hex", "op", "AND", "mid", "addr"),
-        ("hex", "op", "OR", "mid", "addr"),
-        ("hex", "op", "XOR", "mid", "addr"),
+        *(("addr", bank, False) for bank in _MEASURED_MATH_BANKS),
+        ("const", "H", "int", False),
+        ("const", "H", "int", True),
+        ("const", "W", "int", False),
+        ("const", "UH", "int", False),
+        ("const", "F", "real", False),
+        *(("op", "mid", after) for after in ("(", "addr", "const", "func", "pi")),
+        ("op", "start", "addr"),
+        *((kind,) for kind in ("func", "(", ")", ",", ":", "pi")),
     }
 )
 
@@ -423,6 +229,11 @@ _NAMES: dict[type, str] = {
     Break: "break",
     Continue: "continue",
     Math: "math",
+    # These four write a raw(...) token.
+    Email: "email",
+    Home: "home",
+    PositionMove: "position",
+    VelocityMove: "velocity",
 }
 #: The instruction classes whose ``kind`` is their CSV name.
 _KINDS = (Coil, OutVariant, Timer, Counter, Pack, Unpack, Drum)
@@ -437,10 +248,11 @@ _WIRES = frozenset({"", "-", "|", "T"})
 _RUNS_RIGHT = frozenset({"-", "T"})
 #: The prefixes of a Math constant as the internal formula stores it.
 _CONSTANT_PREFIXES = ("UH", "H", "W", "F")
-#: The bit banks whose addresses in a Math cost :data:`BIT_ADDRESS` quarter steps each.
-_BIT_BANKS = frozenset({"X", "Y"})
-#: The quarter steps of an X or Y address in a Math, whatever its digits.  A weight of 1 or 2
-#: gives each measured Math, and the rule takes the larger.
+#: The bit banks of a Math, whose addresses cost :data:`BIT_ADDRESS` quarter steps each.
+_BIT_BANKS = frozenset({"X", "Y", "C", "T", "SC"})
+#: The quarter steps of a bit address in a Math, whatever its digits.  For an X or a Y
+#: address, a weight of 1 or 2 gives each measured Math, and the rule takes the larger.
+#: CLICK measured no C, T or SC address in a Math.
 BIT_ADDRESS = 2
 #: The tags of a Math blob that hold its formula: the display template with ``@`` for each
 #: address, the internal formula, and the display formula.
@@ -449,14 +261,8 @@ _INTERNAL_TAG = 0x61FD
 _DISPLAY_TAG = 0x6228
 #: The Math operators, for a formula that does not parse.
 _WORD_OPERATORS = frozenset({"+", "-", "*", "/", "^", "MOD", "AND", "OR", "XOR"})
-#: A text constant, a hex constant or a digit in the CSV text of an instruction.
-_SHAPE_RE = re.compile(r'"(?:[^"]|"")*"|\b[0-9A-F]+h\b|\d')
 #: A text constant in the CSV text of an instruction.
 _TEXT_RE = re.compile(r'"((?:[^"]|"")*)"')
-#: A list in the CSV text of an instruction that holds no list.
-_LIST_RE = re.compile(r"\[([^\[\]]*)\]")
-#: A list that :func:`_runs` has set aside.
-_HELD_RE = re.compile("\x00(\\d+)\x00")
 
 
 @dataclass(frozen=True)
@@ -471,11 +277,13 @@ class StepCount:
         The steps of each program, by ``Program.name``: the main program first, then each
         subroutine in its order.
     unmeasured:
-        What has no measured cost, sorted.  An instruction is named by its CSV name, such as
-        ``"math"`` or ``"copy"``.  A contact is ``"contact"`` or ``"compare"``, a NOP is
+        What the count holds that CLICK did not measure, sorted.  That is an item of a kind
+        that CLICK never measured, whose cost is a guess, and an item that a rule covers in
+        a form past what CLICK measured.  An instruction is named by its CSV name, such as
+        ``"copy"``.  Email, Home, Position and Velocity are ``"email"``, ``"home"``,
+        ``"position"`` and ``"velocity"``.  A compare contact is ``"compare"``, a NOP is
         ``"NOP"``, and a condition that did not decode is ``"unknown condition"``.  A rung
-        shape is ``"OR shapes"``, ``"output shapes"`` or ``"pin shapes"``.  When this is not
-        empty, ``total`` is an estimate, above CLICK's count.
+        shape is ``"OR shapes"``, ``"output shapes"`` or ``"pin shapes"``.
     """
 
     total: int
@@ -501,10 +309,8 @@ def at_most(project: Project) -> int:
     count 2 for each contact, 1 for each output and 2 for each row, and it counts 3 more for
     each output.  CLICK's layout keeps each contact and each output of the rung.  It can split
     the rung into one rung for each output at most.  Each of those rungs costs at most 1 for
-    the rail, and at most 1 more than its outputs for two or more outputs.  An output shape
-    that was not measured costs 1 for each output.  The OR blocks cost at most 1 less than
-    the contacts, and an OR shape that was not measured costs 1 for each block.  A pin with
-    no contact costs 2.
+    the rail, and at most 1 more than its outputs for two or more outputs.  The OR blocks
+    cost at most 1 less than the contacts, and a pin with no contact costs 1.
     """
     return _count(project, laid_out=False).total
 
@@ -540,13 +346,14 @@ def _count(project: Project | Program, *, laid_out: bool) -> StepCount:
 def math_steps(
     formula: Formula, source: str | None = None, mode: str = "decimal"
 ) -> tuple[int, bool]:
-    """Return the steps of a Math with *formula* in *mode*, and whether that count is exact.
+    """Return the steps of a Math with *formula* in *mode*, and whether CLICK measured each
+    of its kinds of token.
 
     The count is ``3 + ceil(Q / 4) + constants``.  Q adds up quarter steps:
 
     - each digit of a register address: 1.  ``DS1`` has 1, ``DS101`` 3 and ``DS1000`` 4.
       The bank letters cost nothing, and both ends of a range count;
-    - an X or Y address: :data:`BIT_ADDRESS`, whatever its digits;
+    - a bit address (X, Y, C, T, SC): :data:`BIT_ADDRESS`, whatever its digits;
     - an operator (``+ - * / ^ MOD AND OR XOR``) before a constant or ``PI``: 2;
     - a sign at the start, before an address, such as the ``-`` of ``- DS101``: 0;
     - any other operator: 3;
@@ -566,23 +373,22 @@ def math_steps(
     For a colon and an X or Y address, two weights fit every measured formula, and the
     rule takes the larger.
 
-    The count is exact when the key of each token (:func:`_token_key`) is in
-    :data:`MEASURED_MATH_TOKENS`.  Each other token adds :data:`SLACK`, so that the count is
-    high.
+    The second value is whether the key of each token (:func:`_token_key`) is in
+    :data:`MEASURED_MATH_TOKENS`.
 
     *source* is the text that *formula* was parsed from.  When it is given, the digits of
     each address are counted as *source* writes them, such as 3 for ``DS001``.
     """
     quarters = 0
     constants = 0
-    slack = 0
+    measured = True
     tokens = formula.tokens
     for at, token in enumerate(tokens):
         kind = token.kind
         before = tokens[at - 1].kind if at else None
         after = tokens[at + 1].kind if at + 1 < len(tokens) else None
-        if (mode, *_token_key(tokens, at, source)) not in MEASURED_MATH_TOKENS:
-            slack += SLACK
+        if _token_key(tokens, at, source) not in MEASURED_MATH_TOKENS:
+            measured = False
         if kind == "addr":
             parts = address_parts(token.text)
             if parts is not None and parts[0] in _BIT_BANKS:
@@ -610,18 +416,16 @@ def math_steps(
             continue
         elif kind in ("func", "pi"):
             quarters += 2 if len(token.text) <= 3 else 4
-    count = 3 + ceil(quarters / 4) + constants + slack
-    return count, slack == 0
+    return 3 + ceil(quarters / 4) + constants, measured
 
 
 def _token_key(tokens: Sequence[Token], at: int, source: str | None = None) -> tuple[object, ...]:
-    """Return what the cost of the Math token at *at* in *tokens* may depend on.
+    """Return the kind of the Math token at *at* in *tokens*, for :data:`MEASURED_MATH_TOKENS`.
 
-    An address is its bank, its digits as *source* writes them, and whether it ends in
-    ``u``.  A constant is its prefix as CLICK stores it, whether it is real, whether it has
-    a sign, and its length without the prefix and the sign.  An operator is its text, where
-    it stands (at the start, after ``(`` or ``,``, or elsewhere), and the kind of the token
-    after it.  A function is its name.  Any other token is its kind.
+    An address is its bank, and whether it ends in ``u`` as *source* writes it.  A constant
+    is its prefix as CLICK stores it, whether it is real, and whether it has a sign.  An
+    operator is where it stands (at the start, after ``(`` or ``,``, or elsewhere), and the
+    kind of the token after it.  Any other token is its kind.
     """
     token = tokens[at]
     kind = token.kind
@@ -629,21 +433,18 @@ def _token_key(tokens: Sequence[Token], at: int, source: str | None = None) -> t
         written = _written(token, source)
         parts = address_parts(token.text)
         bank = parts[0] if parts is not None else ""
-        return (kind, bank, sum(c.isdigit() for c in written), written[-1:] in ("u", "U"))
+        return (kind, bank, written[-1:] in ("u", "U"))
     if kind == "const":
         internal = token.internal or token.text
         prefix = next((p for p in _CONSTANT_PREFIXES if internal.startswith(p)), "")
         stored = _stored_digits(internal)
-        signed = stored[:1] in ("+", "-")
         real = "real" if token.real is not None else "int"
-        return (kind, prefix, real, signed, len(stored.lstrip("+-")))
+        return (kind, prefix, real, stored[:1] in ("+", "-"))
     if kind == "op":
         before = tokens[at - 1].kind if at else None
         after = tokens[at + 1].kind if at + 1 < len(tokens) else None
         where = "start" if before is None else ("open" if before in ("(", ",") else "mid")
-        return (kind, token.text, where, after)
-    if kind == "func":
-        return (kind, token.text)
+        return (kind, where, after)
     return (kind,)
 
 
@@ -751,6 +552,10 @@ def _part_steps(part: Rung, rows: list[_Row], tally: _Tally) -> int:
         count += sum(_contact_steps(c, tally) for c in contacts)
         if token == "" or token is None:
             continue
+        if token == "NOP":
+            # CLICK measured a NOP only alone on its rung, where it costs nothing.
+            tally.flag("NOP")
+            continue
         count += _instruction_steps(token, tally)
         outputs += 1
         if index == 0 or not contacts:
@@ -767,10 +572,12 @@ def _shape_steps(part: Rung, rows: list[_Row], outputs: int, tally: _Tally) -> i
     or more rows.
 
     When the rung is laid out, they are read from its series-parallel tree
-    (:func:`_tree_steps`).  Otherwise, or when the rung has no such tree, they count 2 for
-    each contact, 1 for each output and 2 for each row.  That is at or above the steps that
-    :func:`_tree_steps` returns for any rung with as many contacts, outputs and rows.
+    (:func:`_tree_steps`).  A laid-out rung with no such tree costs a guess: 1 for each
+    contact after the first.  A rung that is not laid out counts 2 for each contact, 1 for
+    each output and 2 for each row.  That is at or above the steps that :func:`_tree_steps`
+    returns for any rung with as many contacts, outputs and rows.
     """
+    contacts = sum(len(c) for c, _, _ in rows)
     if tally.laid_out:
         try:
             found = trees(network_of_rung(part))
@@ -779,7 +586,7 @@ def _shape_steps(part: Rung, rows: list[_Row], outputs: int, tally: _Tally) -> i
         if len(found) == 1:
             return _tree_steps(found[0], tally)
         tally.flag("OR shapes")
-    contacts = sum(len(c) for c, _, _ in rows)
+        return max(contacts - 1, 0)
     return 2 * contacts + outputs + 2 * len(rows)
 
 
@@ -787,36 +594,31 @@ def _tree_steps(tree: RungTree, tally: _Tally) -> int:
     """Return the steps of the OR blocks, pins and output branches of one laid-out rung.
 
     The blocks cost what :func:`_block_steps` gives.  A pin with no contact costs
-    :data:`RAIL`.  Then each item whose shape was not measured adds :data:`SLACK`: each OR
-    block outside :data:`MEASURED_OR_SHAPES`, each pin with no contact, and each output of a
-    rung whose outputs are outside :data:`MEASURED_OUTPUT_SHAPES`.
+    :data:`RAIL`.  The tally names each shape that CLICK did not measure: an OR block
+    outside :data:`MEASURED_OR_SHAPES`, a pin with no contact, and outputs outside
+    :data:`MEASURED_OUTPUT_SHAPES`.
     """
     branch = tree.branch
     outputs = _output_shape(branch)
     count = _block_steps(branch.series, preceded=False)
-    blocks = _block_count(branch.series)
-    if blocks and (outputs != ("box",) or _signature(branch.series) not in MEASURED_OR_SHAPES):
+    if _block_count(branch.series) and (
+        outputs != ("box",) or _signature(branch.series) not in MEASURED_OR_SHAPES
+    ):
         tally.flag("OR shapes")
-        count += SLACK * blocks
     for sub in _branches(branch):
         count += _block_steps(sub.series, preceded=True)
-        blocks = _block_count(sub.series)
-        if blocks:
+        if _block_count(sub.series):
             tally.flag("OR shapes")
-            count += SLACK * blocks
     for pin in tree.pins.values():
         if not pin.series:
             tally.flag("pin shapes")
-            count += RAIL + SLACK
+            count += RAIL
             continue
         count += _block_steps(pin.series, preceded=False)
-        blocks = _block_count(pin.series)
-        if blocks:
+        if _block_count(pin.series):
             tally.flag("OR shapes")
-            count += SLACK * blocks
     if (bool(branch.series), outputs) not in MEASURED_OUTPUT_SHAPES:
         tally.flag("output shapes")
-        count += SLACK * _box_count(branch)
     return count
 
 
@@ -896,73 +698,65 @@ def _branches(branch: OutputBranch) -> list[OutputBranch]:
     return found
 
 
-def _box_count(branch: OutputBranch) -> int:
-    return sum(1 if isinstance(i, BoxItem) else _box_count(i) for i in branch.items)
-
-
 def _contact_steps(contact: object, tally: _Tally) -> int:
     if isinstance(contact, CompareContact):
-        name, rule = "compare", COMPARE_CONTACT + _text_steps(contact)
-    elif isinstance(contact, Condition):
-        name, rule = "contact", CONTACT
-    else:
-        tally.flag("unknown condition" if isinstance(contact, UnknownCondition) else "condition")
-        return UNMEASURED_COST
-    if _form(contact) in MEASURED_FORMS:
-        return rule
-    tally.flag(name)
-    return max(rule, LARGEST_COSTS[name]) + SLACK
+        return COMPARE_CONTACT + _text_steps(contact, "compare", tally)
+    if isinstance(contact, Condition):
+        return CONTACT
+    tally.flag("unknown condition" if isinstance(contact, UnknownCondition) else "condition")
+    return COMPARE_CONTACT
 
 
 def _instruction_steps(token: object, tally: _Tally) -> int:
     name = _name(token)
     if isinstance(token, Math):
         return _math_steps(token, tally)
-    in_loop = tally.loops > 0 and isinstance(token, (Break, Continue))
     if isinstance(token, ForLoop):
         tally.loops += 1
     elif isinstance(token, Next):
         tally.loops = max(tally.loops - 1, 0)
-    measured = _form(token, in_loop=in_loop) in MEASURED_FORMS
-    if isinstance(token, Drum):
-        cost = _drum_steps(token, name, measured=measured)
-    elif name in INSTRUCTION_COSTS:
-        rule = _rule_steps(token, name)
-        cost = rule if measured else max(rule, LARGEST_COSTS[name]) + SLACK
-        if not measured and _is_code(token):
-            # CLICK never measured a $hh code in any form.
-            cost = max(cost, UNMEASURED_COST)
-    else:
-        cost = UNMEASURED_COST + _field_steps(token)
-    if not measured:
+    elif isinstance(token, (Break, Continue)) and tally.loops:
         tally.flag(name)
-    return cost
-
-
-def _rule_steps(token: object, name: str) -> int:
-    """Return the steps of *token*, an instruction other than a Math or a drum, by the rule."""
+    if isinstance(token, Drum):
+        return _drum_steps(token, name, tally)
+    if name not in INSTRUCTION_COSTS:
+        tally.flag(name)
+        return GUESSED_COST + _field_steps(token)
     if isinstance(token, Coil) and token.range_end is not None:
         return 2
-    return INSTRUCTION_COSTS[name] + _text_steps(token)
+    return INSTRUCTION_COSTS[name] + _text_steps(token, name, tally)
 
 
-def _text_steps(token: object) -> int:
+def _text_steps(token: object, name: str, tally: _Tally) -> int:
     """Return the steps of the text constants of *token*, besides the instruction's own.
 
     A text of L characters in a Copy, a Fill, a compare contact or a Search costs
     ``ceil((L - 1) / 2)``.  A ``$hh`` code in a Copy or a Fill counts as a text of its
-    characters, such as 3 for ``$0D``.
+    characters, such as 3 for ``$0D``.  The tally names *name* for a length that
+    :data:`MEASURED_TEXT_LENGTHS` does not list, and for a ``$hh`` code.
     """
     if not isinstance(token, _WITH_TEXT):
         return 0
-    try:
-        text = token.to_csv()
-    except (LaddercodecError, NotImplementedError):
-        text = ""
-    lengths = [len(t.replace('""', '"')) for t in _TEXT_RE.findall(text)]
-    if _is_code(token):
-        lengths.append(len(_source(token).strip()))
+    lengths = _text_lengths(token)
+    code = _source(token).strip()
+    if code.startswith("$"):
+        lengths.append(len(code))
+        tally.flag(name)
+    measured = MEASURED_TEXT_LENGTHS.get(name, frozenset())
+    if any(length not in measured for length in lengths):
+        tally.flag(name)
     return sum(ceil((length - 1) / 2) for length in lengths if length)
+
+
+def _text_lengths(token: object) -> list[int]:
+    """Return the length of each text constant of *token*, as its CSV text quotes it."""
+    try:
+        text = token.to_csv()  # ty: ignore[missing-attribute]
+    except (LaddercodecError, NotImplementedError):
+        return []
+    if not isinstance(text, str):
+        return []
+    return [len(t.replace('""', '"')) for t in _TEXT_RE.findall(text)]
 
 
 def _source(token: object) -> str:
@@ -976,11 +770,6 @@ def _source(token: object) -> str:
     return source
 
 
-def _is_code(token: object) -> bool:
-    """Return whether *token* is a Copy or a Fill of a ``$hh`` code."""
-    return _source(token).strip().startswith("$")
-
-
 def _field_steps(token: object) -> int:
     """Return 1 step for every 2 characters of each field of *token* that holds a value.
 
@@ -992,31 +781,40 @@ def _field_steps(token: object) -> int:
     return sum(ceil(len(v) / 2) for v in values if isinstance(v, str))
 
 
-def _drum_steps(drum: Drum, name: str, *, measured: bool) -> int:
+def _drum_steps(drum: Drum, name: str, tally: _Tally) -> int:
     """Return the steps of *drum*, without its contacts.
 
     A drum costs what :data:`DRUM_COSTS` gives for its kind and the steps of its pattern.
-    Its outputs cost nothing.  It costs 1 more when its current step has 4 digits, its
-    accumulator 3 or more, or its completion flag 4 or more.  In each drum that was
-    measured, the three are long together or short together.
+    Its outputs and presets cost nothing.  It costs 1 more when its current step has 4
+    digits, its accumulator 3 or more, or its completion flag 4 or more.
 
-    A drum whose form was not measured costs 1 more for a long address whatever its
-    addresses, 1 more for each preset that is a register, and :data:`SLACK` more.
+    In each drum that CLICK measured, these three addresses and the outputs and events were
+    all long or all short.  Only a long drum held a register preset.  The tally names
+    *name* for a drum past that: one whose addresses are long and short together, or that
+    holds a register preset and is short.  It names
+    *name* too for a kind that CLICK measured only long or only short
+    (:data:`MEASURED_DRUMS`), in the other length.  An output or an event is long when it
+    has 4 digits.
     """
-    costs = DRUM_COSTS.get(name)
-    if costs is None or not drum.pattern:
-        return DRUM_COSTS["time_event_drum"][0] + 1 + 2 * 16 + SLACK
-    base, per_step = costs
-    rule = base + per_step * len(drum.pattern)
-    if not measured:
-        registers = sum(1 for p in drum.presets if isinstance(p, str) and p[:1].isalpha())
-        return rule + 1 + registers + SLACK
-    long_address = (
-        _digits(drum.current_step) >= 4
-        or _digits(drum.accumulator or "") >= 3
-        or _digits(drum.completion_flag) >= 4
+    base, per_step = DRUM_COSTS.get(name, DRUM_COSTS["time_event_drum"])
+    if name not in DRUM_COSTS or not drum.pattern:
+        tally.flag(name)
+    step, flag, acc = (
+        _digits(a) for a in (drum.current_step, drum.completion_flag, drum.accumulator)
     )
-    return rule + long_address
+    long_address = step >= 4 or acc >= 3 or flag >= 4
+    lengths = [step >= 4, flag >= 4]
+    if drum.accumulator:
+        lengths.append(acc >= 3)
+    lengths += [_digits(a) >= 4 for a in (*drum.outputs, *drum.events) if a]
+    registers = any(isinstance(p, str) and p[:1].isalpha() for p in drum.presets)
+    if (
+        len(set(lengths)) > 1
+        or (registers and not long_address)
+        or (name, long_address) not in MEASURED_DRUMS
+    ):
+        tally.flag(name)
+    return base + per_step * len(drum.pattern) + long_address
 
 
 def _digits(address: object) -> int:
@@ -1024,102 +822,24 @@ def _digits(address: object) -> int:
     return sum(c.isdigit() for c in address) if isinstance(address, str) else 0
 
 
-def _form(token: object, *, in_loop: bool = False) -> str | None:
-    """Return the form of *token*, a contact or an instruction, for :data:`MEASURED_FORMS`.
-
-    The form is the CSV text of *token* with each text constant replaced by ``<text L>``, each
-    hex constant by ``<hex L>`` and each digit by ``#``.  A run of equal items in a list is
-    written once, with ``*`` and its length.  So ``copy(1,DS101)`` has the form
-    ``copy(#,DS###)``.  Return ``None`` for a decoded instruction that keeps the text CLICK
-    saved in another form, and for one that has no CSV text.
-    """
-    if getattr(token, "_read_in_another_form", False):
-        return None
-    try:
-        text = token.to_csv()  # ty: ignore[missing-attribute]
-    except (LaddercodecError, NotImplementedError, AttributeError):
-        return None
-    if not isinstance(text, str):
-        return None
-    form = _shape_text(text)
-    return f"{form} in a loop" if in_loop else form
-
-
-@lru_cache(maxsize=4096)
-def _shape_text(text: str) -> str:
-    """Return *text*, the CSV text of an instruction, with each operand replaced by its shape."""
-
-    def shape(match: re.Match[str]) -> str:
-        found = match.group(0)
-        if found.startswith('"'):
-            return f"<text {len(found[1:-1].replace(chr(34) * 2, chr(34)))}>"
-        if found.endswith("h"):
-            return f"<hex {len(found) - 1}>"
-        return "#"
-
-    return _runs(_SHAPE_RE.sub(shape, text))
-
-
-def _runs(text: str) -> str:
-    """Return *text* with each run of equal items in a list written once, such as ``[#*3]``."""
-    held: dict[str, int] = {}
-
-    def hold(match: re.Match[str]) -> str:
-        items: list[tuple[str, int]] = []
-        for item in match.group(1).split(","):
-            if items and items[-1][0] == item:
-                items[-1] = (item, items[-1][1] + 1)
-            else:
-                items.append((item, 1))
-        body = ",".join(i if n == 1 else f"{i}*{n}" for i, n in items)
-        index = held.setdefault(f"[{body}]", len(held))
-        return f"\x00{index}\x00"
-
-    while True:
-        text, found = _LIST_RE.subn(hold, text)
-        if not found:
-            break
-    lists = list(held)
-    while "\x00" in text:
-        text = _HELD_RE.sub(lambda m: lists[int(m.group(1))], text)
-    return text
-
-
 def _math_steps(token: Math, tally: _Tally) -> int:
-    """Return the steps of *token*, with :data:`SLACK` for a result that was not measured."""
-    count, exact = _math(token)
-    parts = address_parts(str(token.dest))
-    if (
-        parts is None
-        or (
-            str(token.mode),
-            bool(token.oneshot),
-            parts[0],
-            len(parts[1]),
-        )
-        not in MEASURED_MATH_RESULTS
-    ):
-        count += SLACK
-        exact = False
-    if not exact:
-        tally.flag("math")
-    return count
-
-
-def _math(token: Math) -> tuple[int, bool]:
-    """Return the steps of the formula of *token* and whether the count is exact.
+    """Return the steps of *token*, and have the tally name ``"math"`` past what CLICK measured.
 
     A decoded Math that keeps the text CLICK saved, such as ``DS001`` for ``DS1``, counts the
-    larger of the rule over that text and the rule over the text it holds, and 1 more.
+    rule over that text.
     """
-    count, exact = _formula_steps(str(token.expression), str(token.mode))
-    if not getattr(token, "_read_in_another_form", False):
-        return count, exact
-    stored = _stored_expression(stored_blob(token))
-    if stored is None:
-        return count + 1, False
-    other, _ = _formula_steps(stored, str(token.mode), source=True)
-    return max(count, other) + 1, False
+    mode = str(token.mode)
+    stored = None
+    if getattr(token, "_read_in_another_form", False):
+        stored = _stored_expression(stored_blob(token))
+        tally.flag("math")
+    if stored is not None:
+        count, measured = _formula_steps(stored, mode, source=True)
+    else:
+        count, measured = _formula_steps(str(token.expression), mode)
+    if not measured:
+        tally.flag("math")
+    return count
 
 
 def _stored_expression(blob: bytes | None) -> str | None:
@@ -1138,7 +858,8 @@ def _stored_expression(blob: bytes | None) -> str | None:
 
 @lru_cache(maxsize=1024)
 def _formula_steps(expression: str, mode: str, *, source: bool = False) -> tuple[int, bool]:
-    """Return the steps of a Math with *expression* in *mode*, and whether the count is exact.
+    """Return the steps of a Math with *expression* in *mode*, and whether CLICK measured each
+    of its kinds of token.
 
     Set *source* to count the digits of each address as *expression* writes them.  The parse
     takes most of the time of a count.  The results are cached, so a formula that a project
@@ -1148,9 +869,7 @@ def _formula_steps(expression: str, mode: str, *, source: bool = False) -> tuple
         formula = parse(expression, mode)
     except LaddercodecError:
         # A Math that keeps a refusal of its formula, such as one that a decoder built.
-        words = expression.split()
-        operands = [w for w in words if w not in ("(", ")", ",")]
-        return max(_word_steps(words, mode), 2 + len(operands)) + 1, False
+        return _word_steps(expression.split(), mode), False
     return math_steps(formula, expression if source else None, mode)
 
 
@@ -1167,18 +886,23 @@ def _word_steps(words: list[str], mode: str) -> int:
         after = words[at + 1].upper() if at + 1 < len(words) else ""
         parts = address_parts(upper)
         if parts is not None:
-            quarters += sum(1 for c in word if c.isdigit())
+            if parts[0] in _BIT_BANKS:
+                quarters += BIT_ADDRESS
+            else:
+                quarters += sum(1 for c in word if c.isdigit())
         elif upper in _WORD_OPERATORS:
             follows_constant = after == "PI" or (
                 after[:1].isdigit() and address_parts(after) is None
             )
             quarters += 2 if follows_constant else 3
-        elif word in ("(", ")", ","):
+        elif word in ("(", ")"):
             quarters += 1
+        elif word == ",":
+            continue
         elif word == ":":
             quarters += 4
         elif word.isalpha():
-            quarters += 2 if len(word) <= 3 else 5
+            quarters += 2 if len(word) <= 3 else 4
         else:
             real = mode == "decimal" and ("." in word or "E" in upper)
             digits = (word[:-1] if upper.endswith("H") else word).lstrip("+-")

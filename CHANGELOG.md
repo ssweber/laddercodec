@@ -25,7 +25,7 @@
 
 ### Added
 
-- `steps()` counts the program steps of a `Project` or a `Program`, as CLICK's Program Size shows them. Its `StepCount` gives the total, the steps of each program, and the forms that have no measured cost. `check()` on a `Project` now reports `too-many-steps` when the count is above `STEP_LIMIT`, 8,000, with CLICK's id `GUI-039` only when every cost is measured and the project has no Syntax Check error ([Count a project's steps](https://pyrung.com/laddercodec/guides/decoding/#count-a-projects-steps)).
+- `steps()` estimates the program steps of a `Project` or a `Program`, as CLICK's Program Size shows them. Its `StepCount` gives the total, the steps of each program, and the names of the items whose cost is a guess or a rule applied past what CLICK measured. `check()` on a `Project` now reports `too-many-steps` when the count is above `STEP_LIMIT`, 8,000, with CLICK's id `GUI-039` when the project has no Syntax Check error ([Count a project's steps](https://pyrung.com/laddercodec/guides/decoding/#count-a-projects-steps)).
 - `csv_rows` and `write_csv` now accept a `Circuit` wherever they accept a `Rung`, and write the rungs of `lay_out(circuit)`. They do not lay those rungs out a second time, so this takes about 40% less time than calling `lay_out()` and passing its rungs to them. For a circuit that `lay_out()` refuses, they raise `CsvWriteError` with the `code` and `click_id` of the `LayoutError`, and with that `LayoutError` as `__cause__`.
 
 ### Changed
