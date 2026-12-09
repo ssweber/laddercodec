@@ -333,6 +333,8 @@ rung that `laddercodec.check()` reports
 
 To lay a rung out from Python without a grid, build its circuit and call
 `lay_out()` ([Build a rung from its circuit](encoding.md#build-a-rung-from-its-circuit)).
+`write_csv` and `csv_rows` also accept the circuit itself
+([Write a circuit to CSV](encoding.md#write-a-circuit-to-csv)).
 
 ## Vertical topology
 
@@ -1406,7 +1408,7 @@ raise a `LaddercodecError` for input they can't read or write, and every
 | `DecodeError`   | `decode()` for a bad envelope (magic or size), `decode_program()` for a bad file header |
 | `EncodeError`   | `encode()` for a rung it can't write: a grid of the wrong size, a wire CLICK can't draw, two `NOP`s, an `Undecoded` marker, a comment too long |
 | `CsvReadError`  | `read_csv` and `read_bundle` for a file that isn't UTF-8, or a row, token or rung they can't read; `read_bundle` for a missing `main.csv`, a subroutine file name that CLICK refuses or that starts or ends with whitespace, or two subroutine file names that are equal when the case of A-Z is ignored |
-| `CsvWriteError` | `write_csv`, `csv_rows` and `write_bundle` for a rung the CSV can't hold; `write_bundle` for two subroutine names that are equal when the case of A-Z is ignored or whose files would be one file on a file system that ignores case, a name that holds a control character, or a path it would write that exists and is of the wrong kind |
+| `CsvWriteError` | `write_csv`, `csv_rows` and `write_bundle` for a rung the CSV can't hold; `write_csv` and `csv_rows` for a `Circuit` that `lay_out()` refuses; `write_bundle` for two subroutine names that are equal when the case of A-Z is ignored or whose files would be one file on a file system that ignores case, a name that holds a control character, or a path it would write that exists and is of the wrong kind |
 | `FieldError`    | building an instruction, `read_csv`, `read_bundle` or `encode()`, for a value CLICK's dialog refuses; `AddressError` for an address. `write_bundle` for a subroutine name that CLICK refuses |
 
 ## Consumer recommendations
