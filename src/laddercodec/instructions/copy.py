@@ -1705,7 +1705,8 @@ class Copy(Instruction, AllowsRefusals):
     exponential:
         The numbering option of a copy to text, for a DF source or a real constant:
         ``False`` for real numbering and ``True`` for exponential. Any other source has no
-        such option and refuses ``True``.
+        such option and refuses ``True``. A copy whose ``convert`` is not ``"to_text"``
+        refuses ``True`` in either option.
     termination_code:
         The termination code. Only a copy into TXT accepts one, from one of these sources:
 
@@ -1888,6 +1889,21 @@ class Copy(Instruction, AllowsRefusals):
                         Reason.CONFLICT,
                         code=Code.OPTION_NOT_OFFERED,
                     )
+            elif not check.refused("convert"):
+                # Only a copy to text has these options. No other copy writes them.
+                for name in ("suppress_zero", "exponential"):
+                    if getattr(self, name) is True and not check.refused(name):
+                        check.refuse(
+                            (name, "convert"),
+                            says(
+                                "{name}=True needs convert=to_text, not {convert}",
+                                name=name,
+                                convert=operand(self.convert),
+                            ),
+                            Reason.CONFLICT,
+                            code=Code.OPTION_NOT_OFFERED,
+                            then=f"Set {name} to False.",
+                        )
             _check_termination_form(check, self)
             if const is not None:
                 const = check("source", _check_source_text)

@@ -218,10 +218,17 @@ def test_a_raw_fill_of_a_hex_digit_into_txt_is_v4_only(value: str) -> None:
         RawInstruction("Copy", b"\x00"),
         RawInstruction("Copy", b""),
         RawInstruction("Copy", "Copy".encode("utf-16-le") + b"\x00\x00"),
-        RawInstruction("Copy", Math("DS1 + 1", "DS2").build_blob()),
     ],
 )
 def test_any_other_raw_copy_is_not_v4_only(raw: RawInstruction) -> None:
+    assert not is_v4_only(raw)
+
+
+def test_a_raw_copy_that_holds_another_class_is_not_v4_only() -> None:
+    """The class name differs from the one in the blob, so the raw keeps a refusal."""
+    with unchecked():
+        raw = RawInstruction("Copy", Math("DS1 + 1", "DS2").build_blob())
+    assert refusals(raw)
     assert not is_v4_only(raw)
 
 

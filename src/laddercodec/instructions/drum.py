@@ -468,6 +468,11 @@ def _timer_done_bit(accumulator: str) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _is_empty_text(value: object) -> bool:
+    """Return whether ``value`` is the empty str ``""``."""
+    return isinstance(value, str) and not value
+
+
 def _iterable(value: Any) -> bool:
     """Return whether ``value`` can be iterated."""
     try:
@@ -628,7 +633,7 @@ class Drum(PinnedInstruction, AllowsRefusals):
                             bank_id="OBJ-004",
                         )
             if self.jump_enabled is True:
-                check("jump_step", check_address, banks={"DS"})
+                self._check_jump_step(check)
             if not check.refused("kind"):
                 if kind == "event_drum":
                     _refuse_blank_steps(
@@ -641,6 +646,38 @@ class Drum(PinnedInstruction, AllowsRefusals):
                     )
                 else:
                     self._check_timed(check, kind, steps, sizes_ok)
+            self._check_unwritten(check, kind)
+
+    def _check_jump_step(self, check: Refusals) -> None:
+        """Refuse a jump step that is not a DS address."""
+        check("jump_step", check_address, banks={"DS"})
+
+    def _check_unwritten(self, check: Refusals, kind: str) -> None:
+        """Refuse a value that the drum's CSV token would drop.
+
+        These checks run last, so that the refusals before them keep their order."""
+        if kind == "event_drum":
+            # Only "" leaves the unit blank. A truthy unit was refused with the kind.
+            if not self.unit and not _is_empty_text(self.unit):
+                check.refuse(
+                    "unit",
+                    says("an event drum has no time unit"),
+                    Reason.CONFLICT,
+                    code=Code.OPTION_NOT_OFFERED,
+                    then="Leave unit blank.",
+                )
+            if not _is_empty_text(self.accumulator):
+                check.refuse(
+                    "accumulator",
+                    says("an event drum has no accumulator"),
+                    Reason.CONFLICT,
+                    code=Code.OPTION_NOT_OFFERED,
+                    then="Leave accumulator blank.",
+                )
+        # A jump step must be a DS address even while jump is off, so that a value such as
+        # " " is refused and not dropped from the CSV.
+        if self.jump_enabled is not True and not _is_empty_text(self.jump_step):
+            self._check_jump_step(check)
 
     def _freeze_pattern(self) -> None:
         """Store the pattern as a tuple of tuples, even if it was given as lists of lists.
@@ -1120,8 +1157,9 @@ def parse_af_call(call: AfCall) -> Drum:
             pattern=pattern,
             current_step=current_step,
             completion_flag=completion_flag,
-            # The Drum refuses a unit on an event drum.
+            # The Drum refuses a unit or an accumulator on an event drum.
             unit=cast("TimeUnit | Literal['']", call.kwargs.get("unit", "")),
+            accumulator=call.kwargs.get("accumulator", ""),
         )
 
     if "unit" not in call.kwargs:

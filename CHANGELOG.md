@@ -28,6 +28,11 @@
 - `find_v4_only()` and `is_v4_only()` no longer report a Math that keeps the refusal of a `SUM` over CT bits, such as one that `read_csv(..., unchecked=True)` returns. Every CLICK version refuses that range in a decimal Math. 0.10.0 reported it as v4-only.
 - `Copy.from_csv_token()` now reads a quoted source that holds a comma, an `=`, a parenthesis or a line break, such as `copy("A,B",TXT1)`. 0.10.0 refused these tokens, and `read_csv` read them.
 - `Email`, `Home`, `PositionMove` and `VelocityMove` `.from_csv_token()` now read a flag stored as `0` as clear, and read the fields of a hex token such as `raw(Home,<hex>)`. 0.10.0 read such a flag as set, and returned the default box for a hex token.
+- `Send` and `Receive` now raise `AddressError` when `sending`, `receiving`, `success`, `error` or `exception_response` is None, False, 0, or an empty list or tuple. 0.10.0 accepted these values, and `write_csv` then raised `CsvWriteError`. Pass `""` to leave a status field off.
+- `Drum` now raises `FieldError` for an event drum that has an `accumulator` or a `unit` of None or False, and `AddressError` for a `jump_step` that is not blank and not a DS address, even with the jump off. `read_csv` raises the same `FieldError` for `event_drum(...,accumulator=TD1)`. 0.10.0 accepted these values, its `write_csv` then raised `CsvWriteError`, and its `read_csv` dropped the accumulator.
+- `OutVariant` now raises `FieldError` for a toggle whose `unit` is None or False. 0.10.0 accepted it, and `encode()` then raised `KeyError` and `write_csv` raised `CsvWriteError`.
+- `Copy` now raises `FieldError` with code `option-not-offered` when `suppress_zero` or `exponential` is True and `convert` is not `"to_text"`. 0.10.0 accepted the flag, and `write_csv` then raised `CsvWriteError`. Set the flag to False.
+- `RawInstruction` now raises `FieldError` with code `invalid-raw` when `class_name` or `part_count` differs from the value in the blob. 0.10.0 accepted them, and `encode()` wrote only the blob, so `decode()` returned the blob's values.
 
 ## 0.10.0 (2026-12-06)
 

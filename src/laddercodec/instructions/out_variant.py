@@ -198,7 +198,9 @@ class OutVariant(Instruction, AllowsRefusals):
         """Run the checks that need a valid ``kind``."""
         used = _USED_FIELDS[self.kind]
         for name in ("on_acc", "on_preset", "off_acc", "off_preset", "unit"):
-            if name not in used and (value := getattr(self, name)):
+            value = getattr(self, name)
+            # Only "" leaves a field blank, so None and False are refused too.
+            if name not in used and not (isinstance(value, str) and not value):
                 # A preset or accumulator is an address or a number, shown as written. The
                 # unit is a choice, and keeps its quotes.
                 number = name != "unit" and isinstance(value, str)

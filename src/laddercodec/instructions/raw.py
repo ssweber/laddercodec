@@ -475,6 +475,42 @@ class RawInstruction(Instruction, AllowsRefusals):
                     check.refuse(name, rule, Reason.FORM, code=Code.INVALID_RAW)
                 elif not 1 <= rows <= 0xFF:
                     check.refuse(name, rule, Reason.RANGE, code=Code.INVALID_RAW)
+            if not check.refused("class_name", "blob", "part_count"):
+                self._check_blob_header(check)
+
+    def _check_blob_header(self, check: Refusals) -> None:
+        """Refuse a class name or a part count that differs from the one in the blob.
+
+        The encoder writes only the blob, and the decoder reads both values from it.  A blob
+        that does not parse is not checked here."""
+        try:
+            class_name, _marker, part_count, _extra, _fields = _decompose_blob(self.blob)
+        except (ValueError, IndexError, struct.error):
+            return
+        if self.class_name != class_name:
+            check.refuse(
+                "class_name",
+                says(
+                    "{class_name!r} differs from the class name in the blob, {blob_name!r}",
+                    class_name=self.class_name,
+                    blob_name=class_name,
+                ),
+                Reason.CONFLICT,
+                code=Code.INVALID_RAW,
+                then=f"Pass class_name={class_name!r}.",
+            )
+        if self.part_count != part_count:
+            check.refuse(
+                "part_count",
+                says(
+                    "{part_count} differs from the part count in the blob, {blob_count}",
+                    part_count=self.part_count,
+                    blob_count=part_count,
+                ),
+                Reason.CONFLICT,
+                code=Code.INVALID_RAW,
+                then=f"Pass part_count={part_count}.",
+            )
 
     def cell_params(self) -> dict:
         """Return ClickCell kwargs intrinsic to this instruction."""

@@ -911,6 +911,9 @@ currently emit:
     - An event drum has no time unit. `event_drum(...,unit=Ts)` and
       `Drum(kind="event_drum", unit="Ts", ...)` raise `FieldError` with the code
       `option-not-offered`. A blank `unit=` is accepted.
+    - An event drum has no accumulator either. `event_drum(...,accumulator=TD1)`
+      raises `FieldError` with the code `option-not-offered`. A blank
+      `accumulator=` is accepted.
   - Drum events are X, Y, C, T, CT or SC. A duration is `0`-`32767` (no sign) or a
     `DS` address. No output appears twice or equals the completion flag, compared as
     addresses (`C1` and `C001` are the same bit).
