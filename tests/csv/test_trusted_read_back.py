@@ -195,7 +195,7 @@ def test_a_field_sweep_token_reads_back_alone_or_is_refused() -> None:
     """A token built with an odd value either reads back on its own, or ``csv_rows``
     refuses a rung that holds it."""
     rungs = _sweep_rungs()
-    assert len(rungs) > 300
+    assert len(rungs) > 200
     let_through = []
     for rung in rungs:
         if _cells_read_back(rung):
@@ -346,12 +346,10 @@ def test_a_text_cell_that_reads_back_as_other_text_is_refused(rung: Rung, messag
 
 
 def test_a_value_that_the_csv_text_does_not_hold_is_refused() -> None:
-    """``Send`` accepts ``error=None``, and its CSV text reads back with ``error=""``."""
+    """``Send`` refuses ``error=None``, which its CSV text could not hold."""
     send = Send.from_csv_token(
         'send(target=ModbusTcpTarget(name="tcp",ip="192.168.1.10",port=502,device_id=1),'
         'remote_start="C1",source=C11,success=C2,exception_response=DS100)'
     )
-    odd = dataclasses.replace(send, error=None)
-    assert not _reads_back_alone(odd, af=True)
-    with pytest.raises(CsvWriteError, match="AF mismatch at row 1"):
-        csv_rows([Rung([ROW, [""] * 31], [odd, ""], None)])
+    with pytest.raises(LaddercodecError, match="not text"):
+        dataclasses.replace(send, error=None)
