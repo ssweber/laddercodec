@@ -310,12 +310,29 @@ def encode_rung(
     bytes
         The encoded rung, padded to a whole number of 0x1000-byte pages.
     """
+    return _encode_one(
+        logical_rows, condition_rows, af_tokens, comment, None, show_nicknames=show_nicknames
+    )
 
-    from ._grid import _build_rung_grid, _compute_rung_metadata, _validate_rung
+
+def _encode_one(
+    logical_rows: int,
+    condition_rows: Sequence[Sequence[ConditionToken]],
+    af_tokens: Sequence[InstructionToken],
+    comment: str | None,
+    rung: int | None,
+    *,
+    show_nicknames: bool,
+) -> bytes:
+    """Return what :func:`encode_rung` returns for the same arguments.
+
+    *rung* is the number, counted from 1, that each refusal names, or None to name no rung.
+    """
+    from ._grid import _build_rung_grid, _compute_rung_metadata, _naming_rung, _validate_rung
 
     # --- Validate ---
 
-    _validate_rung(logical_rows, condition_rows, af_tokens)
+    _validate_rung(logical_rows, condition_rows, af_tokens, rung)
 
     # --- Step 1: Header — load from template with correct row_word ---
 
@@ -324,18 +341,19 @@ def encode_rung(
 
     # --- Step 2: Grid — validate, compute metadata, build cells ---
 
-    meta = _compute_rung_metadata(logical_rows, condition_rows, af_tokens)
-    grid = _build_rung_grid(
-        logical_rows,
-        condition_rows,
-        af_tokens,
-        meta,
-        global_row_start=0,
-        rung_idx=0,
-        is_last_rung=True,
-        single_rung=True,
-        show_nicknames=show_nicknames,
-    )
+    with _naming_rung(rung):
+        meta = _compute_rung_metadata(logical_rows, condition_rows, af_tokens)
+        grid = _build_rung_grid(
+            logical_rows,
+            condition_rows,
+            af_tokens,
+            meta,
+            global_row_start=0,
+            rung_idx=0,
+            is_last_rung=True,
+            single_rung=True,
+            show_nicknames=show_nicknames,
+        )
 
     # --- Step 3: Assemble header + grid ---
 
@@ -346,7 +364,7 @@ def encode_rung(
     has_comment = comment is not None and comment != ""
     if has_comment:
         assert comment is not None
-        payload = _PREFIX + _comment_body(comment) + _SUFFIX
+        payload = _PREFIX + _comment_body(comment, rung) + _SUFFIX
 
         # Slice-insert pushes everything at 0x0298+ forward by len(payload).
         # The cell grid (at 0x0A60 before insert) lands at 0x0A60+len(payload).
@@ -384,17 +402,26 @@ def encode(rungs: Rung | Iterable[Rung], *, show_nicknames: bool = False) -> byt
         can't draw one, more than one ``NOP``, an undecoded marker, or a comment too long.
     FieldError
         If an instruction holds a value CLICK's dialog refuses.
+
+    If you pass an iterable of rungs, each error names the rung, counted from 1.  This holds
+    for an iterable of one rung too.  An ``EncodeError`` about the rung's rows or tokens
+    starts with ``Rung 2:``, and one about its comment starts with ``The comment of rung 2``.
+    The message of any other error, such as a ``FieldError``, ends with ``(rung 2)``.
+    That error keeps its class, ``code``, ``click_id`` and fields.  If you pass a single
+    ``Rung``, no error names a rung.
     """
     from .decode import Rung  # lazy import to avoid circular
 
-    rung_list = [rungs] if isinstance(rungs, Rung) else list(rungs)
+    single = isinstance(rungs, Rung)
+    rung_list = [rungs] if single else list(rungs)
     if len(rung_list) == 1:
         r = rung_list[0]
-        return encode_rung(
+        return _encode_one(
             r.logical_rows,
             r.conditions,
             r.instructions,
             r.comment,
+            None if single else 1,
             show_nicknames=show_nicknames,
         )
     from .encode_multi import encode_rungs

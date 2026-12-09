@@ -82,8 +82,8 @@ class LaddercodecError(ValueError):
     def short(self, names: Mapping[str, str] | None = None) -> str:
         """Return the refused value and its rule, such as ``'C1' can't take 'DS1'``.
 
-        The text has no ``Class.field:`` prefix, no explanation, no CLICK id and no CSV
-        location.  Where the rule names the field, it says ``this field`` instead, so
+        The text has no ``Class.field:`` prefix, no explanation, no CLICK id, no CSV
+        location and no rung.  Where the rule names the field, it says ``this field`` instead, so
         ``outside the range of Copy.dest`` becomes ``outside the range of this field``.
         ``names`` works as it does for :meth:`message`.  For an error that does
         not show names, return ``str(err)`` without its ``Class.field:`` prefix and without
