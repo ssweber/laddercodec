@@ -391,13 +391,21 @@ def rtf_body(text: str) -> str:
     out: list[str] = []
     state = _Open()
     groups: list[tuple[int, str]] = []
+    changed = False  # whether a pair opened or closed since the groups were last set
     for kind, pair, value in _events(text):
         if kind == "open":
             state.open(pair, value)
+            changed = True
             continue
         if kind == "close":
             state.close(pair)
+            changed = True
             continue
+        if not changed:
+            # No pair opened or closed, so the groups that are open are still the right ones.
+            out.append("".join(map(_rtf_char, value)))
+            continue
+        changed = False
         # Each style is the group of its outermost open pair. Close every group from the
         # outermost one that has ended, then open the others in the order they opened.
         outer = [(state.outermost(attr), attr) for attr in _ATTRS]
