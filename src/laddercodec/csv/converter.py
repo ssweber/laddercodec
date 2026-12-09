@@ -820,9 +820,24 @@ def convert_rung(rung: RungAst, *, strict: bool = True) -> list[Rung]:
         ``layout-too-tall``, if a rung that would come back needs more than 32 rows.  The
         ``LayoutError`` is its ``__cause__``.
     """
+    literal, rung_line = _literal_of(rung, strict=strict)
+    return _lay_out_literal(literal, rung_line)
+
+
+def _literal_of(rung: RungAst, *, strict: bool = True) -> tuple[Rung, int | None]:
+    """Return the grid of the rung as written (:func:`convert_literal`) and the line of its
+    first row.  An error raised in the read names that line."""
     rung_line = rung.rows[0].line if rung.rows else None
     with located(rung_line=rung_line):
-        literal = convert_literal(rung, strict=strict)
+        return convert_literal(rung, strict=strict), rung_line
+
+
+def _lay_out_literal(literal: Rung, rung_line: int | None) -> list[Rung]:
+    """Return the rungs of :func:`convert_rung` for *literal*, the grid of a rung as written.
+
+    Raise ``CsvReadError`` for a ``LayoutError``, with the line *rung_line*.
+    """
+    with located(rung_line=rung_line):
         try:
             rungs, _ = drawn(literal)
         except LayoutError as exc:

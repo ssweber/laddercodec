@@ -65,7 +65,13 @@ from ..model import PinnedInstruction
 from ..operands.unchecked import refusals, unchecked
 from ..undecoded import Undecoded, UndecodedRungWarning, UndecodedStop, marker_rung
 from .contract import CONDITION_COLUMNS, CSV_HEADER
-from .converter import _is_blank_row, convert_rung, pinned_gap_height, reads_back
+from .converter import (
+    _is_blank_row,
+    _lay_out_literal,
+    _literal_of,
+    pinned_gap_height,
+    reads_back,
+)
 from .parser import _parse_single_rung_rows
 
 # ---------------------------------------------------------------------------
@@ -345,6 +351,37 @@ def _same_refusals(expected: object, actual: object) -> bool:
     return [e.field for e in refusals(expected)] == [e.field for e in refusals(actual)]
 
 
+def _same_token(expected: object, actual: object) -> bool:
+    """Return True if *actual* is of the same type as *expected*, equals it and holds
+    refusals of the same fields."""
+    if expected is actual:
+        return True
+    if type(expected) is not type(actual):
+        return False
+    if isinstance(expected, str):
+        return expected == actual
+    return expected == actual and _same_refusals(expected, actual)
+
+
+def _same_grid(expected: Rung, actual: Rung) -> bool:
+    """Return True if *actual* has the comment and rows of *expected*, and each of its cells
+    holds the same token as the cell of *expected* (``_same_token``)."""
+    return (
+        expected.comment == actual.comment
+        and len(expected.conditions) == len(actual.conditions)
+        and len(expected.instructions) == len(actual.instructions)
+        and all(
+            _same_token(e, a)
+            for expected_row, actual_row in zip(expected.conditions, actual.conditions, strict=True)
+            for e, a in zip(expected_row, actual_row, strict=True)
+        )
+        and all(
+            _same_token(e, a)
+            for e, a in zip(expected.instructions, actual.instructions, strict=True)
+        )
+    )
+
+
 def _rebuild_rung_from_rows(rows: Sequence[Sequence[str]], *, held: bool = False) -> Rung:
     """Read the CSV rows written for one rung back into a ``Rung``, as ``read_csv`` reads them.
 
@@ -352,9 +389,25 @@ def _rebuild_rung_from_rows(rows: Sequence[Sequence[str]], *, held: bool = False
     ``read_csv(..., unchecked=True)`` reads them, so that an instruction that holds
     refusals reads back to one that holds the same refusals.
     """
+    rebuilt, _ = _read_back(rows, held=held)
+    return rebuilt
+
+
+def _read_back(
+    rows: Sequence[Sequence[str]], *, held: bool, like: Rung | None = None
+) -> tuple[Rung, bool]:
+    """Return the rung that ``_rebuild_rung_from_rows`` reads from *rows*, and whether it
+    has the same cells as *like* (``_same_grid``).
+
+    When the rows as written have the same cells as *like*, return them without laying
+    them out.  Otherwise lay them out as ``read_csv`` does.
+    """
     try:
         with unchecked() if held else nullcontext():
-            rebuilt = convert_rung(_parse_single_rung_rows(rows))
+            literal, rung_line = _literal_of(_parse_single_rung_rows(rows))
+            if like is not None and _same_grid(like, literal):
+                return literal, True
+            rebuilt = _lay_out_literal(literal, rung_line)
     except (TypeError, ValueError) as exc:
         raise CsvWriteError(
             f"CSV round-trip validation failed: emitted rows do not reparse: {exc}"
@@ -363,18 +416,32 @@ def _rebuild_rung_from_rows(rows: Sequence[Sequence[str]], *, held: bool = False
         raise CsvWriteError(
             f"CSV round-trip validation failed: the rows read back as {len(rebuilt)} rungs"
         )
-    return rebuilt[0]
+    return rebuilt[0], False
 
 
-def _validate_roundtrip(rung: Rung, rows: Sequence[Sequence[str]], *, exact: bool = False) -> None:
+def _validate_roundtrip(
+    rung: Rung, rows: Sequence[Sequence[str]], *, exact: bool = False, settled: bool = False
+) -> None:
     """Raise ``CsvWriteError`` if the CSV rows written for *rung* lose any of it on read.
 
     Pass ``exact`` for a rung in CLICK's layout.  Its rows must then read back to the rung
     itself.  Without ``exact``, if the read drops blank rows at the end of the rung, this
     only warns.
+
+    Pass ``settled`` only when the layout returns *rung* unchanged.  If the rows read back
+    to the same cells as *rung* (``_same_grid``), they pass, and the read does not lay them
+    out again.  The layout and ``check()`` read the type and value of each token.  The only
+    other value that they read is the row span stored with a decoded instruction, and only
+    to test the 32-row limit.  The rows read back hold no stored row span, and they need no
+    more rows than *rung*.  The layout copies a token only with ``with_pin_rows``, and the
+    copy keeps the token's refusals.  So the layout would return the rows read back
+    unchanged as well.
     """
     tokens = [*(t for row in rung.conditions for t in row), *rung.instructions]
-    rebuilt = _rebuild_rung_from_rows(rows, held=any(refusals(t) for t in tokens))
+    held = any(refusals(t) for t in tokens if not isinstance(t, str))
+    rebuilt, same = _read_back(rows, held=held, like=rung if settled else None)
+    if same:
+        return
 
     if rebuilt.logical_rows != rung.logical_rows:
         # Blank rows at the end of the rung, with no conditions and no AF, can be
@@ -469,21 +536,28 @@ def decoded_rung_to_rows(rung: Rung, subject: str = "The rung") -> list[list[str
     ``LayoutError`` with the same code.
     """
     rows: list[list[str]] = []
-    for part, exact in _drawn(rung, subject):
+    for part, exact, settled in _drawn(rung, subject):
         part_rows = _rung_rows(part)
-        _validate_roundtrip(part, part_rows, exact=exact)
+        _validate_roundtrip(part, part_rows, exact=exact, settled=settled)
         rows.extend(part_rows)
     return rows
 
 
-def _drawn(rung: Rung, subject: str) -> list[tuple[Rung, bool]]:
-    """Return the rungs to write for *rung*, each with whether it is in CLICK's layout."""
+def _drawn(rung: Rung, subject: str) -> list[tuple[Rung, bool, bool]]:
+    """Return the rungs to write for *rung*, each with whether it is in CLICK's layout and
+    whether the layout returns it unchanged.
+
+    A rung counts as unchanged when it has no layout, or when the layout returns one rung
+    with the same cells (``_same_grid``).
+    """
     try:
         parts, exact = drawn(rung, subject)
     except LayoutError as exc:
         raise CsvWriteError(str(exc), code=exc.code) from exc
     if not exact:
-        return [(rung, False)]
+        return [(rung, False, True)]
+    if len(parts) == 1 and _same_grid(rung, parts[0]):
+        return [(parts[0], True, True)]
     if parts != [rung]:
         try:
             same = circuit(parts) == circuit([rung])
@@ -491,7 +565,7 @@ def _drawn(rung: Rung, subject: str) -> list[tuple[Rung, bool]]:
             raise CsvWriteError(f"CSV layout changed the rung's circuit: {exc}") from exc
         if not same:
             raise CsvWriteError("CSV layout changed the rung's circuit")
-    return [(part, True) for part in parts]
+    return [(part, True, False) for part in parts]
 
 
 def _rung_rows(rung: Rung) -> list[list[str]]:

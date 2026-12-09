@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import csv
+import warnings
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
 from laddercodec import (
+    Box,
+    Branch,
+    Circuit,
     Coil,
     CompareContact,
     Contact,
@@ -19,10 +24,14 @@ from laddercodec import (
     Shift,
     Tee,
     Timer,
+    csv_rows,
     decode,
+    lay_out,
     read_csv,
     write_csv,
 )
+from laddercodec.csv import converter as converter_module
+from laddercodec.csv import writer as writer_module
 from laddercodec.csv.writer import (
     CsvWriteError,
     _validate_roundtrip,
@@ -937,6 +946,168 @@ class TestRoundTripValidator:
         # leg pushes the jump pin, which is then unused, down a row.
         with pytest.raises(CsvWriteError, match=r"round-trip validation failed"):
             _validate_roundtrip(rung, rows)
+
+
+class TestOneLayout:
+    """``csv_rows`` lays a rung out once when the layout returns it unchanged."""
+
+    @staticmethod
+    def _count_layouts(monkeypatch: pytest.MonkeyPatch) -> dict[str, int]:
+        """Count the calls to ``drawn`` from the writer and from the read back."""
+        calls = {"writer": 0, "read back": 0}
+        for name, module in (("writer", writer_module), ("read back", converter_module)):
+            original = module.drawn
+
+            def wrapper(*args: object, _name=name, _original=original, **kwargs: object) -> object:
+                calls[_name] += 1
+                return _original(*args, **kwargs)
+
+            monkeypatch.setattr(module, "drawn", wrapper)
+        return calls
+
+    @staticmethod
+    def _retained_timer() -> Rung:
+        timer = Timer("on_delay", "T31", "TD31", "20", "Tm", retained=True)
+        branch = Branch((Contact("C310"),), (Box(timer, {".reset": Contact("C311")}),))
+        (rung,) = lay_out(Circuit(branch, comment="Run the timer"))
+        return rung
+
+    def test_a_rung_in_its_layout_is_laid_out_once(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        rung = self._retained_timer()
+        expected = csv_rows([rung])
+        calls = self._count_layouts(monkeypatch)
+        assert csv_rows([rung]) == expected
+        assert calls == {"writer": 1, "read back": 0}
+
+    def test_a_rung_that_the_layout_moves_is_read_back_with_a_layout(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # The Or leg sits below a blank row, and the layout moves it up.
+        rung = Rung(
+            conditions=[
+                [Contact("X001"), "T", *["-"] * 29],
+                ["", "|", *[""] * 29],
+                [Contact("X002"), "-", *[""] * 29],
+            ],
+            instructions=[Coil("Y001"), "", ""],
+            comment=None,
+        )
+        calls = self._count_layouts(monkeypatch)
+        rows = csv_rows([rung])
+        assert len([row for row in rows if row[0] in ("R", "")]) == 2
+        assert calls == {"writer": 1, "read back": 1}
+
+    def test_rows_that_read_back_differently_are_laid_out_and_refused(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        rung = self._retained_timer()
+        rung_rows = writer_module._rung_rows
+
+        def without_reset(part: Rung) -> list[list[str]]:
+            rows = rung_rows(part)
+            rows[-1][32] = ""
+            return rows
+
+        monkeypatch.setattr(writer_module, "_rung_rows", without_reset)
+        calls = self._count_layouts(monkeypatch)
+        with pytest.raises(CsvWriteError, match=r"AF mismatch at row 1"):
+            csv_rows([rung])
+        assert calls == {"writer": 1, "read back": 1}
+
+
+FIXTURES = GOLDEN_DIR.parent.parent
+#: The ladder and coverage golden CSVs, read as ``read_csv(..., unchecked=True)`` reads them.
+GOLDEN_CSVS = [
+    *sorted(GOLDEN_DIR.glob("*.csv")),
+    *sorted((FIXTURES / "coverage" / "golden").glob("*.csv")),
+]
+#: Decoded rungs: the CLICK v4 captures of rungs as pasted, which are mostly not in CLICK's
+#: layout, and of the same rungs after CLICK's check.  The other captures are left out to
+#: keep the test short.
+DECODED_BINS = sorted(
+    [
+        *(FIXTURES / "v4_captures").glob("*_pasted.bin"),
+        *(FIXTURES / "v4_captures").glob("*_checked.bin"),
+    ]
+)
+
+
+def _fixture_rungs(paths: list[Path], read: Callable[[Path], list[Rung]]) -> list[Rung]:
+    """Return the rungs of each file in *paths* that *read* reads."""
+    rungs: list[Rung] = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for path in paths:
+            try:
+                rungs += read(path)
+            except Exception:  # noqa: BLE001 - a fixture that does not read is not a case here
+                continue
+    return rungs
+
+
+def _outcomes(rungs: list[Rung]) -> list[object]:
+    """Return, for each rung on its own, its rows, or the error that ``csv_rows`` raises,
+    with the warnings that it gives."""
+    out: list[object] = []
+    for rung in rungs:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            try:
+                result: object = csv_rows([rung])
+            except Exception as exc:  # noqa: BLE001 - the error itself is the outcome
+                result = (type(exc).__name__, getattr(exc, "code", None), str(exc))
+        out.append((result, [(w.category.__name__, str(w.message)) for w in caught]))
+    return out
+
+
+def _unsettled(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ``csv_rows`` lay out the rows that it reads back for every rung."""
+    original = writer_module._drawn
+
+    def drawn_unsettled(rung: Rung, subject: str) -> list[tuple[Rung, bool, bool]]:
+        return [(part, exact, False) for part, exact, _ in original(rung, subject)]
+
+    monkeypatch.setattr(writer_module, "_drawn", drawn_unsettled)
+
+
+@pytest.mark.parametrize("kind", ["golden csv", "decoded bin"])
+def test_skipping_the_read_back_layout_changes_no_rows_or_errors(
+    kind: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The rows read back from a rung that the layout keeps are not laid out again.
+
+    That relies on the layout returning those rows unchanged.  ``csv_rows`` gives the same
+    rows, errors and warnings for each fixture rung with the read-back layout and without it.
+    """
+    if kind == "golden csv":
+        rungs = _fixture_rungs(GOLDEN_CSVS, lambda p: read_csv(p, unchecked=True))
+    else:
+        rungs = _fixture_rungs(DECODED_BINS, lambda p: decode(p.read_bytes()))
+    assert len(rungs) > 100
+    settled = _outcomes(rungs)
+    with monkeypatch.context() as patch:
+        _unsettled(patch)
+        assert _outcomes(rungs) == settled
+
+
+def test_skipping_the_read_back_layout_changes_no_errors_for_damaged_rows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Rows that lose their last AF cell give the same errors with the read-back layout and
+    without it."""
+    rungs = _fixture_rungs(GOLDEN_CSVS, lambda p: read_csv(p, unchecked=True))
+    rung_rows = writer_module._rung_rows
+
+    def damaged(part: Rung) -> list[list[str]]:
+        rows = rung_rows(part)
+        rows[-1][-1] = ""
+        return rows
+
+    monkeypatch.setattr(writer_module, "_rung_rows", damaged)
+    settled = _outcomes(rungs)
+    assert any(isinstance(result, tuple) for result, _ in settled)
+    _unsettled(monkeypatch)
+    assert _outcomes(rungs) == settled
 
 
 # ---------------------------------------------------------------------------
