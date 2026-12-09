@@ -530,8 +530,9 @@ def _comment_too_long(index: int, rung: Rung) -> list[Finding]:
 def check_rung(rung: Rung) -> tuple[list[Finding], tuple[Network, Circuits] | None]:
     """Return ``check(rung)`` for one rung, with the network and circuits it read.
 
-    The network is ``network(cells, rung.instructions, raw_pins=True)``.  They are None for a
-    marker rung, which gets no layout finding.  The caller must not change them.
+    The network is ``network(cells, rung.instructions, raw_pins=True)``.  For a marker rung,
+    which gets no layout finding, the pair is None.  The caller must not change the network
+    or the circuits.
     """
     _check_shape(rung.conditions, rung.instructions)
     return _rung_findings(0, rung)

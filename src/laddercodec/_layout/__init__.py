@@ -202,7 +202,9 @@ def _canonical_rows(rung: Any) -> list[tuple[Any, list[int | None]]] | None:
             # check() gives a raw box an input on each of its parts, and the layout does not.
             net, c = network_of_rung(rung), None
         else:
-            # With no raw box, check()'s network is the one that network_of_rung() builds.
+            # With no raw box, check() built the same network that network_of_rung() starts
+            # from.  network_of_rung() then drops the NOPs on the rail's net, and so does
+            # the next line.
             net = without_rail_nops(checked[0])
             c = checked[1] if net is checked[0] else None
         found = trees(net, c)
