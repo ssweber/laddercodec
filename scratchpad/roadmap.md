@@ -9,7 +9,7 @@ sandbox runner or Sam. **PLC** means a real PLC. **Sam** means his judgment. **a
 in a sibling repo. Work that needs nothing is never queued behind work that needs Sam.
 
 
-Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-12-02.
+Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-12-09.
 
 ## How work runs here
 
@@ -57,22 +57,15 @@ reads as two plain sentences.
 
 **0.7.0 is out.** It was released on 2026-12-02. ClickNick's stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
-**After 0.6.0, in this order.** Sam decided on 2026-11-25 that laddercodec builds what pyrung's export
-needs first, so that laddercodec does not hold up the export. That work is done. The steps below are what
-is left.
-1. The step estimate and the 8,000-step limit of the whole-program check. BOB ruled on 2026-11-25 that
-   `too-many-steps` is not built yet. CLICK shows the limit in a box, GUI-039, from Syntax Check and from Local
-   Program Information. It is not a Syntax Check error. The step estimate has a rule only for programs without
-   a Math (see For pyrung's export). `docs/internals/binary-format.md` does not document the u16 after an
-   instruction's type code yet. In CLICK's saves of cases q8 and q8c, it holds the step address. Syntax
-   Check or Local Program Information writes it, and a save before either holds 0.
-   CLICK v4.00 was observed to do two more things. In each program, Syntax Check writes step addresses only up
-   to the first End or Return that has no contact before it. After a failed check, the step fields stay 0, and
-   Program Size reads 0000/8000. CLICK's saves are in `tests/fixtures/program_check/click/`: e2 and e6 for the
-   step addresses, and e1, e4 and e5 for 0000/8000. The runner's answers for q9, which is the 8,000-step
-   program, and for its variants q9n100 to q9n308 are not in this repo. They are in
-   `../clicknick-wt/buildbot/jobs/program-check/`.
-2. The other follow-ups in item 1 and in Later.
+**Ready for 0.11.0 (breaking).** `main` holds `steps()` and the `too-many-steps` finding, and the
+constructors now refuse values that their CSV text or blob would drop. pyrung migrates onto laddercodec after
+this release. Tell pyrung two things:
+- `steps()` and `check()`'s `too-many-steps` replace its own `click/ladder/steps.py`.
+- Send, Receive, Drum and Copy now refuse at construction values that `write_csv` used to refuse with
+  `CsvWriteError`. `RawInstruction` now refuses a `class_name` or `part_count` that its blob does not hold, and a
+  blob shorter than 11 bytes.
+
+**After 0.11.0.** The follow-ups in item 1, the step estimate's open questions and Later.
 
 **Alongside these steps, and not steps of their own:**
 - pyrung's reports from adopting the API.
@@ -93,14 +86,43 @@ rule-description API (`field_rules(Copy)["source"]`) is not built.
   a blank `unit=`, Math `mode=`, drum list, Modbus `target=` and search expression. An absent keyword stays a
   `CsvReadError` (ruled). So does a Math `mode=` that is neither `decimal` nor `hex` (ruled). Every blank in a
   token is tried in the same form (ruled). The blanks that are still a syntax error are on the shelf.
-- **One parser per token.** Each family's `from_csv_token` parses with its own regex. Twice, one has disagreed
-  with `read_csv` (`Copy.from_csv_token` refuses quoted `"A,B"`, `"A=B"`, `"(A"` and `"A\nB"`, and it raises
-  for `copy("A",B",TXT1)`, which `read_csv` reads). Route every `from_csv_token` through
-  `parse_af_token` and `parse_af_call`, and the condition tokens through their equivalent, so that one parser
-  reads each token.
-- **Token-syntax class split.** Some token-syntax errors are a `CsvReadError` and others are a `FieldError`
-  with no field. Pick one class for a token that is not syntax.
-- **Rung names.** A refusal that `encode()` raises does not name the rung it came from.
+- **Token-syntax class split.** A `raw(...)` or `undecoded(...)` token's syntax error is a `CsvReadError`.
+  Check whether any other token-syntax error is still a `FieldError` with no field.
+- **A drum's jump step with the jump off (CLICK).** The constructor refuses a jump step that isn't blank while
+  the jump is off. No capture shows whether CLICK keeps one. If it does, the CSV needs a form that holds it.
+- **Pin rows that don't match the box.** A rung whose pin rows disagree with its box's flags fails only when it
+  is written.
+- **A raw instruction with `rows=None`.** It reads back as the typed instruction.
+- **Copy `convert=`.** Decide whether a blank or unknown value is a field error or a token error, as was
+  ruled for Math `mode=`.
+- **The step field in the docs.** `docs/internals/binary-format.md` calls the u16 after an instruction's type
+  code opaque. In compare contacts, Copy, Math, Call, timers, Out, Return and End it holds a step address, and
+  a plain contact's reads 0. Syntax Check writes it, up to the first End or Return that always runs. After a
+  failed check, it stays 0. Check whether the address counts across the project and whether each program opens
+  with a 1-step header, then document it.
+
+## The step estimate's open questions (CLICK, Sam)
+
+`steps()` counts a form exactly only when it matches a case that CLICK v4 measured. Each other form counts high,
+and `StepCount.unmeasured` names it. The measured cases are fixtures in `tests/fixtures/program_check/`:
+`steps/program_size/`, `steps/q9n307`, `steps/q9n308` and the `click/` cases with a Program Size. CLICK's
+answers, with the step field of each instruction, are a results file in the sibling ClickNick work folder,
+`../clicknick-wt/buildbot/jobs/math-steps-1209/RESULTS.md`.
+
+- **Contact banks (Sam, then CLICK).** Bit contacts were measured on X and C only. A Y, T, CT, SC or SD contact
+  counts as unmeasured, so `check()` rarely gives `too-many-steps` its GUI-039 id on a real project. One runner
+  round, a contact rung for each bank, would settle it. Sam decides whether a contact's cost can be taken as
+  independent of its address digits.
+- **The long-address drum.** A drum costs 1 more when its step has 4 or more digits, its accumulator 3 or more,
+  or its flag 4 or more. In every measured drum those three were long together. A case with one of them long
+  would show which one counts.
+- **Break and Continue** were measured only as a pair, at 2, outside a loop. Each counts 1 there. Inside a For
+  loop, where one normally sits, each counts high and is named in `unmeasured`.
+- **Not measured at all:** Email, Home, Position, Velocity, a Math typed with leading zeros, a NOP beside other
+  logic, a Copy of text other than 1 or 3 characters, and a `$hh` code. Each counts high.
+- **The tumbler programs** (`tests/fixtures/tumbler/`) were last checked in CLICK v3.92, Sam said on
+  2026-12-09. For four of their Math formulas, the step addresses differ from what CLICK v4 measured for the same
+  formulas (`RESULTS.md`, Round 11, X1, X2, X4 and X5). So they are not v4 truth.
 
 ## 2. Field rules tightened to the CLICK grids (CLICK)
 
@@ -171,8 +193,8 @@ This comes from the ecosystem plan's item 2. It waits until pyrung's export goes
 
 - A check on a whole program, approved by Sam 2026-11-16, moving from pyrung. `check()` on a `Program` or
   a `Project` reports For/Next pairing and nesting depth, a One Shot or a Return inside a loop, and nested
-  calls. The 8,000-step limit and an estimate of program steps (pyrung's `click/ladder/steps.py`) are still
-  to build. They wait for a rule for the steps of a Math (Next steps, item 1). pyrung can use the check
+  calls. It also reports `too-many-steps` above 8,000 steps, from `steps()`. That replaces pyrung's
+  `click/ladder/steps.py`. pyrung can use the check
   once its export goes through laddercodec, because only then does pyrung hold a laddercodec program to pass
   in. See the Syntax Check rules item in Later.
   - CLICK answered the two places where pyrung and laddercodec differed, and laddercodec's reading matches
@@ -690,9 +712,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
   reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
   and OR.
-- **Email, Home, Position and Velocity readers:** each has a `from_csv_token` that no CSV token reaches,
-  because their registry SPECs have no CSV names. Check whether these readers are dead code, and delete them
-  or wire them.
+- **Email, Home, Position and Velocity readers:** each `from_csv_token` reads a `raw(...)` token of its class.
+  Check whether `read_csv` reaches them, or only a direct call does, and delete or wire what is dead.
 - **SCR blob dataclass** (Sam's idea):
   - One frozen dataclass per instruction class: its ordered tags, defaults, array sizes and func code.
   - SCR decode lays the sparse tags that it stores over that dataclass to build the full blob. An unknown
