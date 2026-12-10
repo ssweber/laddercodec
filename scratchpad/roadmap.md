@@ -9,7 +9,7 @@ sandbox runner or Sam. **PLC** means a real PLC. **Sam** means his judgment. **a
 in a sibling repo. Work that needs nothing is never queued behind work that needs Sam.
 
 
-Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-12-09.
+Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on it. Updated 2026-12-10.
 
 ## How work runs here
 
@@ -62,11 +62,11 @@ reads as two plain sentences.
 
 **0.7.0 is out.** It was released on 2026-12-02. ClickNick's stripped export waited for this release. Sam said on 2026-12-02 that ClickNick will use `strip="mark"`.
 
-**Next.** The follow-ups in item 1, the step estimate's open questions and Later.
+**Next.** Start with Ready to build.
 
 **Alongside these steps, and not steps of their own:**
 - pyrung's reports from adopting the API.
-- The field rules (item 2), tightened to each grid as ClickNick's runner returns it.
+- The field rules, when the runner answers a new grid (see Settled).
 
 The question for Sam about a rung of wires alone (`read_csv` returns it as drawn, with no `NOP`) is on the shelf.
 
@@ -74,32 +74,145 @@ The question for Sam about a rung of wires alone (`read_csv` returns it as drawn
 may stay in the fixtures, and in new captures. They are already public. Nobody scrubs the old files, and nobody
 asks Sam about this again. The PLC's IP address and Sam's work programs still stay out of the repo.
 
-## 1. The field error's follow-ups (nothing, except where marked Sam)
+## Ready to build (nothing)
 
-pyrung learns what a field takes by building the object and reading the error. That is on `main`. A
-rule-description API (`field_rules(Copy)["source"]`) is not built.
+Small fixes that need no CLICK run and no ruling.
 
-- **A drum's jump step with the jump off (CLICK).** The constructor refuses a jump step that isn't blank while
-  the jump is off. No capture shows whether CLICK keeps one. If it does, the CSV needs a form that holds it.
-- **Pin rows that don't match the box.** A rung whose pin rows disagree with its box's flags fails only when it
-  is written.
-- **A raw instruction with `rows=None`.** A `RawInstruction` with `rows=None`, whose blob parses as a typed
-  class, takes that class's height. `decode(encode(...))` then returns the typed instruction. Decide whether
-  that is right, or whether a raw box should stay raw.
-- **Copy `convert=`.** Decide whether a blank or unknown value is a field error or a token error, as was
-  ruled for Math `mode=`.
 - **A real typed with a lowercase `e` (nothing).** CLICK saves it by the rule for a real typed without an `E`.
   `operands/math_real.py` still calls CLICK's form for it unknown, in its module docstring and in
   `MathReal.saves`. `MathReal.saves` returns two texts for it. Make it return the one text, so that the refusal
   of `1.2345e-04` names `0.000123`. That closes the first sentence of the Shelved item "Math real form, the open
   parts".
-- **The step field in the docs.** `docs/internals/binary-format.md` ("Clipboard vs SCR framing") calls the u16
-  in the third and fourth bytes after an SCR blob's type code opaque. In compare contacts, Copy, Math, Call,
-  timers, Out, Return and End it holds a step address, and a plain contact's reads 0. Syntax Check writes
+- **The hex Math message (nothing).** A word shaped like an address (`C0`, `DD0`, `DF0`, `DH0`, `DH501`) in a hex
+  Math is refused as outside its bank's range. The message is to name the `h` form instead. The reason `HEX_WORD`
+  in `tests/test_editor_answers.py` records it as to do.
+- **A quote inside a Fill text (nothing).** CLICK accepts a quote inside the text of a Fill value. A Fill reads
+  `""""` as one quote, and laddercodec refuses a quote inside a Fill text until it reads it that way. The reason
+  `TEXT_QUOTE` in `tests/test_editor_answers.py` records it.
+- **A rung comment that is not text (nothing).** `encode()` raises `AttributeError` for a comment of
+  `5`, and `TypeError` for a comment of bytes. It should raise a `LaddercodecError` with a short message.
+  `check()` skips such a comment.
+- **The `for_limit_*` names (nothing).** `devtools/classify_dryrun.py` uses `for_limit_banks` and
+  `for_limit_rule` for the For count. They follow `FOR_LIMIT_BANKS` in `instructions/forloop.py`. The
+  field is `ForLoop.count`. Rename the names in both files, or in neither.
+- **Math precedence in `scratchpad/validation/math-grammar/README.md` (nothing).** The README does not record
+  CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
+  reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
+  and OR.
+- **The step field in the docs (nothing).** `docs/internals/binary-format.md` ("Clipboard vs SCR framing") calls
+  the u16 in the third and fourth bytes after an SCR blob's type code opaque. In compare contacts, Copy, Math,
+  Call, timers, Out, Return and End it holds a step address, and a plain contact's reads 0. Syntax Check writes
   it, up to the first End or Return that always runs. After a failed check, it stays 0. Check whether the
   address counts across the project and whether each program opens with a 1-step header, then document it.
+- **One token grammar (nothing).** Each instruction's `_read_token` reads its arguments with regular
+  expressions, not from `AfCall.args`. Moving it onto `AfCall.args` removes a parsing layer. It also changes what
+  the grammar accepts, so it needs its own tests.
+- **A raw part count over 65535 (nothing).** A `raw(...)` token with one raises `CsvReadError`
+  (`invalid-token`), and `RawInstruction(part_count=65536)` raises `FieldError` (`invalid-raw`). Pick one class
+  for both.
+- **The long-comment message (nothing).** `encode()` refuses a comment of more than 1400 bytes with a message that
+  explains how CLICK counts bytes (`encode.py`, `_comment_body`). An error message says what happened and what to
+  do, and does not explain CLICK. Cut the explanation.
+- **An empty flag in a Receive save (nothing).** `tests/test_editor_answers.py` (near line 1595) treats an empty
+  flag in a saved case as set. For a Receive, a program file's empty flag means clear. Write
+  `_set_flag(class_name) if flag_set(saved, tag, class_name) else "0"`. No Receive save reaches the line yet.
+- **The message of `Contact.from_csv_token` (nothing).** `Contact.from_csv_token("XABC")` and
+  `CompareContact.from_csv_token` raise the generic "Could not read ... as a condition cell" message. Each
+  instruction class gives a message that names its own form, such as "Could not read 'copy(DS1' as a copy".
+  Give the condition classes the same.
+- **The per-token read-back in `write_csv` (nothing).** `_passed_checks` and `_reads_back_alone`
+  (`csv/writer.py`) read each token back from its CSV text. They were to go once the constructors refused every
+  value that the text drops, and that landed in #228. Measure the read-back. Remove it if every token that the
+  checks built reads back alone. `tests/csv/test_trusted_read_back.py` holds the guard, and it bypasses the checks
+  with `setattr`.
+- **A `decode_program` test for a kept real (nothing).** The tests that decode a real saved in CLICK's text
+  (`3.0E+38`, `1.50`) read clipboard captures (`_CLICK_REAL_TEXTS` in `tests/ladder/test_math_grammar.py`). No
+  test decodes a program file that holds one. Add one that decodes it and encodes it back unchanged.
+- **A guard that `check()` leaves its layout inputs alone (nothing).** `check()` hands a network and its circuits
+  to the layout (`layout_check.py`). No test shows that they are the same after the call. Add one.
+- **A refused Math with a legacy `H` constant (nothing).** A decoded Math that holds a refusal, such as the range
+  `DS9 : DS5`, and a legacy `H70000` keeps its blob. `decode()` gives a `LegacyEncodingWarning` and a
+  `RefusedFieldWarning`, and `encode()` writes `H70000` back, where a Math with no refusal writes `W70000`. So
+  the legacy warning's advice to encode the rung again does not fix it.
+- **A `Circuit` in a `Program` under `strip=True` (nothing).** `write_bundle` writes a `Circuit` placed in a
+  `Program`. With `strip=True`, it raises `AttributeError: 'Circuit' object has no attribute 'conditions'`.
+  Strip the circuit as it strips a rung.
 
-## The step estimate's open questions (CLICK, Sam)
+## Sam decides
+
+- **One rule for what `allow=` may keep (Sam).** Sam sorts a broken form into three kinds (2026-12-05):
+  - CLICK's dialog accepts it and Syntax Check flags it. laddercodec may write it, and `check()` reports it.
+  - It passes Syntax Check, but the PLC can't run it. laddercodec never writes it.
+  - CLICK's dialog refuses it, with an OBJ-xxx error. laddercodec refuses it.
+
+  `allow=` breaks the third rule, because the codes it keeps are dialog refusals. Today it keeps a refusal
+  when the caller lists its code, the refusal is not one that is always raised (a choice or flag value, a
+  value not in display form, pin rows), and the instruction encodes and decodes back the same. So it keeps
+  `bank-not-allowed` in most fields. It can't keep a Math formula refusal, or a Send whose source is in a bit
+  bank, because `build_blob` raises for both. pyrung asked for those two for its own tests and probes, and
+  Sam said no on 2026-12-05. Sam decides later whether `allow=` keeps only Syntax Check findings, stays as
+  it is, or applies the same limits to every instruction class. One case to put to him: `Contact("ABC",
+  allow=["not-an-address"])` raises `AddressError`, so a contact keeps no address refusal under `allow=`.
+- **`replace(inst, ..., allow=codes)` (Sam).** It would return a changed copy of an instruction that keeps
+  each refusal that `allow` lists. Today `replace` raises `TypeError` for `allow`, and a caller builds the
+  copy with the constructor and `allow=`. It waits on Sam's approval of the parameter.
+- **A formula refusal's place in the CSV cell (Sam).** When `read_csv` refuses a Math formula,
+  `FieldError.span` gives the place within the formula argument, without the spaces at its ends. It does not
+  give a character offset within the CSV cell. The token parser strips the cell and its arguments, and it can
+  rewrite a token that has blank arguments, so it does not know where the formula sits in the cell. Also,
+  `CsvLocation` has no field for an offset. Adding one is new public API, and Sam approves it.
+- **Copy `convert=` (Sam).** Decide whether a blank or unknown value is a field error or a token error, as was
+  ruled for Math `mode=`.
+- **A raw instruction with `rows=None` (Sam).** A `RawInstruction` with `rows=None`, whose blob parses as a typed
+  class, takes that class's height. `decode(encode(...))` then returns the typed instruction. Decide whether
+  that is right, or whether a raw box should stay raw.
+- **Syntax Check rules `check()` doesn't report (Sam).** It reports C0001, C0002, C0003, C000A, C0202, C0205 and
+  C0212. On a `Program` or a `Project`, it also reports C0101, C0102, C010C, C010D, C010F, C0110, C0111
+  and C0115. On a `Project`, it also reports C0105 and C0201. It does not report these:
+  - Next alone on its rung (C0009);
+  - a timer inside For/Next (C1004);
+  - Break or Continue without a contact (C000B, C000C);
+  - the other timer, counter, shift and drum input-contact rules;
+  - duplicate Timer or Counter addresses, and Out or Drum on a used timer address;
+  - an unused timer or counter bit;
+  - a Math function not followed by an operator;
+  - a motion instruction that names an axis that does not exist.
+
+  Decide which are worth a Finding. Sam decides which of them join the program rules.
+- **A rung number on an encode error (Sam).** A `Finding` has `rung`, counted from 0. `EncodeError` has no
+  `rung`, and the number is only in its message. Decide whether it gets a public attribute (`rung: int | None`,
+  from 0), which is new API and a name that pyrung would read.
+- **A span for a Math mode conflict (Sam).** `FieldError.span` is `None` when a decimal Math holds a hex-only
+  key such as `AND`, though the message names it. Decide whether the span marks the key, and whether the same
+  holds for the other mode conflicts.
+- **The tag-id field names (Sam).** `Email`, `Home`, `PositionMove` and `VelocityMove` name some fields by tag
+  id (`tag_60a5`, and so on). Renaming them changes public API.
+
+## Needs CLICK
+
+Each is a dialog check or a capture. Until CLICK answers, the code keeps the behaviour named.
+
+- **A drum's jump step with the jump off (CLICK).** The constructor refuses a jump step that isn't blank while
+  the jump is off. No capture shows whether CLICK keeps one. If it does, the CSV needs a form that holds it.
+- **Captures for motion and Email (CLICK):** native Home, Velocity and Position, one per mode, and an Email with To,
+  Cc, Bcc, Subject and both body modes filled, each field a distinct value. Their field maps are inferred and
+  stay `raw(...)`. Include an Email with an address in its message, an ON/OFF message, a dynamic subject and a
+  dynamic body. No capture has a filled array (0x68B0 or 0x68B1), and the tests use Emails built by hand.
+- **Paste a stripped program into CLICK (CLICK).** Nobody has pasted the output of `write_bundle(strip=True)`.
+- **ASCII Send and Receive (CLICK)** (static, dynamic, fixed, variable), and Home, Velocity, Position and Email
+  with every status field set to a distinct address: native blobs to model later.
+- **Other non-pinned boxes in a compact OR layout (CLICK).** `read_csv` lays them out as it does stacked 2-row
+  Copies, and CLICK's post-check layout confirmed that. Capture one more shape (Math, Search or a timer under
+  an OR).
+- **The length form of a long string in a program file (CLICK).** CLICK saves a string of up to 63 characters
+  with a one-byte count, and one of 130 characters as `ff`, then a u16 count. `decode_program()` reads a
+  one-byte count up to 0xFE. If CLICK saves 64 to 126 characters in another form, `decode_program()` reads them
+  wrong. Save a Compare whose text is 64, 126 and 127 characters long, and a Math formula of 500 characters to
+  see that Math uses the same form.
+
+### The step estimate's open questions (notes, not work)
+
+Sam ruled on 2026-12-09 that these get no runner round. They record what `steps()` assumes.
 
 `steps()` counts each form by the rule that CLICK v4's measurements show, with no padding (Sam, 2026-12-09).
 `StepCount.unmeasured` names the guesses and the forms that reach past the data. It does not name a contact
@@ -126,60 +239,61 @@ answers, with the step field of each instruction, are a results file in the sibl
   laid-out rung that has no series-parallel tree (1 for each contact after the first).
 - **Rules applied past the data:** a Math typed with leading zeros counts the text that CLICK saved. An OR shape
   or an output shape outside the measured ones counts by its rule. A pin row with no contact counts 1.
+- **The unmeasured list.** `StepCount.unmeasured` names more forms than this list does. The docstring of
+  `_steps.py` is the full list: a text constant of an unmeasured length, a `$hh` code, a Math token outside
+  `MEASURED_MATH_TOKENS`, a Math that keeps the text CLICK saved in another form, and a formula that does not
+  parse.
+- **Ambiguous Math weights.** Two weights fit every measured formula for a colon (3 or 4) and for an X or Y
+  address (1 or 2). The code takes the larger, and `unmeasured` does not name them.
 - **The tumbler programs** (`tests/fixtures/tumbler/`) were last checked in CLICK v3.92, Sam said on
   2026-12-09. For four of their Math formulas, the step addresses differ from what CLICK v4 measured for the same
   formulas (`RESULTS.md`, Round 11, X1, X2, X4 and X5). So they are not v4 truth.
 
-## 2. Field rules tightened to the CLICK grids (CLICK)
+## Ideas (nobody has asked)
 
-The runner tries whole grids, not samples: every bank and constant kind in each dialog field. Its answers are
-committed as test data. That makes these tests the one place where CLICK's field rules are recorded. No rule is
-written from the 17 sampled rows in `ssweber.github.io/plan/rule-decisions.md`.
+- **A Hypothesis property test.**
+- **Home, Velocity, Position and Email status bits:** read-only `outputs` with busy, complete, success,
+  error and error code (Email: sending, success, error, error code). The `raw(...)` token stays as it is.
+- **Pin rows that don't match the box.** A rung whose pin rows disagree with its box's flags fails only when it
+  is written.
+- **The Home `11f5` flag.** `home.py`, `position.py` and `velocity.py` read tag 0x11F5 as set when its value is
+  `-1`, `1` or blank, and write `1` or `0`. So a blob that stores `-1` or a blank there is encoded again as `1`.
+  The item dates from #31 and does not say which blob failed. Whether CLICK writes such a blob is not recorded.
+- **Speed: `write_csv` reads each rung back from `lay_out()`.** `csv_rows` and `write_csv` do not trust the
+  layout (`csv/writer.py`). To trust it, `canonical(lay_out(c)) == lay_out(c)` has to hold.
+- **Speed: `check()` rebuilds work on each call.** It builds the comment RTF each time (`layout_check.py`,
+  `encode.py`) and a network of its own apart from the one that `canonical` builds.
+- **A program file's typed entries encode from fields (design).** A Call's subroutine index (tag 3219) and a Math
+  with a nickname formula encode from their fields, not from the stored value. Call 48 and 54 and Math 78 and 96
+  differ from the clipboard, on the clipboard round trip too (`_ENCODER_FORM` in
+  `tests/ladder/test_scr_clipboard_form.py`).
+- **Cell header bytes in a program file.** `decode_program()` does not check the bytes at +0x0B, +0x0C, +0x0D and
+  +0x19 of a cell. The cell rows of a typed Math, Tmr, Drum, Search and Shift Register differ from the clipboard.
+- **The SCR blob dataclass** (Sam's idea). #154 builds each kept or raw blob from a form of its class, and every
+  kept and raw cell in the program-file captures equals CLICK's clipboard cell. What is left: the typed entries
+  in "A program file's typed entries encode from fields", a Copy 1201 (on the CLICK 3.92 list in Shelved), and
+  the empty array entries of a Receive (688F) and a Send (6889, 688F). Of the 1674 instruction cells in the
+  captures, 137 still differ from the clipboard. One frozen dataclass per class (ordered tags, defaults, array
+  sizes, func code) would build all of them.
+- **Two program-file fallbacks (unverified).** A job note reports that a Tmr with a blank preset and an SD tab in
+  tag 607C fall back to a form that no test checks. It reports that the arrays a program file leaves out fall
+  back the same way. No probe has checked this.
+- **A rule-description API.** pyrung learns what a field takes by building the object and reading the error.
+  That is on `main`. An API such as `field_rules(Copy)["source"]` is not built.
+- **The `.python-version` pin.** It sets Python 3.13 for a fresh venv, because pyyaml has no wheel for
+  3.15 and `make docs-build` fails without it. Delete the file when pyyaml ships a 3.15 wheel.
 
-- **Grids (Sam, 2026-11-16):** laddercodec writes the case lists, because it knows how each field is modelled
-  (banks, constant kinds, modes). They take the shape of ClickNick's `devtools/editor_cases.json`. click's
-  runner runs them and returns the answers. `make editor-grids` writes the cases to
-  `tests/fixtures/editor_grids/`, with laddercodec's verdict beside each. The runner has answered every grid
-  there. Some answers are in another grid's file. The `preflight_<dialog>` cases are in the answers of the
-  full grid for that dialog, such as `counter.answers.json`. The `receive_click_count1` cases are in
-  `receive_click.answers.json`, and the `drum_events_padded2` cases are in `drum_events_padded.answers.json`.
-  The open questions that this item listed are on the shelf, and laddercodec writes no grid for them.
-  `tests/test_editor_answers.py` compares the answers with the rules and lists each difference in
-  `DISAGREEMENTS`, grouped by what is to be done. A new grid is new work for the runner. Tighten a field's rule
-  when its answers arrive.
+## Other repos
 
-## Open CLICK questions (CLICK)
+**For pyrung's export.** pyrung's export runs `check()` on the project it writes (pyrung #196). Two parts are
+left. pyrung PR #201 moves pyrung's step count (`click/ladder/steps.py`) onto `steps()`, and merges once 0.11.0
+is on PyPI. pyrung's own For/Next check (`click/validation/portability.py`) reports two findings at a different
+place from CLICK. It reports `CLK_FORLOOP_NESTING_DEPTH` at the outermost For of a nest. CLICK reports C010D
+(`for-nesting-depth`) at the 4th For. It reports `CLK_FORLOOP_RETURN_INSIDE` at the loop's For. CLICK reports
+C0115 (`return-inside-loop`) at the Return or End inside the loop. laddercodec's `check()` matches CLICK in
+both. The pyrung session changes its check to match.
 
-Each is a dialog check or a capture. Until CLICK answers, the code keeps the behaviour named.
-
-- **Captures for motion and Email:** native Home, Velocity and Position, one per mode, and an Email with To,
-  Cc, Bcc, Subject and both body modes filled, each field a distinct value. Their field maps are inferred and
-  stay `raw(...)`. Include an Email with an address in its message, an ON/OFF message, a dynamic subject and a
-  dynamic body. No capture has a filled array (0x68B0 or 0x68B1), and the tests use Emails built by hand.
-- **Paste a stripped program into CLICK.** Nobody has pasted the output of `write_bundle(strip=True)`.
-- **ASCII Send and Receive** (static, dynamic, fixed, variable), and Home, Velocity, Position and Email with
-  every status field set to a distinct address: native blobs to model later.
-- **Other non-pinned boxes in a compact OR layout.** `read_csv` lays them out as it does stacked 2-row
-  Copies, and CLICK's post-check layout confirmed that. Capture one more shape (Math, Search or a timer under
-  an OR).
-- **The length form of a long string in a program file.** CLICK saves a string of up to 63 characters with a
-  one-byte count, and one of 130 characters as `ff`, then a u16 count. `decode_program()` reads a one-byte
-  count up to 0xFE. If CLICK saves 64 to 126 characters in another form, `decode_program()` reads them wrong.
-  Save a Compare whose text is 64, 126 and 127 characters long, and a Math formula of 500 characters to see
-  that Math uses the same form.
-## For pyrung's export (another repo)
-
-pyrung's export runs `check()` on the project it writes (pyrung #196). Two parts are left. pyrung PR #201 moves
-pyrung's step count (`click/ladder/steps.py`) onto `steps()`, and merges once 0.11.0 is on PyPI. pyrung's own
-For/Next check (`click/validation/portability.py`) reports two findings at a different place from CLICK. It
-reports `CLK_FORLOOP_NESTING_DEPTH` at the outermost For of a nest. CLICK reports C010D (`for-nesting-depth`) at
-the 4th For. It reports `CLK_FORLOOP_RETURN_INSIDE` at the loop's For. CLICK reports C0115
-(`return-inside-loop`) at the Return or End inside the loop. laddercodec's `check()` matches CLICK in both. The
-pyrung session changes its check to match.
-
-## Waits on another repo
-
-**For pyrung:**
+**Waits on another repo, for pyrung:**
 - pyrung checks every instruction family through laddercodec.
 - `raw()` stays a no-op, and its status tags (once laddercodec exposes them) count as written outside the
   ladder.
@@ -188,14 +302,15 @@ pyrung session changes its check to match.
 - `fill("AB", txt[1:5])` builds, and only the simulator objects. Validation and the export refuse it through
   laddercodec.
 
-## Stable public API (nothing; ClickNick follows)
+**For ClickNick:** two private imports remain: `laddercodec.operands.unchecked.unchecked` in a
+test, and `decode_program._parse_header` and `_walk_until_framing_error` in `devtools/click_runner.py`. Either
+laddercodec makes them public, or ClickNick stops using them.
 
-- Two private imports remain in ClickNick: `laddercodec.operands.unchecked.unchecked` in a test, and
-  `decode_program._parse_header` and `_walk_until_framing_error` in `devtools/click_runner.py`.
-  Either laddercodec makes them public, or ClickNick stops using them.
-- The tag-id fields of `Email`, `Home`, `PositionMove` and `VelocityMove` (`tag_60a5`, and so on) are still to
-  be renamed.
-- Everything else is internal. A test pins `__all__`. Message text is not part of the API.
+## Stable public API
+
+The public API is the names in `__all__`, which a test pins. Everything else is internal. Message text is not
+part of the API. The open API work is in the queue: the tag-id field names under Sam decides, and ClickNick's
+private imports under Other repos.
 
 ## Settled (don't reopen)
 
@@ -208,7 +323,7 @@ pyrung session changes its check to match.
   as `0.00012345`, `1.2345678E+15` as `1.234568E+15`). The rules refuse each real that CLICK saves as another
   value and name the saved text. A real typed with a lowercase `e` follows the rule for a real typed without an
   `E`: CLICK saves `1.2345e-04` as `0.000123` and `1.2345678e15` as `1.234568E+15`. The rules refuse both. The
-  refusal does not name CLICK's saved text yet (item 1).
+  refusal does not name CLICK's saved text yet (Ready to build).
 - **The program rules of `check()`:** CLICK v4.00's Syntax Check answers are in
   `tests/fixtures/program_check/click/`. `devtools/gen_program_answers.py` builds a table of the project
   shapes from them. A finding gets CLICK's id, with `captured` True, only when the whole project has one of
@@ -256,6 +371,19 @@ pyrung session changes its check to match.
   replaced. The CSV tokens, the binary class names and the `Code` names do not change. `laddercodec` exports
   `Term`. Every other public name stays.
   `addresses()` is a public name too (Sam, 2026-11-20).
+
+- **The CLICK grids are answered.** The runner tried whole grids, not samples: every bank and constant kind in
+  each dialog field. `make editor-grids` writes the cases to `tests/fixtures/editor_grids/`, with laddercodec's
+  verdict beside each, and the answers are committed there. `tests/test_editor_answers.py` compares the answers
+  with the rules and lists each difference in `DISAGREEMENTS`, grouped by what is to be done. That test is the one
+  place where CLICK's field rules are recorded. No rule is written from the 17 sampled rows in
+  `ssweber.github.io/plan/rule-decisions.md`. Some answers are in another grid's file: the `preflight_<dialog>`
+  cases are in the full grid's answers for that dialog, such as `counter.answers.json`; `receive_click_count1` is
+  in `receive_click.answers.json`; and `drum_events_padded2` is in `drum_events_padded.answers.json`. A new grid
+  is new runner work, and a field's rule is tightened when its answers arrive.
+- **No `decode_project()` (BOB, 2026-12-10, after Sam asked whether laddercodec already has one).**
+  `decode_program()` reads one `Scr*.tmp` and `Project(main, subs)`
+  takes the programs, so laddercodec adds no function. The guide ("Decode a program file") shows the three lines.
 
 - **Hex Math constants:** keep refusing `DH1 + 7` and `DH1 + 7H7`. Never rewrite them as CLICK's dialog does
   (`7h`, `77h`). The error names the fix.
@@ -366,9 +494,6 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   `blockcopy(DS1..DS2,SD147..SD148)` with OBJ-018, and `blockcopy(DS1..DS2,SD215..SD216)` with OBJ-004. The code
   reports the same. A read-only start that ends on a writable SD, such as `blockcopy(DS1..DS2,SD28..SD29)`, has
   no answer, and the code refuses it with no id. An unlisted SD below SD29 in other fields has no answer either.
-- **Hex Math words shaped like an address.** `math(C0,DH1,mode=hex)` is refused as outside C1-C2000, and so are
-  `DD0`, `DF0`, `DH0` and `DH501`. The refusal could name `C0h`. Naming the `h` form would remove one group from
-  `DISAGREEMENTS`.
 - **RAND bounds.** `math(RAND(1h,01h),DH1,mode=hex)` is refused as equal bounds, and
   `math(RAND(1,+1),DS1,mode=decimal)` is accepted.
   No answer shows the order of ids in `RAND(DF1,DF1)` or `RAND(-5,Ah)`, or whether `LSH ( XD0 , 1h )` takes XD.
@@ -435,6 +560,11 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   - In a Fill into TXT, CLICK saves `Eh` as `0.0`, and the code refuses `Eh`. CLICK has not answered
     `fill(AEh,TXT1..TXT2)`, which the code refuses with OBJ-023, or `fill(0Eh,TXT1..TXT2)`, which it refuses
     with no id. CLICK has not answered `fill(Eh,DS1..DS2)`, which the code accepts.
+- **Two Copy forms never run in CLICK.** A Fill into TXT with a termination code, and a Copy Binary of a
+  one-character constant such as `5`. The code assumes that the second has no end.
+- **A Math typed in the nickname view.** CLICK refused `DS1 + DS2` typed in the nickname view. In the hex
+  nickname view, it read `DH1 AND DH3` as `D1h AND D3h`. One test (`test_nickname_display_wraps_each_operand_once`
+  in `tests/ladder/test_math.py`) covers `show_nicknames`. What each nickname view saves is not known.
 - **Speed on a large project.** These timings are from before #224-#227 and were not repeated after them. On a
   made-up project of 1,200 rungs on a busy machine, decode took 0.8 s,
   `csv_rows` one rung at a time 1.7 s, `write_csv` 1.8 s and `read_csv` 0.9 s. 42% of the profiled time was the
@@ -478,8 +608,8 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   option slot, or the lists that CLICK stores on a CPU with I/O modules. The code refuses a range with an end in
   021-036, with three exceptions.
 - **Math real form, the open parts.** The refusal of `math(1.2345e-04,DF1,mode=decimal)` says "may have more
-  digits", and could name CLICK's save, `0.000123` (item 1). Which forms CLICK cuts and which it only normalizes
-  (`1e5`, `1.`, `0.0015`) is not known.
+  digits", and could name CLICK's save, `0.000123` (Ready to build). Which forms CLICK cuts and which it only
+  normalizes (`1e5`, `1.`, `0.0015`) is not known.
 - **Math real stored type.** CLICK stores `1E5` as `W100000`, `1.5E+3` as `H1500`, `1234567.0` as `W1234567` and
   `1e6` as `W1000000`, and the encoder writes reals. The code stays unchanged until a branch adopts CLICK's
   forms. Whether the stored type changes what the Math computes is open. CLICK has not answered `5e5`, `2.5e6`
@@ -599,8 +729,10 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   14), and `read_csv` returns it as drawn. Should `read_csv` return the post-check form? A `NOP` in a rung of
   wires is a token that the CSV does not hold. What does CLICK's check do with a rail-fed `NOP` beside a counter
   with `.reset()`, beside a Copy, and beside `end()`?
-- **SCR decode of a Math whose range is refused.** It keeps only 6 of Math's 5510 fields. The SCR blob dataclass
-  in Later would fix it.
+- **SCR decode of a Math whose range is refused.** Before #154 it kept only 6 of Math's 5510 fields. #154 builds
+  the blob from the class's clipboard form, but `_COMPOSED_FORM` in `tests/ladder/test_scr_clipboard_form.py` still
+  lists tag 688C (the reserved slots) as different from CLICK's. No program file in the fixtures holds a refused
+  range, so no probe can show whether the blob now holds all 5510 fields. It is unverified.
 - **Send and Receive padding slots.** CLICK writes the slot index, and the encoder writes another form. A change
   touches all 19 Send/Receive goldens and needs paste checks. Check against the current encoder before starting.
 - **Three pointer readers.** `split_pointer` (`operands/address.py`), `_LOOSE_POINTER_RE` in `normalize_address`
@@ -650,65 +782,3 @@ edge case waits here, with no fix, PLC round, runner case or question to Sam unt
   `quote_rungs2.csv` in `../laddercodec-wt/buildbot/jobs/scr-clipboard/sam_save/` are Sam's save, and no fixture
   holds them. The folder holds a `KEEP` file. Sam decides whether they become a fixture.
 
-## Later (nothing unless marked)
-
-- **One rule for what `allow=` may keep (Sam).** Sam sorts a broken form into three kinds (2026-12-05):
-  - CLICK's dialog accepts it and Syntax Check flags it. laddercodec may write it, and `check()` reports it.
-  - It passes Syntax Check, but the PLC can't run it. laddercodec never writes it.
-  - CLICK's dialog refuses it, with an OBJ-xxx error. laddercodec refuses it.
-
-  `allow=` breaks the third rule, because the codes it keeps are dialog refusals. Today it keeps a refusal
-  when the caller lists its code, the refusal is not one that is always raised (a choice or flag value, a
-  value not in display form, pin rows), and the instruction encodes and decodes back the same. So it keeps
-  `bank-not-allowed` in most fields. It can't keep a Math formula refusal, or a Send whose source is in a bit
-  bank, because `build_blob` raises for both. pyrung asked for those two for its own tests and probes, and
-  Sam said no on 2026-12-05. Sam decides later whether `allow=` keeps only Syntax Check findings, stays as
-  it is, or applies the same limits to every instruction class.
-- **A `decode_project()` for a set of `Scr*.tmp` files (Sam).** laddercodec has no function that builds a
-  `Project` from CLICK's program files. `tests/test_program_check.py` and `tests/test_steps.py` each build one in
-  `_scr_project()`: `Scr1.tmp` is main, and each later file is a subroutine. BOB ruled on 2026-11-25 not to add a public
-  function yet. Sam decides whether laddercodec adds one, and what it is called.
-- **A formula refusal's place in the CSV cell (nothing).** When `read_csv` refuses a Math formula,
-  `FieldError.span` gives the place within the formula argument, without the spaces at its ends. It does not
-  give a character offset within the CSV cell. The token parser strips the cell and its arguments, and it can
-  rewrite a token that has blank arguments, so it does not know where the formula sits in the cell. Also,
-  `CsvLocation` has no field for an offset. Adding one is new public API, and Sam approves it.
-- **`replace(inst, ..., allow=codes)` (Sam).** It would return a changed copy of an instruction that keeps
-  each refusal that `allow` lists. Today `replace` raises `TypeError` for `allow`, and a caller builds the
-  copy with the constructor and `allow=`. It waits on Sam's approval of the parameter.
-- **The `.python-version` pin.** It sets Python 3.13 for a fresh venv, because pyyaml has no wheel for
-  3.15 and `make docs-build` fails without it. Delete the file when pyyaml ships a 3.15 wheel.
-- **A rung comment that is not text (nothing).** `encode()` raises `AttributeError` for a comment of
-  `5`, and `TypeError` for a comment of bytes. It should raise a `LaddercodecError` with a short message.
-  `check()` skips such a comment.
-- **The `for_limit_*` names (nothing).** `devtools/classify_dryrun.py` uses `for_limit_banks` and
-  `for_limit_rule` for the For count. They follow `FOR_LIMIT_BANKS` in `instructions/forloop.py`. The
-  field is `ForLoop.count`. Rename the names in both files, or in neither.
-- **Math precedence in `scratchpad/validation/math-grammar/README.md` (nothing).** The README does not record
-  CLICK's precedence. A CLICK PLC was observed to bind `*` tighter than `+`, and to read `^` from the left. It
-  reads `-2^2` as 4. AND and OR share one level and read from the left. XOR binds at least as tightly as AND
-  and OR.
-- **SCR blob dataclass** (Sam's idea):
-  - One frozen dataclass per instruction class: its ordered tags, defaults, array sizes and func code.
-  - SCR decode lays the sparse tags that it stores over that dataclass to build the full blob. An unknown
-    class fails loudly.
-  - Proof: the native SCR and clipboard pairs (793 AF blobs, 755 conditions). Today 120 of the 793 differ.
-- **The Home `11f5` flag.** `home.py`, `position.py` and `velocity.py` read tag 0x11F5 as set when its value is
-  `-1`, `1` or blank, and write `1` or `0`. So a blob that stores `-1` or a blank there is encoded again as `1`.
-  The item dates from #31 and does not say which blob failed. Whether CLICK writes such a blob is not recorded.
-- A Hypothesis property test.
-- **Home, Velocity, Position and Email status bits:** read-only `outputs` with busy, complete, success,
-  error and error code (Email: sending, success, error, error code). The `raw(...)` token stays as it is.
-- **Syntax Check rules `check()` doesn't report.** It reports C0001, C0002, C0003, C000A, C0202, C0205 and
-  C0212. On a `Program` or a `Project`, it also reports C0101, C0102, C010C, C010D, C010F, C0110, C0111
-  and C0115. On a `Project`, it also reports C0105 and C0201. It does not report these:
-  - Next alone on its rung (C0009);
-  - a timer inside For/Next (C1004);
-  - Break or Continue without a contact (C000B, C000C);
-  - the other timer, counter, shift and drum input-contact rules;
-  - duplicate Timer or Counter addresses, and Out or Drum on a used timer address;
-  - an unused timer or counter bit;
-  - a Math function not followed by an operator;
-  - a motion instruction that names an axis that does not exist.
-
-  Decide which are worth a Finding. Sam decides which of them join the program rules.
