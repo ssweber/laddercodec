@@ -272,6 +272,23 @@ The returned `Program` dataclass has:
 
 Each `Rung` in `program.rungs` has the same structure as clipboard-decoded rungs, so you can pass them to `encode()` (all but a marker rung), `write_csv()`, or any other API that accepts `Rung` objects.
 
+A CLICK project saves one file for each program. `Scr1.tmp` is the main program, and each later file is a subroutine, in number order. To check or count the whole project, decode each file and pass the programs to `Project`:
+
+```python
+from pathlib import Path
+from laddercodec import Project, check, decode_program, steps
+
+files = sorted(Path("my_project").glob("Scr*.tmp"), key=lambda p: int(p.stem[3:]))
+main, *subs = (decode_program(p.read_bytes()) for p in files)
+project = Project(main, subs)
+
+for finding in check(project):
+    print(finding.program, finding.message)
+print(steps(project).total)
+```
+
+The sort key reads the number in the file name. `Scr10.tmp` then follows `Scr9.tmp`.
+
 ## Rungs that don't decode
 
 If laddercodec can't read a rung, it decodes that rung as an undecoded marker
