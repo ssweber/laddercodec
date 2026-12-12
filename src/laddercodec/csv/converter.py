@@ -367,17 +367,22 @@ def _stray_pin_error(pin_name: str, above: InstructionToken) -> CsvReadError:
             return _no_such_pin(above, pin_name)
         # The box took its last pin row and then a row that was not a pin row, so it ended.
         name = _call_name(above)
+        pins = (
+            f"Its only pin is {_pin_form(order[0])}."
+            if len(order) == 1
+            else f"Give each pin one row, in the order {', '.join(_pin_form(p) for p in order)}."
+        )
         return CsvReadError(
             f"The {form} row is below the end of the {name} box, so it belongs to no box. "
-            f"The box ends at its last pin row. Give each pin one row, in the order "
-            f"{', '.join(_pin_form(p) for p in order)}."
+            f"The box ends at its last pin row. {pins}"
         )
     if above == "":
         return CsvReadError(f"The {form} row has no box above it. Put the pin row under its box.")
     name = _call_name(above) if isinstance(above, Instruction) else str(above)
     return CsvReadError(
         f"{name} has no pins, so the {form} row below it belongs to no box. Put the pin row "
-        "under its box. Only the rows that the box takes in can come between them."
+        "under its box. Only the rows that the pinned box takes in can come between it and "
+        "the pin row."
     )
 
 
