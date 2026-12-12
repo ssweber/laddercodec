@@ -883,7 +883,7 @@ class TestOutVariant:
     def test_csv_refuses_unused_field(self) -> None:
         with pytest.raises(ValueError, match="toggle takes only the coil.s address"):
             OutVariant.from_csv_token("toggle(C1,on_acc=TD1)")
-        with pytest.raises(ValueError, match="does not support keyword"):
+        with pytest.raises(ValueError, match=r"timed\(\.\.\.\) does not accept off_acc="):
             OutVariant.from_csv_token("timed(C1,on_acc=TD1,on_preset=5,off_acc=TD2,unit=Tms)")
 
     @staticmethod

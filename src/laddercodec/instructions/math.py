@@ -44,10 +44,10 @@ from ..operands.checks import (
     HEX_MATH_RESULT,
     Refusals,
     check_csv_flag,
-    refuse_unknown_keywords,
     check_writable_sd,
     choice_operand,
     is_choice,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import INT16_MAX, INT16_MIN
 from ..operands.message import make_refusal, says, wrong_type

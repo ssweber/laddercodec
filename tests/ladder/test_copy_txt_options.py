@@ -472,10 +472,10 @@ def test_a_keyword_copy_does_not_take_is_refused(tmp_path: Path, token: str) -> 
     """A keyword that a Copy does not accept raises, such as a misspelt one or
     ``suppress_zero`` outside ``to_text``. The reader must not drop the keyword and lose its
     value."""
-    with pytest.raises(ValueError, match="does not support keyword argument"):
+    with pytest.raises(ValueError, match=r"\(\.\.\.\) does not accept "):
         _read_af(tmp_path, token)
     if token.startswith("copy("):
-        with pytest.raises(ValueError, match="does not support keyword argument"):
+        with pytest.raises(ValueError, match=r"\(\.\.\.\) does not accept "):
             Copy.from_csv_token(token)
 
 

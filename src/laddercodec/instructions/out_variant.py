@@ -31,11 +31,11 @@ from ..operands.checks import (
     Constants,
     Refusals,
     check_csv_flag,
-    refuse_unknown_keywords,
     check_operand,
     check_out_target,
     choice_operand,
     is_choice,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import INT16_MAX, Kind
 from ..operands.message import Op, operand, says

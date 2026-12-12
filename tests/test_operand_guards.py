@@ -407,7 +407,7 @@ REGEX_ALLOWED: dict[Key, int] = {
     ("raw.py", "re.fullmatch('[0-9]+', parts[1])"): 1,
     (
         "search.py",
-        "re.fullmatch('(.+?)\\\\.\\\\.(.+?)\\\\s*(==|!=|>=|<=|>|<)\\\\s*(.+)', expr, re.DOTALL)",
+        "re.fullmatch('(.+?)\\\\.\\\\.(.+?)\\\\s*(==|!=|>=|<=|>|<)\\\\s*(.*)', expr, re.DOTALL)",
     ): 1,
     (
         "send_receive.py",
@@ -488,10 +488,6 @@ BANK_NAMES_ALLOWED: dict[Key, int] = {
 
 VALUE_ERROR_ALLOWED: dict[Key, int] = {
     ("call.py", "CsvReadError(_CALL_FORM.format(token))"): 1,
-    (
-        "coil.py",
-        "CsvReadError(f('Coil does not support keyword argument(s): {sorted(unknown)}'))",
-    ): 1,
     ("coil.py", "CsvReadError(_COIL_FORM.format(token=token))"): 3,
     (
         "coil.py",
@@ -517,10 +513,6 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
     ("copy.py", "CsvReadError(f('Unsupported copy-family instruction: {call.name!r}'))"): 1,
     (
         "copy.py",
-        "CsvReadError(f('{name} does not support keyword argument(s): {sorted(unknown)}'))",
-    ): 1,
-    (
-        "copy.py",
         "CsvReadError(f('blockcopy expects 2 positional args (src_range, dest_range), got {len(call.args)}'))",
     ): 1,
     (
@@ -532,6 +524,10 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "CsvReadError(f('fill expects 2 positional args (value, dest_range), got {len(call.args)}'))",
     ): 1,
     ("copy.py", "CsvReadError(f('to_{fmt} options must be keyword arguments: {raw!r}'))"): 1,
+    (
+        "copy.py",
+        "CsvReadError(f('to_{fmt}(...) has {k}= more than once. Keep one, such as {k}={text_opts[k]}.'), code=Code.INVALID_TOKEN)",
+    ): 1,
     ("copy.py", "CsvReadError(f('to_{fmt} takes no arguments: {raw!r}'))"): 1,
     (
         "copy.py",
@@ -586,20 +582,12 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "CsvReadError(f('{val!r} is not a pattern. Write one bracketed row of 0s and 1s per step, such as [[1,0],[0,1]].'))",
     ): 1,
     ("end.py", "CsvReadError(_END_FORM.format(token))"): 1,
-    (
-        "forloop.py",
-        "CsvReadError(f('for does not support keyword argument(s): {sorted(unknown)}'))",
-    ): 1,
     ("forloop.py", "CsvReadError(_FOR_FORM.format(token=token))"): 2,
     ("forloop.py", "CsvReadError(_empty_call_form(name, label)(text))"): 1,
     ("math.py", "CsvReadError(f(\"math mode must be 'decimal' or 'hex', got {mode_arg!r}\"))"): 1,
     (
         "math.py",
         "CsvReadError(f('math expects 2 positional args (expression, dest), got {len(call.args)}'))",
-    ): 1,
-    (
-        "out_variant.py",
-        "CsvReadError(f('{kind} does not support keyword argument(s): {sorted(unknown)}'))",
     ): 1,
     (
         "out_variant.py",
@@ -626,7 +614,7 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "send_receive.py",
         "CsvReadError(f(\"Could not read target={raw}. Write ModbusTcpTarget(...) or ModbusRtuTarget(...), such as {_CALL_EXAMPLES['ModbusTcpTarget']}.\"))",
     ): 1,
-    ("send_receive.py", "CsvReadError(refused)"): 1,
+    ("send_receive.py", "CsvReadError(refused, code=Code.INVALID_TOKEN)"): 1,
     (
         "search.py",
         "CsvReadError(f('search expects 1 positional arg (expression), got {len(call.args)}'))",

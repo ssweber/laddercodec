@@ -25,8 +25,8 @@ from ..operands.checks import (
     Refusals,
     bank_of,
     check_csv_flag,
-    refuse_unknown_keywords,
     check_out_target,
+    refuse_unknown_keywords,
 )
 from ..operands.message import operand, says
 from ..operands.unchecked import AllowsRefusals

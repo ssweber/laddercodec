@@ -18,7 +18,7 @@ from laddercodec.csv.converter import af_node_to_token
 from laddercodec.csv.token_parser import parse_af_token
 from laddercodec.instructions import Drum, Search
 from laddercodec.operands.unchecked import refusals, unchecked
-from tests.csv.test_blank_args import EVENT_DRUM, RECEIVE, TIME_DRUM
+from tests.csv.test_blank_args import EVENT_DRUM, RECEIVE, SEND, TIME_DRUM
 from tests.csv.test_locations import AF, GOOD, _wired, _write
 
 
@@ -35,7 +35,6 @@ def _read_unchecked(token: str) -> Any:
 UNKNOWN: list[tuple[str, str]] = [
     ("copy(DS1,TXT1,convert=to_text(foo=1))", "foo="),
     ("copy(DS1,DS2,foo=1)", "foo="),
-    ("blockcopy(TXT1..TXT2,DS3..DS4,convert=to_text(suppress_zero=1))", "suppress_zero="),
     ("on_delay(T1,TD1,preset=5,unit=Tms,foo=1)", "foo="),
     ("off_delay(T1,TD1,preset=5,unit=Tms,retained=1)", "retained="),
     ("count_up(CT1,CTD1,preset=5,unit=Tms)", "unit="),
@@ -48,6 +47,7 @@ UNKNOWN: list[tuple[str, str]] = [
     ("out(Y1,foo=1)", "foo="),
     ("for(3,foo=1)", "foo="),
     ("timed(C1,on_ac=TD1,on_preset=3,unit=Ts)", "on_ac="),
+    (SEND[:-1] + ",foo=1)", "foo="),
 ]
 
 

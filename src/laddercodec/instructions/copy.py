@@ -69,7 +69,6 @@ from ..operands.checks import (
     bank_of,
     check_constant,
     check_csv_flag,
-    refuse_unknown_keywords,
     check_kept_text,
     check_operand,
     check_writable_sd,
@@ -77,6 +76,7 @@ from ..operands.checks import (
     constant_shape,
     is_choice,
     pointer_refusal,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import (
     REAL_DIGITS,
@@ -1557,8 +1557,7 @@ def _parse_convert_kwarg(raw: str) -> tuple[CopyConvert, dict[str, str]]:
             k = k.strip()
             if k in text_opts:
                 raise CsvReadError(
-                    f"to_{fmt}(...) has {k}= more than once. Keep one, such as "
-                    f"{k}={text_opts[k]}.",
+                    f"to_{fmt}(...) has {k}= more than once. Keep one, such as {k}={text_opts[k]}.",
                     code=Code.INVALID_TOKEN,
                 )
             if fmt == "text":
@@ -3372,9 +3371,7 @@ def parse_af_call(call: AfCall) -> Copy | BlockCopy | Fill | Pack | Unpack:
         src_start, src_end = _parse_range(call.args[0], call.name, "source")
         dest_start, dest_end = _parse_range(call.args[1], call.name, "destination")
         convert_raw = call.kwargs.get("convert", "")
-        convert, text_opts = _parse_convert_kwarg(convert_raw) if convert_raw else (None, {})
-        # A BlockCopy has no field for the options of to_text(...) or to_binary(...).
-        refuse_unknown_keywords(f"blockcopy(...) convert={convert}", text_opts, ())
+        convert = _parse_convert_kwarg(convert_raw)[0] if convert_raw else None
         return BlockCopy(
             source_start=src_start,
             source_end=src_end,

@@ -990,7 +990,9 @@ def refuse_unknown_keywords(call: str, written: Collection[str], accepted: Colle
     else:
         listed = ", ".join(f"{key}=" for key in accepted)
         them = "it" if len(unknown) == 1 else "them"
-        message = f"{shown} does not accept {keys}. Remove {them}, or use one of its keywords: {listed}."
+        message = (
+            f"{shown} does not accept {keys}. Remove {them}, or use one of its keywords: {listed}."
+        )
     raise CsvReadError(message, code=Code.INVALID_TOKEN)
 
 

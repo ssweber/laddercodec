@@ -38,9 +38,9 @@ from ..operands.checks import (
     Operand,
     Refusals,
     check_csv_flag,
-    refuse_unknown_keywords,
     check_kept_text,
     choice_operand,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import HEX16_MAX, SEARCH_TABLE_BANKS, Kind
 from ..operands.errors import FieldError
