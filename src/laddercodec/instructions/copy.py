@@ -3271,7 +3271,7 @@ _CSV_KWARGS: dict[str, tuple[str, ...]] = {
     "unpack_to_words": ("oneshot",),
 }
 
-#: The options of ``to_text(...)`` and ``to_binary(...)`` in a ``convert=`` keyword.
+#: The options of ``to_text(...)`` in a ``convert=`` keyword.
 _CONVERT_OPTIONS = ("suppress_zero", "exponential", "termination_code")
 
 

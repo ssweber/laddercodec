@@ -1175,9 +1175,9 @@ def parse_af_call(call: AfCall) -> Drum:
     time & event drum's ``accumulator``.  A value that the Drum refuses raises the Drum's
     ``FieldError``.  The Drum refuses a blank value, such as ``unit=``, as missing.
 
-    Every kind reads every keyword that a Drum has a field for.  The Drum refuses a field
-    that the kind does not offer, such as ``presets=`` on an event drum, and an unchecked
-    read keeps it.  Any other keyword raises ``CsvReadError``."""
+    Every kind reads each keyword of a drum call.  The Drum refuses a list that the kind
+    does not use, such as ``presets=`` on an event drum, and an unchecked read keeps it.
+    Any other keyword raises ``CsvReadError``."""
     refuse_unknown_keywords(call.name, call.kwargs, _CSV_KEYWORDS)
     outputs = _list_arg(call, "outputs", _parse_simple_list)
     # A cell that is not 0 or 1 stays text, which the Drum refuses.
