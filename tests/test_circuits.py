@@ -36,6 +36,7 @@ from laddercodec import (
     Series,
     Shift,
     Timer,
+    check,
     circuits,
     decode,
     encode,
@@ -136,20 +137,33 @@ def _used(pins: dict[str, object]) -> dict[str, object]:
     return {name: term for name, term in pins.items() if term is not None}
 
 
+#: The main input's term after a tee: a wire, or a term as a pin's.
+ENABLES = st.one_of(st.just(Series(())), PIN_TERMS)
+
+
+@st.composite
+def _teed_boxes(draw: st.DrawFn) -> Box:
+    """Draw a box with pins whose terms tee off its main input wire."""
+    box = draw(_boxes().filter(lambda b: bool(b.pins)))
+    return Box(box.instruction, box.pins, enable=draw(ENABLES))
+
+
 @st.composite
 def _branches(draw: st.DrawFn, depth: int, *, top: bool = False) -> Branch:
     """Draw a branch whose conditions and outputs read back as drawn.
 
     An inner branch has a condition, or it would join the branch around it.  A branch
     whose only output is a branch would join it too, so a lone output is a box.  At the
-    top, a branch with no conditions has one output, or CLICK would split it.
+    top, a branch with no conditions has one output, or CLICK would split it.  A box whose
+    pins tee off its main input is a lone output after at least one condition.
     """
     conditions = draw(st.lists(SERIAL_TERMS, min_size=0 if top else 1, max_size=3))
     if top and not conditions:
         return Branch((), (draw(_boxes()),))
     inner = _branches(depth - 1) if depth > 0 else _boxes()
+    lone = st.one_of(_boxes(), _teed_boxes())
     outputs = draw(
-        st.one_of(st.tuples(_boxes()), st.lists(st.one_of(_boxes(), inner), min_size=2, max_size=3))
+        st.one_of(st.tuples(lone), st.lists(st.one_of(_boxes(), inner), min_size=2, max_size=3))
     )
     return Branch(conditions, outputs)
 
@@ -181,6 +195,33 @@ RUNS = settings(
 def test_circuits_reads_back_what_lay_out_draws(circuit: Circuit) -> None:
     (rung,) = _drawn(circuit)
     assert circuits(rung) == [circuit]
+
+
+#: Circuits whose one box has pins that tee off its main input wire.
+TEED = st.builds(
+    lambda conditions, box: Circuit(Branch(conditions, (box,))),
+    st.lists(SERIAL_TERMS, min_size=1, max_size=3),
+    _teed_boxes(),
+)
+
+#: The findings that a box whose pins tee off its main input must not get.
+_TEE_FINDINGS = {
+    Code.INPUT_SHARES_ENABLE,
+    Code.INPUTS_SHARE_CONTACTS,
+    Code.INPUTS_FROM_DIFFERENT_BRANCHES,
+    Code.INPUT_WITHOUT_CONTACT,
+}
+
+
+@RUNS
+@given(TEED)
+def test_circuits_reads_back_pins_that_tee_off_the_main_input(circuit: Circuit) -> None:
+    """``check()`` accepts the tee, and ``circuits()`` reads it back from the drawing and
+    from the decoded drawing."""
+    (rung,) = _drawn(circuit)
+    assert not [f for f in check(rung) if f.code in _TEE_FINDINGS]
+    assert circuits(rung) == [circuit]
+    assert circuits(decode(encode(rung))[0]) == [circuit]
 
 
 @RUNS

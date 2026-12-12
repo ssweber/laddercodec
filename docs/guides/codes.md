@@ -151,8 +151,9 @@ Compare, Search, Out variants, Drum, Send and Receive, For, and laddercodec's ow
 | `unwired-input` | A box input (a Reset input, a Down input, ...) that no rail or contact reaches. | C0202 |
 | `output-above-box-inputs` | A box above a lower box that uses an input row, such as a `.reset()` row, where the upper box's main input is on the lower box's main input circuit. That is the lower box's main input net, or a net that its main input circuit runs through from the rail. The rail reaches that net through a contact. | C000A |
 | `shared-input-net` | A box input whose net another input shares. | C000A |
+| `inputs-from-different-branches` | A box whose pin inputs start from different places. Some start at the rail and some tee off the box's main input wire, or they tee off it at two places. | C000A |
 | `input-without-contact` | A box input with no contact of its own. | C0205, C0212 |
-| `input-shares-enable` | A box input whose circuit shares contacts with an enable. |  |
+| `input-shares-enable` | A box input whose circuit shares contacts with an enable. A pin that tees off its own box's main input wire after the shared contacts does not count. |  |
 | `inputs-share-contacts` | A box input whose circuit shares contacts with another box input. |  |
 | `unpowered-box` | A box that no rail or contact reaches. | C0202 |
 | `shorted-contact` | A wire that joins a contact's two sides. | C0002 |

@@ -425,8 +425,9 @@ def test_bridge_into_a_pin_is_c0001_at_the_pin() -> None:
     )
 
 
-def test_pin_with_a_contact_of_its_own_after_the_main_input_is_provisional() -> None:
-    """A Reset through the main input's X001, then its own X002, gets an uncaptured finding."""
+def test_pin_teed_off_the_main_input_after_a_shared_contact_has_no_finding() -> None:
+    """A Reset that tees off the main input wire after X001, with X002 of its own, is a tee
+    that CLICK keeps."""
     rung = _rung(
         [
             [_contact("X001"), "T", *["-"] * 29],
@@ -434,9 +435,7 @@ def test_pin_with_a_contact_of_its_own_after_the_main_input_is_provisional() -> 
         ],
         [_timer(), ""],
     )
-    (finding,) = check(rung)
-    assert _cells([finding]) == [(0, "input-shares-enable", None, 1, 31)]
-    assert not finding.captured
+    assert check(rung) == []
 
 
 def test_box_below_a_pinned_box_through_its_teed_reset_is_provisional_c000a() -> None:
