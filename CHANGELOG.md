@@ -4,11 +4,13 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.12.0 (2026-12-12)
+
+`circuits()` reads the `Circuit` of a rung back, the reverse of `lay_out()`, and `read_csv(..., as_written=True)` returns each CSV rung as drawn. `check()` reports nothing for a box whose pins tee off its main input, and `read_csv` lays it out, as a CLICK does. `read_csv` refuses every keyword, argument or option in a cell that it would otherwise drop. Some cells that 0.11.0 read now raise, and `check()` reports one shape under a new code, so read Breaking changes before you upgrade.
 
 ### Breaking changes
 
-- `check()` reports nothing for a box whose pins tee off its main input wire, and `read_csv` lays the rung out. Both now do what a CLICK does. 0.11.0's `check()` reported `input-shares-enable` for each pin, and its `read_csv` kept the rung as written.
+- `check()` reports nothing for a box whose pins tee off its main input wire. `read_csv`, `write_csv`, `write_bundle` and `csv_rows` lay the rung out, and `steps()` counts it as a CLICK does. 0.11.0's `check()` reported `input-shares-enable` for each pin, its readers and writers kept the rung as written, and `steps()` counted the tee as an OR shape. To keep the rung as the CSV draws it, read it with `read_csv(..., as_written=True)`.
 - `check()` reports a box with one pin from the rail and another teed off its main input as `inputs-from-different-branches`, with CLICK's id `C000A`. 0.11.0 reported `input-shares-enable` with no CLICK id. If your code matches on `input-shares-enable`, match `inputs-from-different-branches` too.
 - `read_csv` and `read_bundle` now raise `CsvReadError` for a pin row that no box above it accepts, such as a `.reset()` row under an `out()` row. 0.11.0 dropped the pin and read the row's contacts as a row with an empty AF cell. Move the pin row under its box.
 - `read_csv` and `read_bundle` now raise `CsvReadError` with the code `invalid-token` for a keyword that a call does not accept, such as `foo=` in `on_delay(...)` or `unit=` in `count_up(...)`. 0.11.0 ignored such a keyword in a timer, counter, drum, Search, Math or `to_text(...)`. Remove the keyword.
@@ -25,7 +27,7 @@
 
 ### Changed
 
-- The `CsvReadError` for a keyword that a call does not accept now has the code `invalid-token` in every call. 0.11.0 raised it with no code in the calls that did not ignore the keyword. `send` and `receive` also use `invalid-token` for an argument that they cannot read.
+- The `CsvReadError` for a keyword that a call does not accept now has the code `invalid-token` in every call. 0.11.0 raised it with no code in the calls that did not ignore the keyword. `send` and `receive` also use `invalid-token` for an argument that they cannot read. So do `call`, `end`, `next`, `break`, `continue` and `return` for a cell they can't read, and `toggle` for a second argument.
 
 ### Fixed
 
