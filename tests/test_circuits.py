@@ -1,10 +1,11 @@
 """``circuits()`` reads back the circuit that ``lay_out()`` draws, and reads a CSV rung as written.
 
 The round trip runs on random circuits from hypothesis.  Each circuit is in the form that
-``circuits()`` returns: no ``Series`` directly inside a ``Series``, no ``Parallel`` directly
-inside a ``Parallel``, no ``Series`` of one term, and no inner ``Branch`` that would join the
-``Branch`` around it.  The other tests read the CSV shapes that a CLICK keeps and that
-``circuits()`` must read, and the rungs that ``read_csv(..., as_written=True)`` returns.
+``circuits()`` returns: no ``Series`` directly inside a ``Series`` or among a ``Branch``'s
+conditions, no ``Parallel`` directly inside a ``Parallel``, no ``Series`` of one term, no
+inner ``Branch`` that would join the ``Branch`` around it, and the default ``pin_rows``.
+The other tests read the CSV shapes that a CLICK keeps and that ``circuits()`` must read,
+and the rungs that ``read_csv(..., as_written=True)`` returns.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from laddercodec import (
     Copy,
     Counter,
     CsvReadError,
+    Drum,
     EncodeError,
     LayoutError,
     Parallel,
@@ -79,7 +81,11 @@ PIN_TERMS = st.one_of(SERIAL_TERMS, _series(SERIAL_TERMS))
 
 @st.composite
 def _boxes(draw: st.DrawFn) -> Box:
-    kind = draw(st.sampled_from(["coil", "nop", "copy", "timer", "retained", "counter", "shift"]))
+    kind = draw(
+        st.sampled_from(
+            ["coil", "nop", "copy", "timer", "retained", "counter", "count_down", "drum", "shift"]
+        )
+    )
     pin = st.one_of(st.none(), PIN_TERMS)
     if kind == "coil":
         return Box(Coil(draw(st.sampled_from(["Y001", "Y002", "C10"]))))
@@ -99,6 +105,28 @@ def _boxes(draw: st.DrawFn) -> Box:
         if down:
             pins[".down"] = draw(pin)
         return Box(counter, _used(pins))
+    if kind == "count_down":
+        # count_down's main input is on box row 1, under the unused Up row.
+        return Box(Counter("count_down", "CT2", "CTD2", "10"), _used({".reset": draw(pin)}))
+    if kind == "drum":
+        jump, jog = draw(st.booleans()), draw(st.booleans())
+        drum = Drum(
+            "event_drum",
+            outputs=("C30",),
+            events=("C31",),
+            pattern=((1,),),
+            current_step="DS10",
+            completion_flag="C32",
+            jump_enabled=jump,
+            jump_step="DS11" if jump else "",
+            jog_enabled=jog,
+        )
+        pins = {".reset": draw(pin)}
+        if jump:
+            pins[".jump"] = draw(pin)
+        if jog:
+            pins[".jog"] = draw(pin)
+        return Box(drum, _used(pins))
     shift = Shift("C20", "C27")
     return Box(shift, _used({".clock": draw(pin), ".reset": draw(pin)}))
 
@@ -271,19 +299,81 @@ def test_circuits_raises_for_a_bridge(tmp_path: Path) -> None:
     assert caught.value.code is Code.NOT_SERIES_PARALLEL
 
 
-def test_circuits_raises_for_a_wire_only_or_leg() -> None:
-    """``lay_out()`` draws a wire-only Or leg, and the wire joins the two sides of the
-    contact beside it.  The circuit can't hold that contact."""
-    leg = Circuit(Branch((Parallel((Contact("X001"), Series(()))),), (Box(Coil("Y001")),)))
-    (rung,) = lay_out(leg)
+@pytest.mark.parametrize(
+    ("beside", "code", "click_id"),
+    [
+        pytest.param(Contact("X001"), Code.SHORTED_CONTACT, "C0002", id="one-contact"),
+        pytest.param(
+            Series((Contact("X001"), Contact("X002"))),
+            Code.NOT_SERIES_PARALLEL,
+            "C0001",
+            id="contacts-in-series",
+        ),
+    ],
+)
+def test_circuits_raises_for_a_wire_only_or_leg(beside: object, code: Code, click_id: str) -> None:
+    """``lay_out()`` draws a wire-only Or leg, and the wire joins the nets on both sides of
+    the leg beside it.  Beside one contact, the circuit can't hold that contact.  Beside
+    contacts in series, the circuit is not series-parallel."""
+    leg = Parallel((beside, Series(())))  # type: ignore[arg-type]
+    (rung,) = lay_out(Circuit(Branch((leg, Contact("X009")), (Box(Coil("Y001")),))))
     with pytest.raises(LayoutError) as caught:
         circuits(rung)
-    assert (caught.value.code, caught.value.click_id) == (Code.SHORTED_CONTACT, "C0002")
+    assert (caught.value.code, caught.value.click_id) == (code, click_id)
 
 
 def test_circuits_of_a_rung_with_no_circuit_is_empty() -> None:
     blank = Rung([[""] * 31], [""], "Only a comment")
     assert circuits(blank) == []
+
+
+@pytest.mark.parametrize(
+    "box",
+    [
+        Box(Counter("count_down", "CT2", "CTD2", "10"), {".reset": Contact("X002")}),
+        Box(
+            Drum(
+                "event_drum",
+                outputs=("C30",),
+                events=("C31",),
+                pattern=((1,),),
+                current_step="DS10",
+                completion_flag="C32",
+                jump_enabled=True,
+                jump_step="DS11",
+                jog_enabled=True,
+            ),
+            {
+                ".reset": Parallel((Contact("X002"), Contact("X003"))),
+                ".jump": Contact("X004"),
+                ".jog": Series((Contact("X005"), Contact("X006"))),
+            },
+        ),
+    ],
+    ids=["count_down", "drum"],
+)
+def test_circuits_reads_back_a_box_with_a_lead_row_or_three_pins(box: Box) -> None:
+    """count_down's main input is under a lead row, and a drum has three pins."""
+    circuit = Circuit(Branch((Contact("X001"),), (box,)))
+    (rung,) = lay_out(circuit)
+    assert circuits(rung) == [circuit]
+
+
+def test_circuits_flattens_a_series_among_the_conditions() -> None:
+    """The grid draws a ``Series`` among the conditions as its contacts in a row."""
+    series = Series((Contact("X001"), Contact("X002")))
+    (rung,) = lay_out(Circuit(Branch((series,), (Box(Coil("Y001")),))))
+    flat = Branch((Contact("X001"), Contact("X002")), (Box(Coil("Y001")),))
+    assert circuits(rung) == [Circuit(flat)]
+
+
+@pytest.mark.parametrize("token", ["garbage", 5, Contact("X002")])
+def test_circuits_raises_for_an_output_that_is_not_an_instruction(token: object) -> None:
+    """A ``Rung`` built by hand can hold any object as an output.  A ``Box`` can't."""
+    rung = Rung([[Contact("X001"), *["-"] * 30]], [token], None)  # type: ignore[list-item]
+    with pytest.raises(LayoutError) as caught:
+        circuits(rung)
+    assert caught.value.code is Code.INVALID_CIRCUIT
 
 
 # ---------------------------------------------------------------------------

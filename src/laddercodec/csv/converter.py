@@ -360,15 +360,24 @@ def _stray_pin_error(pin_name: str, above: InstructionToken) -> CsvReadError:
 
     *above* is the last AF instruction or NOP above the row, or ``""`` when there is none.
     """
-    if isinstance(above, PinnedInstruction):
-        return _no_such_pin(above, pin_name)
     form = _pin_form(pin_name)
+    if isinstance(above, PinnedInstruction):
+        order = above.pin_names()
+        if pin_name not in order:
+            return _no_such_pin(above, pin_name)
+        # The box took its last pin row and then a row that was not a pin row, so it ended.
+        name = _call_name(above)
+        return CsvReadError(
+            f"The {form} row is below the end of the {name} box, so it belongs to no box. "
+            f"The box ends at its last pin row. Give each pin one row, in the order "
+            f"{', '.join(_pin_form(p) for p in order)}."
+        )
     if above == "":
         return CsvReadError(f"The {form} row has no box above it. Put the pin row under its box.")
     name = _call_name(above) if isinstance(above, Instruction) else str(above)
     return CsvReadError(
         f"{name} has no pins, so the {form} row below it belongs to no box. Put the pin row "
-        "under its box. Only blank-AF rows and the box's other pin rows can come between them."
+        "under its box. Only the rows that the box takes in can come between them."
     )
 
 

@@ -18,7 +18,7 @@ from ..csv.contract import CONDITION_COLUMNS
 from ..errors import LayoutError
 from ..instructions.comparison import CompareContact
 from ..instructions.contact import Contact
-from ..model import PinnedInstruction
+from ..model import Instruction, PinnedInstruction
 from .network import Network
 from .tree import Leaf, Node, OutputBranch, ParallelNode, RungTree, SeriesNode, trees
 
@@ -89,7 +89,15 @@ class _Reader:
 
     def box(self, sink: int) -> Box:
         index = self.net.sinks[sink].box
-        token = self.net.boxes[index].token
+        node = self.net.boxes[index]
+        token = node.token
+        if not (isinstance(token, Instruction) or (isinstance(token, str) and token == "NOP")):
+            # A Rung built by hand can hold any object in its AF column.
+            raise LayoutError(
+                f"row {node.row + 1}, column AF: {token!r} is not an Instruction or 'NOP', "
+                "and a circuit's Box holds only those",
+                code=Code.INVALID_CIRCUIT,
+            )
         if isinstance(token, PinnedInstruction):
             token = _unplaced(token)
         return Box(cast(Any, token), self.pins.get(index, {}))

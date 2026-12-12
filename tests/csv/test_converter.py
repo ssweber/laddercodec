@@ -429,6 +429,17 @@ class TestPinRows:
                 r"on_delay\(\) has no \.down\(\) pin\. Its only pin is \.reset\(\)\.",
                 id="after-the-last-pin",
             ),
+            pytest.param(
+                ["on_delay(T1,TD1,preset=1,unit=Tms)", ".reset()", "", ".reset()"],
+                r"The \.reset\(\) row is below the end of the on_delay\(\) box",
+                id="second-reset-after-a-blank-row",
+            ),
+            pytest.param(
+                ["count_up(CT1,CTD1,preset=100)", ".reset()", "", ".down()"],
+                r"The \.down\(\) row is below the end of the count_up\(\) box.*"
+                r"in the order \.down\(\), \.reset\(\)\.",
+                id="down-after-reset",
+            ),
         ],
     )
     def test_pin_row_that_no_box_takes_raises(

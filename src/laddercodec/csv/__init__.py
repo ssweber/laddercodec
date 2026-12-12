@@ -48,8 +48,8 @@ def read_csv(
     is read as written.
 
     With *as_written*, ``read_csv`` returns one ``Rung`` for each rung of the CSV, as the
-    CSV draws it.  It lays nothing out and splits nothing.  Each pin row sits on its
-    box's input row, and a tall box gets the blank rows of its height.  Such a rung can
+    CSV draws it.  It lays nothing out and splits nothing.  Each pin row moves to the row
+    of its pin on the box, and a tall box gets the blank rows of its height.  Such a rung can
     need more than the 32 rows of a CLICK rung, because ``read_csv`` does not check its
     height.  ``laddercodec.circuits()`` reads its circuit.
 

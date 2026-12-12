@@ -340,8 +340,8 @@ for rung in rungs:
 ```
 
 With `as_written=True`, `read_csv` returns one rung for each rung of the CSV, as the
-CSV draws it. It lays nothing out and splits nothing. Each pin row sits on its box's
-input row, and a tall box gets the blank rows of its height. Such a rung can need
+CSV draws it. It lays nothing out and splits nothing. Each pin row moves to the row
+of its pin on the box, and a tall box gets the blank rows of its height. Such a rung can need
 more than 32 rows, because `read_csv` does not check its height. `read_bundle` accepts
 `as_written` too. `circuits()` reads the circuit of each rung
 ([Read the circuit of a rung](encoding.md#read-the-circuit-of-a-rung)).
@@ -566,10 +566,11 @@ circuit, they are the terms in the `Box`'s `pins`. The tokens are:
 Pin rows are independent left-rail paths, not AND-chained through the parent
 output row conditions.
 
-A pin row belongs to the box above it. Only blank-AF rows and the box's other pin
-rows can come between them. `read_csv` raises `CsvReadError` for a pin row that no
-box accepts, such as a `.reset()` row under an `out()` row. CLICK can't draw a pin
-input without its box.
+A pin row belongs to the box above it. Only rows that the box takes in can come
+between them: blank-AF rows, the box's other pin rows, and the `NOP` row of
+`count_down`. `read_csv` raises `CsvReadError` for a pin row that no box accepts,
+such as a `.reset()` row under an `out()` row, or a second `.reset()` row under a
+timer. CLICK can't draw a pin input without its box.
 
 Pins go in a fixed order (timers: reset; `count_up`: down, reset; `count_down`:
 reset; `shift`: clock, reset; drums: reset, jump, jog). A row with no AF token

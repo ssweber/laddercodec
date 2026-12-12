@@ -190,18 +190,26 @@ The grid can't show every detail of a circuit, so `circuits()` returns some circ
 a plainer form:
 
 - A `Series` inside a `Series`, or a `Parallel` inside a `Parallel`, comes back as one
-  block. A `Series` of one term comes back as that term.
+  block. A `Series` among a `Branch`'s conditions comes back as its terms. A `Series`
+  of one term comes back as that term.
 - An inner `Branch` with no conditions, or one that is the only output of its branch,
   joins the branch around it.
-- A pinned instruction comes back with the `pin_rows` of its class's default.
+- A pinned instruction comes back with the default `pin_rows` of its class.
 - A `NOP` that the rail feeds with no contact is not read when the rung has another
   output. `lay_out()` drops it too.
 
+The example's circuit is already in that form, so `circuits()` returns it unchanged.
+For any circuit `c` in that form that `lay_out(c)` draws as one rung,
+`circuits(lay_out(c)[0]) == [c]`.
+
 A rung that holds no circuit, such as a rung with only a comment, returns `[]`.
 `circuits()` raises `LayoutError` for a rung that it can't read as a circuit, such as a
-bridge or a rung that `check()` reports. The error's `code` says why. A wire-only leg,
-`Series(())`, raises `LayoutError` with the code `shorted-contact`. Its wire joins the
-two sides of the contact beside it.
+bridge or a rung that `check()` reports. The error's `code` says why.
+
+`circuits()` also raises `LayoutError` for a rung that `lay_out()` drew from a
+wire-only leg, `Series(())`. The code is `shorted-contact` (C0002) when the wire is
+beside one contact, and `not-series-parallel` (C0001) when it is beside contacts in
+series.
 
 CLICK's split of a rung that holds a `NOP` behind a contact is not known.
 `circuits()` splits that rung as it splits any other. `lay_out()` lays out each

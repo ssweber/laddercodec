@@ -268,19 +268,22 @@ def circuits(rung: Rung) -> list[Circuit]:
     rung's comment.  Each later one is a rung that CLICK's syntax check splits off, because
     its outputs meet the others only at the rail.  *rung* can be laid out or drawn any other
     way, such as a rung that ``read_csv(..., as_written=True)`` or ``decode()`` returns.
-    For every circuit ``c`` that ``lay_out(c)`` draws as one rung,
-    ``circuits(lay_out(c)[0]) == [c]``, with these exceptions:
+    The grid can't show every detail of a circuit, so ``circuits`` returns some circuits in
+    a plainer form:
 
-    - Nested blocks come back as one block.  That covers a ``Series`` inside a ``Series``,
-      a ``Parallel`` directly inside a ``Parallel`` and a ``Series`` of one term.  An inner
-      ``Branch`` joins the ``Branch`` around it when it has no conditions or is the only
-      output.
-    - A pinned box's instruction comes back with the ``pin_rows`` that its class gives by
-      default.  ``lay_out()`` sets the rows of the pins, so they are not part of the circuit.
+    - A ``Series`` inside a ``Series``, or a ``Parallel`` directly inside a ``Parallel``,
+      comes back as one block.  A ``Series`` among a ``Branch``'s conditions comes back as
+      its terms.  A ``Series`` of one term comes back as that term.
+    - An inner ``Branch`` joins the ``Branch`` around it when it has no conditions or is the
+      only output.
+    - A pinned box's instruction comes back with the default ``pin_rows`` of its class.
+      ``lay_out()`` sets the rows of the pins, so they are not part of the circuit.
     - A ``NOP`` that the rail feeds with no contact is not read when the rung has another
       output.  ``lay_out()`` drops it too.
-    - A wire-only Or leg, ``Series(())``, does not read back.  ``circuits`` raises
-      ``LayoutError`` for it, as the list below says.
+
+    For a circuit ``c`` that is already in that form and that ``lay_out(c)`` draws as one
+    rung, ``circuits(lay_out(c)[0]) == [c]``.  A wire-only Or leg, ``Series(())``, does not
+    read back.  ``circuits`` raises ``LayoutError`` for it, as the list below says.
 
     A rung with no contact and no box that a rail or a contact reaches has no circuit, and
     ``circuits`` returns ``[]``.  CLICK's splits are not known for a rung that holds a
@@ -292,16 +295,17 @@ def circuits(rung: Rung) -> list[Circuit]:
     :class:`~laddercodec.LayoutError` for a rung whose circuit can't be read that way.  The
     error's ``code`` says why:
 
-    - ``not-series-parallel`` (C0001): the circuit is not series-parallel, such as a bridge;
+    - ``not-series-parallel`` (C0001): the circuit is not series-parallel, such as a bridge,
+      or a wire-only Or leg that ``lay_out()`` drew beside contacts in series;
     - ``shorted-contact`` (C0002): a wire joins the two sides of a contact, such as a
-      wire-only Or leg that ``lay_out()`` drew for ``Series(())``;
+      wire-only Or leg that ``lay_out()`` drew beside one contact;
     - ``no-rail``, ``feeds-no-box``, ``no-coil`` or ``unpowered-box``: a contact or a box
       that no rail reaches, or a contact that feeds no box;
     - ``input-shares-enable`` or ``inputs-share-contacts``: a contact on the circuits of two
       box inputs, where one of them is a pin;
     - ``input-without-contact``: a wire from the rail feeds a pin with no contact;
     - ``invalid-circuit``: a contact that ``decode()`` could not read
-      (``UnknownCondition``);
+      (``UnknownCondition``), or an output that is not an ``Instruction`` or ``"NOP"``;
     - ``layout-cannot-draw``: the circuit would hold a contact twice or not at all.
     """
     from ._layout.read import circuits as _circuits
