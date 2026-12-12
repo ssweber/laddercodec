@@ -35,7 +35,9 @@ from laddercodec import (
     Rung,
     Series,
     Shift,
+    Term,
     Timer,
+    check,
     circuits,
     decode,
     encode,
@@ -44,6 +46,7 @@ from laddercodec import (
     read_csv,
 )
 from laddercodec.csv.contract import CSV_HEADER
+from tests.tee_grids import flattened, tee_rung, terms_of
 
 # ---------------------------------------------------------------------------
 # Random circuits
@@ -181,6 +184,46 @@ RUNS = settings(
 def test_circuits_reads_back_what_lay_out_draws(circuit: Circuit) -> None:
     (rung,) = _drawn(circuit)
     assert circuits(rung) == [circuit]
+
+
+#: The contacts before a tee, a pinned box with a pin term, and the main input's term
+#: after the tee: a wire, or a term as a pin's.
+TEES = st.tuples(
+    st.lists(SERIAL_TERMS, min_size=1, max_size=3).map(tuple),
+    _boxes().filter(lambda b: bool(b.pins)),
+    st.one_of(st.just(Series(())), PIN_TERMS),
+)
+
+#: The findings that a box whose pins tee off its main input must not get.
+_TEE_FINDINGS = {
+    Code.INPUT_SHARES_ENABLE,
+    Code.INPUTS_SHARE_CONTACTS,
+    Code.INPUTS_FROM_DIFFERENT_BRANCHES,
+    Code.INPUT_WITHOUT_CONTACT,
+}
+
+
+@RUNS
+@given(TEES)
+def test_circuits_reads_pins_that_tee_off_the_main_input_as_pins_from_the_rail(
+    tee: tuple[tuple[Term, ...], Box, Term],
+) -> None:
+    """``check()`` accepts the tee.  ``circuits()`` reads it, drawn or decoded, as pins from
+    the rail that each hold a copy of the contacts before the tee.  ``lay_out()`` draws that
+    circuit, and ``circuits()`` reads it back."""
+    conditions, box, after = tee
+    try:
+        rung = tee_rung(conditions, box, after)
+    except LayoutError:
+        assume(False)
+        raise
+    assume(len(rung.conditions) <= 32)
+    assert not [f for f in check(rung) if f.code in _TEE_FINDINGS]
+    want = Circuit(Branch((*conditions, *terms_of(after)), (flattened(conditions, box, after),)))
+    assert circuits(rung) == [want]
+    assert circuits(decode(encode(rung))[0]) == [want]
+    (drawn,) = _drawn(want)
+    assert circuits(drawn) == [want]
 
 
 @RUNS

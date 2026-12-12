@@ -51,7 +51,8 @@ count-out-of-range txt-start-not-odd remote-address-out-of-range invalid-modbus-
 for-count-bank
 invalid-token invalid-raw invalid-undecoded invalid-tee invalid-circuit
 not-series-parallel no-rail feeds-no-box no-coil contact-feeds-only-nop unwired-input
-output-above-box-inputs shared-input-net input-without-contact input-shares-enable
+output-above-box-inputs shared-input-net inputs-from-different-branches input-without-contact
+input-shares-enable
 inputs-share-contacts unpowered-box shorted-contact undecoded-rung comment-too-long
 for-without-next next-without-for for-nesting-depth oneshot-inside-loop return-inside-loop
 nested-call call-without-subroutine break-outside-loop continue-outside-loop
@@ -74,7 +75,7 @@ PAGE_GEN = _load("gen_codes", ROOT / "docs" / "gen_codes.py")
 
 def test_the_names_are_pinned() -> None:
     assert [code.value for code in Code] == NAMES
-    assert len(NAMES) == len(set(NAMES)) == 108
+    assert len(NAMES) == len(set(NAMES)) == 109
     assert all(code.name == code.value.upper().replace("-", "_") for code in Code)
 
 

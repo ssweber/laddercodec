@@ -7,7 +7,8 @@ also leaves alone a run of contacts that is drawn at the start of two legs.
 
 Every main box input gets an edge from its net to one shared sink, ``top``.  The reduction
 runs from the rail to ``top``, so the outputs on one net become one parallel block of
-items.  Each pin input is reduced on its own, from the rail to its pin's net.
+items.  Each pin input is reduced on its own, to its pin's net.  The reduction starts at
+the rail, or at the net where the pin tees off its box's main input (``pin_starts``).
 """
 
 from __future__ import annotations
@@ -174,9 +175,15 @@ def reduce(source: object, sink: object, arcs: list[Arc]) -> Node:
 
 @dataclass
 class BoxItem:
-    """A box hanging off a net (``sink`` indexes ``Network.sinks``)."""
+    """A box hanging off a net (``sink`` indexes ``Network.sinks``).
+
+    ``after_tee`` is ``None`` for a box whose pins start at the rail.  For a box whose pins tee
+    off its input wire at the net it hangs off, ``after_tee`` holds the series terms of the
+    main input after that net.  It is empty when the main input has no contact of its own.
+    """
 
     sink: int
+    after_tee: list[Node] | None = None
 
 
 @dataclass
@@ -189,10 +196,14 @@ class OutputBranch:
 
 @dataclass
 class PinCircuit:
-    """The circuit feeding one pin input: series terms from the rail."""
+    """The circuit feeding one pin input: series terms from the rail.
+
+    When ``teed`` is set, the terms start at the net that the pin's box hangs off instead.
+    """
 
     sink: int
     series: list[Node]
+    teed: bool = False
 
 
 @dataclass
@@ -283,6 +294,100 @@ def circuits(net: Network) -> Circuits:
     )
 
 
+def pin_starts(net: Network, c: Circuits) -> dict[int, object | None]:
+    """Return the net where the circuit of each pin in ``c.pins`` starts, by sink index.
+
+    A CLICK pin starts at the rail, or it tees off its box's main input wire after contacts
+    that it shares with the main input.  The value is ``net.rail`` for a pin that shares no
+    contact with any main input.  It is the net of the tee for a pin that tees off.  It is
+    ``None`` for a pin that shares contacts with a main input in any other way.
+    """
+    main_ids = {id(a) for a in c.main_arcs}
+    starts: dict[int, object | None] = {}
+    for i in c.pins:
+        mine = c.pin_arcs[i]
+        shared = {id(a) for a in mine if id(a) in main_ids}
+        own = [a for a in mine if id(a) not in main_ids]
+        starts[i] = _tee_net(net, c, i, shared, own) if shared else net.rail
+    return starts
+
+
+def _tee_net(
+    net: Network, c: Circuits, pin: int, shared: set[int], own: list[Arc]
+) -> object | None:
+    """Return the net where the pin at sink *pin* tees off its box's main input, or None.
+
+    *shared* holds the ``id`` of each of the pin's arcs that a main input uses too, and
+    *own* holds the pin's other arcs.  The pin tees off a net N when all of these hold:
+
+    - the pin's own arcs all start from N, and N is not the rail;
+    - the shared arcs are exactly the arcs on the paths from the rail to N;
+    - every path from the rail to the box's main input runs through N;
+    - every box input that N reaches is an input of the pin's box.
+
+    A ``Branch`` whose conditions end at N, and whose only output is the box, draws such a
+    circuit.
+    """
+    sink = net.sinks[pin]
+    sources = {a.src for a in own} - {a.dst for a in own}
+    if len(sources) != 1:
+        return None
+    (tee,) = sources
+    if tee == net.rail:
+        return None
+    before = reachable(tee, c.arcs, reverse=True)
+    if shared != {id(a) for a in c.arcs if a.src in before and a.dst in before}:
+        return None
+    main = next(net.sinks[i].net for i in c.main if net.sinks[i].box == sink.box)
+    feeds_main = reachable(main, c.arcs, reverse=True)
+    if tee not in feeds_main:
+        return None
+    if tee != main:
+        around = [
+            a
+            for a in c.arcs
+            if a.src in feeds_main and a.dst in feeds_main and tee not in (a.src, a.dst)
+        ]
+        if main in reachable(net.rail, around):
+            return None
+    ahead = reachable(tee, c.arcs)
+    if any(s.net in ahead and s.box != sink.box for s in net.sinks):
+        return None
+    return tee
+
+
+def _end_net(node: Node) -> object:
+    """Return the net where a term of a series ends."""
+    while not isinstance(node, Leaf):
+        if isinstance(node, Out):
+            raise AssertionError("a series term holds no box")
+        node = node.children[-1]
+    return node.edge.dst
+
+
+def _split_at_tee(items: list[BoxItem | OutputBranch], sink: int, tee: object) -> bool:
+    """Split the series in front of the box of main input *sink* at net *tee*.
+
+    The terms after *tee* become the box's ``after_tee``.  Return False when the box is not
+    the only item of a branch whose series runs through *tee*.
+    """
+    for item in items:
+        if not isinstance(item, OutputBranch):
+            continue
+        if item.items == [BoxItem(sink)]:
+            box = item.items[0]
+            assert isinstance(box, BoxItem)
+            for k, term in enumerate(item.series):
+                if _end_net(term) == tee:
+                    box.after_tee = item.series[k + 1 :]
+                    item.series = item.series[: k + 1]
+                    return True
+            return False
+        if _split_at_tee(item.items, sink, tee):
+            return True
+    return False
+
+
 def nothing_to_lay_out(net: Network, main: list[int]) -> bool:
     """Return True when the rung has no contacts and every box is a NOP not wired to the rail."""
     return not net.edges and all(
@@ -294,8 +399,10 @@ def trees(net: Network, c: Circuits | None = None, *, nop_split: bool = False) -
     """Return the rung's series-parallel trees, one for each CLICK rung it splits into.
 
     ``c`` is ``circuits(net)``, if the caller has it already.  Raises LayoutError for a shape
-    CLICK refuses (C0001, C0202).  It also raises it for a shape this layout does not
-    handle, such as a contact on the circuits of two box inputs where one of them is a pin.
+    CLICK refuses (C0001, C0202, and C000A for the pins of one box that start from different
+    places).  It also raises it for a shape this layout does not handle, such as a contact
+    on the circuits of two box inputs where one of them is a pin, other than the contacts
+    before a tee.
 
     No capture shows how CLICK splits a rung that holds a NOP behind a contact, or whose
     outputs are all NOPs, so the layout raises ``layout-nop-split`` for it.  With
@@ -322,27 +429,43 @@ def trees(net: Network, c: Circuits | None = None, *, nop_split: bool = False) -
                 f"row {s.row}: the box input reaches no rail", "C0202", code=Code.UNPOWERED_BOX
             )
 
-    # Each pin's circuit is drawn on rows of its own.  A contact that two box inputs share
+    # Each pin's circuit is drawn on rows of its own, from the rail or from the net where it
+    # tees off its box's main input.  A contact that two box inputs share in any other way
     # would be drawn once for each input, so refuse it.
     main_used = {id(a) for a in c.main_arcs}
+    starts = pin_starts(net, c)
     pin_used: set[int] = set()
     pin_trees: dict[int, PinCircuit] = {}
+    box_starts: dict[int, set[object]] = {}
     for i in pins:
         s = net.sinks[i]
-        mine = c.pin_arcs[i]
-        if any(id(a) in main_used for a in mine):
+        start = starts[i]
+        own = [a for a in c.pin_arcs[i] if id(a) not in main_used]
+        if start is None:
             raise LayoutError(
                 f"row {s.row}: a pin input shares contacts with a main input",
                 code=Code.INPUT_SHARES_ENABLE,
             )
-        if any(id(a) in pin_used for a in mine):
+        if any(id(a) in pin_used for a in own):
             raise LayoutError(
                 f"row {s.row}: a pin input shares contacts with another pin input",
                 code=Code.INPUTS_SHARE_CONTACTS,
             )
-        pin_used.update(id(a) for a in mine)
-        node = None if s.net == rail else reduce(rail, s.net, mine)
-        pin_trees[i] = PinCircuit(i, _series_terms(node))
+        pin_used.update(id(a) for a in own)
+        node = None if s.net == start else reduce(start, s.net, own)
+        pin_trees[i] = PinCircuit(i, _series_terms(node), teed=start != rail)
+        if own:
+            box_starts.setdefault(s.box, set()).add(start)
+    for b, found in box_starts.items():
+        if len(found) > 1:
+            raise LayoutError(
+                f"row {net.boxes[b].row}: the pins of a box start from different places",
+                "C000A",
+                code=Code.INPUTS_FROM_DIFFERENT_BRANCHES,
+            )
+    tees = {
+        b: found.pop() for b, found in box_starts.items() if len(found) == 1 and rail not in found
+    }
     used = c.used()
     for a in c.arcs:
         if id(a) not in used:
@@ -356,6 +479,13 @@ def trees(net: Network, c: Circuits | None = None, *, nop_split: bool = False) -
         return []
     root = reduce(rail, c.top, c.main_arcs)
     items = _items(root)
+    for i in main:
+        tee = tees.get(net.sinks[i].box)
+        if tee is not None and not _split_at_tee(items, i, tee):
+            raise LayoutError(
+                f"row {net.sinks[i].row}: a pin input shares contacts with a main input",
+                code=Code.INPUT_SHARES_ENABLE,
+            )
     if (
         len(items) > 1
         and not nop_split

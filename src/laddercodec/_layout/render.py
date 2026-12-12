@@ -13,7 +13,9 @@ takes the first AF row that no other box covers, at or below the next free row o
 Boxes therefore never overlap.  A branch after the split starts on the row of its first box.
 The inputs of a pinned box sit on rows of their own below it.  Each input starts on the row
 after the circuit of the input above it.  When a pin's circuit has OR legs, they push the
-later pins down.  The box ends on the row of its last input.
+later pins down.  The box ends on the row of its last input.  A pin's circuit starts at the
+rail, or at the net that its box hangs off when the pin tees off the box's input wire.
+The vertical of that net then runs down to the last pin.
 """
 
 from __future__ import annotations
@@ -103,19 +105,27 @@ class _Painter:
         cursor = top
         for item in branch.items:
             if isinstance(item, BoxItem):
-                cursor = self.place_box(item.sink, net, cursor)
+                cursor = self.place_box(item, net, cursor)
             else:
                 row = max(cursor, self.af_free + self.first_lead(item))
                 cursor = row + self.place_branch(item, net, row)
         return max(height, cursor - top)
 
-    def place_box(self, sink: int, net: int, cursor: int) -> int:
-        """Place a box fed from ``net`` at the first free row; return the next free row."""
+    def place_box(self, item: BoxItem, net: int, cursor: int) -> int:
+        """Place a box fed from ``net`` at the first free row; return the next free row.
+
+        A box whose pins tee off ``net`` has its main input's own terms placed from ``net``
+        on the box's row, and its pins start at ``net`` too.
+        """
+        sink = item.sink
         box = self.network.boxes[self.network.sinks[sink].box]
         token = box.token
         lead = token.lead_rows if isinstance(token, PinnedInstruction) else 0
         row = max(cursor, self.af_free + lead)
         token_row = row - lead
+        tee = net
+        if item.after_tee is not None:
+            net, _height = self.place_series(item.after_tee, tee, None, row)
         self.sinks.append(_Sink(net, row))
         self.nets[net].touch(row)
         self.cond_bottom = max(self.cond_bottom, row)
@@ -144,7 +154,7 @@ class _Painter:
             if circuit is None:
                 nxt += 1
                 continue
-            nxt += max(1, self.place_pin(circuit, nxt))
+            nxt += max(1, self.place_pin(circuit, tee if circuit.teed else RAIL, nxt))
         pin_rows = tuple(s - token_row for s in slots[1:])
         self.af[token_row] = token.with_pin_rows(pin_rows)
         self.source[token_row] = box.row
@@ -153,8 +163,9 @@ class _Painter:
         self.af_free = slots[-1] + 1
         return row + 1
 
-    def place_pin(self, circuit: PinCircuit, row: int) -> int:
-        net, height = self.place_series(circuit.series, RAIL, None, row)
+    def place_pin(self, circuit: PinCircuit, start: int, row: int) -> int:
+        """Place a pin's circuit from net ``start`` on ``row``, and return its height."""
+        net, height = self.place_series(circuit.series, start, None, row)
         self.sinks.append(_Sink(net, row))
         self.nets[net].touch(row)
         self.cond_bottom = max(self.cond_bottom, row)

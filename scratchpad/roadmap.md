@@ -192,6 +192,7 @@ Small fixes that need no CLICK run and no ruling.
 
 Each is a dialog check or a capture. Until CLICK answers, the code keeps the behaviour named.
 
+- **Pin tees that no CLICK has run (CLICK).** A CLICK ran a count_up and an event drum whose pins tee off the box's main input. `check()` also accepts a tee after an OR block, a timer's reset, a shift, a count_down, pin terms with OR legs, and a tee in a rung with another output above it. A Syntax Check of each would confirm them.
 - **A drum's jump step with the jump off (CLICK).** The constructor refuses a jump step that isn't blank while
   the jump is off. No capture shows whether CLICK keeps one. If it does, the CSV needs a form that holds it.
 - **Captures for motion and Email (CLICK):** native Home, Velocity and Position, one per mode, and an Email with To,

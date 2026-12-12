@@ -280,6 +280,12 @@ def circuits(rung: Rung) -> list[Circuit]:
       ``lay_out()`` sets the rows of the pins, so they are not part of the circuit.
     - A ``NOP`` that the rail feeds with no contact is not read when the rung has another
       output.  ``lay_out()`` drops it too.
+    - A box whose pins tee off its main input wire comes back with pins from the rail.
+      Each pin's term starts with its own copy of the contacts before the tee.
+      ``lay_out()`` draws that circuit with each pin on its own path from the rail, and a
+      CLICK runs it the same way as the tee.  The copies of an OR block before the tee can
+      make that drawing too tall for one rung, and ``lay_out()`` then raises
+      ``layout-too-tall``.
 
     For a circuit ``c`` that is already in that form and that ``lay_out(c)`` draws as one
     rung, ``circuits(lay_out(c)[0]) == [c]``.  A wire-only Or leg, ``Series(())``, does not
@@ -291,7 +297,9 @@ def circuits(rung: Rung) -> list[Circuit]:
     as it splits any other rung, although ``lay_out()`` refuses the result
     (``layout-nop-split``).
 
-    Each contact of the rung appears exactly once in the circuits.  Raises
+    Each contact of the rung appears exactly once in the circuits.  The contacts before a
+    tee are the exception.  Each appears once in the main input and once in each pin that
+    tees off after it.  Raises
     :class:`~laddercodec.LayoutError` for a rung whose circuit can't be read that way.  The
     error's ``code`` says why:
 
@@ -302,7 +310,9 @@ def circuits(rung: Rung) -> list[Circuit]:
     - ``no-rail``, ``feeds-no-box``, ``no-coil`` or ``unpowered-box``: a contact or a box
       that no rail reaches, or a contact that feeds no box;
     - ``input-shares-enable`` or ``inputs-share-contacts``: a contact on the circuits of two
-      box inputs, where one of them is a pin;
+      box inputs, where one of them is a pin, other than the contacts before a tee;
+    - ``inputs-from-different-branches`` (C000A): the pins of a box do not all start at
+      one place, such as one pin at the rail and one teed off the box's main input;
     - ``input-without-contact``: a wire from the rail feeds a pin with no contact;
     - ``invalid-circuit``: a contact that ``decode()`` could not read
       (``UnknownCondition``), or an output that is not an ``Instruction`` or ``"NOP"``;

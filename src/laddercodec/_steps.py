@@ -595,8 +595,8 @@ def _tree_steps(tree: RungTree, tally: _Tally) -> int:
 
     The blocks cost what :func:`_block_steps` gives.  A pin with no contact costs
     :data:`RAIL`.  The tally names each shape that CLICK did not measure: an OR block
-    outside :data:`MEASURED_OR_SHAPES`, a pin with no contact, and outputs outside
-    :data:`MEASURED_OUTPUT_SHAPES`.
+    outside :data:`MEASURED_OR_SHAPES`, a pin with no contact, a pin that tees off its box's
+    input wire, and outputs outside :data:`MEASURED_OUTPUT_SHAPES`.
     """
     branch = tree.branch
     outputs = _output_shape(branch)
@@ -609,12 +609,19 @@ def _tree_steps(tree: RungTree, tally: _Tally) -> int:
         count += _block_steps(sub.series, preceded=True)
         if _block_count(sub.series):
             tally.flag("OR shapes")
+    for after_tee in _after_tees(branch):
+        count += _block_steps(after_tee, preceded=True)
+        if _block_count(after_tee):
+            tally.flag("OR shapes")
     for pin in tree.pins.values():
         if not pin.series:
             tally.flag("pin shapes")
             count += RAIL
             continue
-        count += _block_steps(pin.series, preceded=False)
+        if pin.teed:
+            # CLICK did not measure a pin that tees off its box's input wire.
+            tally.flag("pin shapes")
+        count += _block_steps(pin.series, preceded=pin.teed)
         if _block_count(pin.series):
             tally.flag("OR shapes")
     if (bool(branch.series), outputs) not in MEASURED_OUTPUT_SHAPES:
@@ -695,6 +702,14 @@ def _branches(branch: OutputBranch) -> list[OutputBranch]:
     for item in branch.items:
         if isinstance(item, OutputBranch):
             found += [item, *_branches(item)]
+    return found
+
+
+def _after_tees(branch: OutputBranch) -> list[list[Node]]:
+    """Return the terms of each main input after a tee inside *branch*, at any depth."""
+    found: list[list[Node]] = []
+    for item in [branch, *_branches(branch)]:
+        found += [box.after_tee for box in item.items if isinstance(box, BoxItem) and box.after_tee]
     return found
 
 
