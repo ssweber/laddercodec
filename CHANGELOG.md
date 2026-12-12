@@ -17,6 +17,10 @@
 - `circuits(rung)` returns the `Circuit` of each CLICK rung in a `Rung`, the reverse of `lay_out()` ([Read the circuit of a rung](https://pyrung.com/laddercodec/guides/encoding/#read-the-circuit-of-a-rung)).
 - `read_csv(..., as_written=True)` and `read_bundle(..., as_written=True)` return each CSV rung as one `Rung`, as the CSV draws it, without CLICK's layout and split.
 
+### Fixed
+
+- `to_csv()`, `write_csv()` and `write_bundle()` now write a `Copy` to text or an event drum that `read_csv(..., unchecked=True)` read with an option it does not offer, such as `to_text(exponential=1)` from `DS1` or `unit=Tm` on an event drum. A read with checks refuses that text again. 0.11.0's `to_csv()` left the option out, and its `write_csv()` raised `CsvWriteError`.
+
 ## 0.11.0 (2026-12-09)
 
 `steps()` estimates a project's program steps, and `check()` reports a project over CLICK's 8,000-step limit. The instruction classes refuse more values that CLICK cannot hold. `write_csv` runs three to four times faster, and `read_csv` and `check()` take about half the time or less. Some errors change class or code, so read Breaking changes before you upgrade.

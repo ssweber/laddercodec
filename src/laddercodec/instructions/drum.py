@@ -646,10 +646,11 @@ class Drum(PinnedInstruction, AllowsRefusals):
                     )
                 else:
                     self._check_timed(check, kind, steps, sizes_ok)
-            self._check_unwritten(check, kind)
+            self._check_not_offered(check, kind)
 
-    def _check_unwritten(self, check: Refusals, kind: str) -> None:
-        """Refuse a value that the drum's CSV token would drop.
+    def _check_not_offered(self, check: Refusals, kind: str) -> None:
+        """Refuse a unit or an accumulator on an event drum. Refuse a jump step on a drum with the
+        jump off.
 
         These checks run last, so that the refusals before them keep their order."""
         if kind == "event_drum":
@@ -820,12 +821,19 @@ class Drum(PinnedInstruction, AllowsRefusals):
         )
         if self.kind == "event_drum":
             events_str = listed("events", ",".join(self.events))
+            # An event drum has no unit or accumulator. Write one that was read, so that the
+            # cell reads back with the same refusal.
+            extra = "".join(
+                f",{name}={value}"
+                for name, value in (("unit", self.unit), ("accumulator", self.accumulator))
+                if isinstance(value, str) and value
+            )
             return (
                 f"event_drum(outputs={outputs_str},"
                 f"events={events_str},"
                 f"pattern={pattern_str},"
                 f"current_step={self.current_step},"
-                f"completion_flag={self.completion_flag})"
+                f"completion_flag={self.completion_flag}{extra})"
             )
         if self.kind == "time_event_drum":
             return (
