@@ -283,7 +283,9 @@ def circuits(rung: Rung) -> list[Circuit]:
     - A box whose pins tee off its main input wire comes back with pins from the rail.
       Each pin's term starts with its own copy of the contacts before the tee.
       ``lay_out()`` draws that circuit with each pin on its own path from the rail, and a
-      CLICK runs it the same way as the tee.
+      CLICK runs it the same way as the tee.  The copies of an OR block before the tee can
+      make that drawing too tall for one rung, and ``lay_out()`` then raises
+      ``layout-too-tall``.
 
     For a circuit ``c`` that is already in that form and that ``lay_out(c)`` draws as one
     rung, ``circuits(lay_out(c)[0]) == [c]``.  A wire-only Or leg, ``Series(())``, does not

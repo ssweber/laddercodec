@@ -233,7 +233,9 @@ Circuit(
 Each contact of the rung appears exactly once in the circuits, except the contacts
 before a tee. Each of those appears once in the main input and once in each pin.
 `lay_out()` draws this circuit with a path from the rail for each pin, and a CLICK
-runs it the same way as the tee.
+runs it the same way as the tee. When an OR block comes before the tee, each pin gets
+its own copy of it. The drawing can then be too tall for one rung, and `lay_out()`
+raises `layout-too-tall`.
 
 A rung that holds no circuit, such as a rung with only a comment, returns `[]`.
 `circuits()` raises `LayoutError` for a rung that it can't read as a circuit, such as a

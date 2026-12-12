@@ -9,7 +9,7 @@
 ### Breaking changes
 
 - `check()` reports nothing for a box whose pins tee off its main input wire, and `read_csv` lays the rung out. Both now do what a CLICK does. 0.11.0's `check()` reported `input-shares-enable` for each pin, and its `read_csv` kept the rung as written.
-- `check()` reports a box with one pin from the rail and another teed off its main input as `inputs-from-different-branches`, with CLICK's id `C000A` (0.11.0 reported `input-shares-enable` with no CLICK id).
+- `check()` reports a box with one pin from the rail and another teed off its main input as `inputs-from-different-branches`, with CLICK's id `C000A`. 0.11.0 reported `input-shares-enable` with no CLICK id. If your code matches on `input-shares-enable`, match `inputs-from-different-branches` too.
 - `read_csv` and `read_bundle` now raise `CsvReadError` for a pin row that no box above it accepts, such as a `.reset()` row under an `out()` row. 0.11.0 dropped the pin and read the row's contacts as a row with an empty AF cell. Move the pin row under its box.
 
 ### Added
