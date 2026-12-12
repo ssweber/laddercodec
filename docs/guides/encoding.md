@@ -172,6 +172,54 @@ followed by the message of the `LayoutError`. Its `code` and
 `write_bundle` writes a `Project`, and a program of a `Project` holds rungs. Call
 `lay_out()` on a circuit before you put its rungs in a program.
 
+### Read The Circuit Of A Rung
+
+```python
+from laddercodec import circuits, read_csv
+
+(rung,) = read_csv("pump.csv")
+assert circuits(rung) == [circuit]
+```
+
+`circuits()` is the reverse of `lay_out()`. It reads a rung that you read from CSV,
+decoded or built, and returns one `Circuit` for each CLICK rung in it. The first
+`Circuit` has the rung's comment. The others are the rungs that CLICK's syntax check
+splits off.
+
+The grid can't show every detail of a circuit, so `circuits()` returns some circuits in
+a plainer form:
+
+- A `Series` inside a `Series`, or a `Parallel` inside a `Parallel`, comes back as one
+  block. A `Series` among a `Branch`'s conditions comes back as its terms. A `Series`
+  of one term comes back as that term.
+- An inner `Branch` with no conditions, or one that is the only output of its branch,
+  joins the branch around it.
+- A pinned instruction comes back with the default `pin_rows` of its class.
+- A `NOP` that the rail feeds with no contact is not read when the rung has another
+  output. `lay_out()` drops it too.
+
+The example's circuit is already in that form, so `circuits()` returns it unchanged.
+For any circuit `c` in that form that `lay_out(c)` draws as one rung,
+`circuits(lay_out(c)[0]) == [c]`.
+
+A rung that holds no circuit, such as a rung with only a comment, returns `[]`.
+`circuits()` raises `LayoutError` for a rung that it can't read as a circuit, such as a
+bridge or a rung that `check()` reports. The error's `code` says why.
+
+`circuits()` also raises `LayoutError` for a rung that `lay_out()` drew from a
+wire-only leg, `Series(())`. The code is `shorted-contact` (C0002) when the wire is
+beside one contact, and `not-series-parallel` (C0001) when it is beside contacts in
+series.
+
+CLICK's split of a rung that holds a `NOP` behind a contact is not known.
+`circuits()` splits that rung as it splits any other. `lay_out()` lays out each
+of those circuits alone, but it refuses them as the outputs of one `Circuit`
+(code `layout-nop-split`).
+
+`read_csv` lays out each rung and splits it as CLICK does. To read the circuit of
+each rung as the CSV draws it, read the file with `read_csv("pump.csv",
+as_written=True)` ([Layout](csv-format.md#layout)).
+
 ## Wire Tokens
 
 Condition columns accept four wire tokens as strings:

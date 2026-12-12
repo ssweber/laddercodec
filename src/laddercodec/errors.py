@@ -300,6 +300,9 @@ class LayoutError(LaddercodecError):
     finding such as ``not-series-parallel``.  Its ``click_id`` is then CLICK's id when CLICK
     has one, such as ``C0001``.
 
+    :func:`~laddercodec.circuits` raises it for a rung whose circuit it can't read.  Its
+    docstring lists the codes.
+
     Two more attributes say where the circuit does not fit.  Both are ``None`` for every
     other code.
 

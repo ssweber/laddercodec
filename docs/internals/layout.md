@@ -218,8 +218,31 @@ straight from it, and `trees()` and `render()` draw it as they draw a grid's net
   it, because the pin rows would cross the wire down to that box. It does not raise for any
   other `check()` finding.
 
+## Reading a circuit
+
+`circuits()` reads the `Circuit` of a rung back from its grid. `_layout/read.py` builds the
+rung's network and calls `trees()` with `nop_split=True`. That flag makes `trees()` split a
+rung that holds a `NOP` behind a contact. It splits any other rung the same way. Without
+the flag, `trees()` raises `layout-nop-split` for that rung. The reader turns each tree
+into public parts:
+
+- An OR node becomes a `Parallel`, and a series node becomes a `Series`.
+- Each output of the tree becomes a `Box` or a `Branch`. The series before the outputs
+  becomes the `Branch`'s conditions.
+- The reader puts the circuit of each pin input in the box's `pins`, under the pin's
+  name. A pin fed by one term gets that term, and a pin fed by more gets a `Series`.
+- The reader resets the box's instruction to the default `pin_rows` of its class,
+  because `lay_out()` sets the rows again.
+
+The reader raises `LayoutError` for a contact in `bypassed` (`shorted-contact`, C0002).
+It also raises for a contact that the trees hold twice or not at all
+(`layout-cannot-draw`). A wire-only leg that `lay_out()` drew beside one contact bypasses
+that contact. Beside contacts in series, the leg's wire joins the nets between them, and
+`trees()` raises `not-series-parallel` (C0001).
+
 `tests/test_circuit_round_trip.py` reads every laid-out rung of the fixtures back to a
-circuit and checks that `lay_out()` gives the same bytes.
+circuit with `circuits()` and checks that `lay_out()` gives the same bytes.
+`tests/test_circuits.py` checks `circuits(lay_out(c)) == [c]` for random circuits.
 
 ## Writing CSV
 

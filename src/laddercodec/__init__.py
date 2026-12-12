@@ -8,13 +8,14 @@ people and programs can read and edit. ``csv_rows()`` returns the rows that ``wr
 writes after the header. ``check()`` lists the places in your rungs where the
 lines connect in a way that CLICK's Syntax Check refuses or may refuse. It also lists each
 marker that stands in for a rung that laddercodec could not decode. ``lay_out()`` returns
-the rungs that CLICK's Syntax Check draws for a ``Circuit``. ``addresses()`` lists every
+the rungs that CLICK's Syntax Check draws for a ``Circuit``, and ``circuits()`` reads the
+``Circuit`` of a rung back. ``addresses()`` lists every
 address that the rungs use, so that a CLICK project can hold them before you paste.
 ``steps()`` counts the program steps of a project, as CLICK's Program Size shows them.
 """
 
 from ._steps import STEP_LIMIT, StepCount, steps
-from .circuit import Box, Branch, Circuit, Parallel, Series, Term, lay_out
+from .circuit import Box, Branch, Circuit, Parallel, Series, Term, circuits, lay_out
 from .codes import CLICK_IDS, Code
 from .compat import find_v4_only, is_v4_only
 from .csv import CsvLocation, read_csv
@@ -129,6 +130,7 @@ __all__ = [
     "StepCount",
     "STEP_LIMIT",
     "lay_out",
+    "circuits",
     "Circuit",
     "Branch",
     "Box",

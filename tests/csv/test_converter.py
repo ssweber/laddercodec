@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from laddercodec import FieldError, check
+from laddercodec import CsvLocation, FieldError, check
 from laddercodec._layout import circuit
 from laddercodec.csv.ast import (
     AfBlank,
@@ -400,23 +400,62 @@ class TestPinRows:
         assert conds[1][0].operand == "X002"
         assert afs[1] == ""
 
-    def test_reset_without_timer_parent_is_noop(self, tmp_path: Path) -> None:
-        """A .reset() row below an output that is not a timer raises nothing and is dropped."""
+    @pytest.mark.parametrize(
+        ("afs", "message"),
+        [
+            pytest.param(
+                ["out(Y001)", ".reset()"],
+                r"out\(\) has no pins, so the \.reset\(\) row below it belongs to no box",
+                id="under-a-coil",
+            ),
+            pytest.param([".reset()"], r"The \.reset\(\) row has no box above it", id="first-row"),
+            pytest.param(
+                ["copy(DS1,DS2)", "", ".reset()"],
+                r"copy\(\) has no pins",
+                id="under-a-copy",
+            ),
+            pytest.param(
+                ["NOP", ".reset()"],
+                r"NOP has no pins",
+                id="under-a-nop",
+            ),
+            pytest.param(
+                ["on_delay(T1,TD1,preset=1,unit=Tms)", "out(Y001)", ".reset()"],
+                r"out\(\) has no pins",
+                id="coil-between-timer-and-pin",
+            ),
+            pytest.param(
+                ["on_delay(T1,TD1,preset=1,unit=Tms)", ".reset()", ".down()"],
+                r"on_delay\(\) has no \.down\(\) pin\. Its only pin is \.reset\(\)\.",
+                id="after-the-last-pin",
+            ),
+            pytest.param(
+                ["on_delay(T1,TD1,preset=1,unit=Tms)", ".reset()", "", ".reset()"],
+                r"The \.reset\(\) row is below the end of the on_delay\(\) box",
+                id="second-reset-after-a-blank-row",
+            ),
+            pytest.param(
+                ["count_up(CT1,CTD1,preset=100)", ".reset()", "", ".down()"],
+                r"The \.down\(\) row is below the end of the count_up\(\) box.*"
+                r"in the order \.down\(\), \.reset\(\)\.",
+                id="down-after-reset",
+            ),
+        ],
+    )
+    def test_pin_row_that_no_box_takes_raises(
+        self, tmp_path: Path, afs: list[str], message: str
+    ) -> None:
+        """A pin row that no box takes in raises at its AF cell.  It is never dropped."""
         csv_path = tmp_path / "main.csv"
-        wires = ["-"] * len(CONDITION_COLUMNS)
-        _write_csv(
-            csv_path,
-            [
-                ("R", _wire_row(), "out(Y001)"),
-                ("", wires, ".reset()"),
-            ],
-        )
+        rows = [("R" if i == 0 else "", _wire_row(), af) for i, af in enumerate(afs)]
+        _write_csv(csv_path, rows)
 
         rung = parse_csv_file(csv_path).rungs[0]
-        lr, conds, afs, _ = _literal(rung)
-        assert lr == 2
-        assert isinstance(afs[0], Coil)
-        assert afs[1] == ""
+        with pytest.raises(CsvReadError, match=message) as caught:
+            _literal(rung)
+        location = CsvLocation.of(caught.value)
+        assert location is not None
+        assert (location.row, location.column_name) == (len(afs) - 1, "AF")
 
     def test_unknown_pin_raises(self, tmp_path: Path) -> None:
         csv_path = tmp_path / "main.csv"

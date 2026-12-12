@@ -59,6 +59,7 @@ EXPECTED_ROOT_EXPORTS = (
     "StepCount",
     "STEP_LIMIT",
     "lay_out",
+    "circuits",
     "Circuit",
     "Branch",
     "Box",
@@ -242,7 +243,7 @@ def test_new_root_exports_are_their_home_module_objects() -> None:
     unchecked = importlib.import_module("laddercodec.operands.unchecked")
     assert laddercodec.replace is unchecked.replace
     circuit = importlib.import_module("laddercodec.circuit")
-    for name in ("Box", "Branch", "Circuit", "Parallel", "Series", "Term", "lay_out"):
+    for name in ("Box", "Branch", "Circuit", "Parallel", "Series", "Term", "circuits", "lay_out"):
         assert getattr(laddercodec, name) is getattr(circuit, name), name
     errors = importlib.import_module("laddercodec.errors")
     assert laddercodec.LayoutError is errors.LayoutError

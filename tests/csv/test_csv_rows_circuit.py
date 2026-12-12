@@ -54,7 +54,7 @@ EVERY = 20
 
 #: The number of circuits that ``fixture_circuits()`` reads from every fixture file.  A new
 #: fixture raises it.
-FIXTURE_CIRCUITS = 3872
+FIXTURE_CIRCUITS = 4946
 
 
 @cache

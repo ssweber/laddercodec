@@ -5,11 +5,11 @@ This page defines laddercodec's 33-column CSV format. `read_csv` reads it and
 
 Relevant entry points:
 
-- `laddercodec.read_csv(path, *, strict=True, unchecked=False, allow=())`
+- `laddercodec.read_csv(path, *, strict=True, unchecked=False, allow=(), as_written=False)`
 - `laddercodec.write_csv(path, rungs, *, index=False, stop="end")`
 - `laddercodec.csv_rows(rungs, *, index=False, stop="end")`
 - `laddercodec.write_bundle(directory, project, *, index=False, strip=False)`
-- `laddercodec.read_bundle(directory, *, strict=True, unchecked=False, allow=())`
+- `laddercodec.read_bundle(directory, *, strict=True, unchecked=False, allow=(), as_written=False)`
 - `laddercodec.csv.bundle.parse_bundle(directory)`
 
 ## Scope and guarantees
@@ -331,6 +331,21 @@ rung that `laddercodec.check()` reports
 `read_csv` and `write_csv` handle it as drawn. The rules are in
 [Layout](../internals/layout.md).
 
+```python
+from laddercodec import circuits, read_csv
+
+rungs = read_csv("main.csv", as_written=True)
+for rung in rungs:
+    print(circuits(rung))
+```
+
+With `as_written=True`, `read_csv` returns one rung for each rung of the CSV, as the
+CSV draws it. It lays nothing out and splits nothing. Each pin row moves to the row
+of its pin on the box, and a tall box gets the blank rows of its height. Such a rung can need
+more than 32 rows, because `read_csv` does not check its height. `read_bundle` accepts
+`as_written` too. `circuits()` reads the circuit of each rung
+([Read the circuit of a rung](encoding.md#read-the-circuit-of-a-rung)).
+
 To lay a rung out from Python without a grid, build its circuit and call
 `lay_out()` ([Build a rung from its circuit](encoding.md#build-a-rung-from-its-circuit)).
 `write_csv` and `csv_rows` also accept the circuit itself
@@ -550,6 +565,12 @@ circuit, they are the terms in the `Box`'s `pins`. The tokens are:
 
 Pin rows are independent left-rail paths, not AND-chained through the parent
 output row conditions.
+
+A pin row belongs to the box above it. Only rows that the box takes in can come
+between them: blank-AF rows, the box's other pin rows, and the `NOP` row of
+`count_down`. `read_csv` raises `CsvReadError` for a pin row that no box accepts,
+such as a `.reset()` row under an `out()` row, or a second `.reset()` row under a
+timer. CLICK can't draw a pin input without its box.
 
 Pins go in a fixed order (timers: reset; `count_up`: down, reset; `count_down`:
 reset; `shift`: clock, reset; drums: reset, jump, jog). A row with no AF token

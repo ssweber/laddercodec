@@ -11,7 +11,8 @@ keeps the grid that ``convert_literal`` reads, as described below.
 - It converts condition, contact and compare tokens to model objects.
 - It converts AF tokens (coils, timers, NOP).
 - It folds each pin row (``.reset()``, ``.down()``, etc.) into the instruction it
-  belongs to.  A pin row does not become a row of its own.
+  belongs to.  A pin row does not become a row of its own.  A pin row that no box takes
+  in raises ``CsvReadError``.
 - It reads multi-row AF instructions.  A pinned box (``PinnedInstruction``: timers,
   counters, shift, drums) takes in its pin rows and its OR-leg rows.  Any other tall AF
   instruction keeps its blank-AF continuation rows as part of its block.
@@ -115,6 +116,8 @@ class _ParsedRow:
     token: InstructionToken = ""
     pin_name: str | None = None
     pin_args: tuple[str, ...] = ()
+    #: Whether the AF cell held an instruction that ``strict=False`` read as blank.
+    dropped: bool = False
     #: The CSV line and rung row of the row, for an error's location.
     place: dict[str, int | None] = field(default_factory=dict)
 
@@ -239,7 +242,7 @@ def _parse_rung_row(row: RowAst, *, strict: bool) -> _ParsedRow:
         raise
     locate_held([token], column=AF_COLUMN)
     if token == "":
-        return _ParsedRow(conditions=conds, kind="blank")
+        return _ParsedRow(conditions=conds, kind="blank", dropped=isinstance(af_node, AfCall))
     if token == "NOP":
         return _ParsedRow(conditions=conds, kind="nop", token="NOP")
 
@@ -330,12 +333,7 @@ def _consume_pinned_row(block: _ActiveBlock, row: _ParsedRow, token: PinnedInstr
         return False
     pin_name = cast(str, row.pin_name)
     if pin_name not in order:
-        pins = (
-            f"Its only pin is {_pin_form(order[0])}."
-            if len(order) == 1
-            else f"Its pins are {', '.join(_pin_form(p) for p in order)}, in that order."
-        )
-        raise CsvReadError(f"{_call_name(token)} has no {pin_name}() pin. {pins}")
+        raise _no_such_pin(token, pin_name)
     remaining = order[order.index(seen[-1]) + 1 :] if seen else order
     if pin_name not in remaining:
         raise CsvReadError(
@@ -344,6 +342,48 @@ def _consume_pinned_row(block: _ActiveBlock, row: _ParsedRow, token: PinnedInstr
         )
     block.continuations.append(row)
     return True
+
+
+def _no_such_pin(token: PinnedInstruction, pin_name: str) -> CsvReadError:
+    """Return the error for a pin row of *pin_name* under *token*, which has no such pin."""
+    order = token.pin_names()
+    pins = (
+        f"Its only pin is {_pin_form(order[0])}."
+        if len(order) == 1
+        else f"Its pins are {', '.join(_pin_form(p) for p in order)}, in that order."
+    )
+    return CsvReadError(f"{_call_name(token)} has no {pin_name}() pin. {pins}")
+
+
+def _stray_pin_error(pin_name: str, above: InstructionToken) -> CsvReadError:
+    """Return the error for a pin row of *pin_name* that no box takes in.
+
+    *above* is the last AF instruction or NOP above the row, or ``""`` when there is none.
+    """
+    form = _pin_form(pin_name)
+    if isinstance(above, PinnedInstruction):
+        order = above.pin_names()
+        if pin_name not in order:
+            return _no_such_pin(above, pin_name)
+        # The box took its last pin row and then a row that was not a pin row, so it ended.
+        name = _call_name(above)
+        pins = (
+            f"Its only pin is {_pin_form(order[0])}."
+            if len(order) == 1
+            else f"Give each pin one row, in the order {', '.join(_pin_form(p) for p in order)}."
+        )
+        return CsvReadError(
+            f"The {form} row is below the end of the {name} box, so it belongs to no box. "
+            f"The box ends at its last pin row. {pins}"
+        )
+    if above == "":
+        return CsvReadError(f"The {form} row has no box above it. Put the pin row under its box.")
+    name = _call_name(above) if isinstance(above, Instruction) else str(above)
+    return CsvReadError(
+        f"{name} has no pins, so the {form} row below it belongs to no box. Put the pin row "
+        "under its box. Only the rows that the pinned box takes in can come between it and "
+        "the pin row."
+    )
 
 
 def _consume_active_row(block: _ActiveBlock, row: _ParsedRow) -> bool:
@@ -807,7 +847,7 @@ def read_condition_token(token: str, kind: type[_Read], refusal: Callable[[str],
 # ---------------------------------------------------------------------------
 
 
-def convert_rung(rung: RungAst, *, strict: bool = True) -> list[Rung]:
+def convert_rung(rung: RungAst, *, strict: bool = True, as_written: bool = False) -> list[Rung]:
     """Return the CLICK rungs that a CSV rung reads to, as CLICK's syntax check draws them.
 
     The circuit of the rung is read from its rows (:func:`convert_literal`) and laid out
@@ -817,6 +857,9 @@ def convert_rung(rung: RungAst, *, strict: bool = True) -> list[Rung]:
     the layout cannot draw it, or when ``laddercodec.check()`` reports a finding other
     than an unwired box input or a contact that feeds only a NOP.
 
+    With *as_written*, the function returns the rung that :func:`convert_literal` reads,
+    and lays nothing out.  It does not check the rung's height either.
+
     Raises
     ------
     CsvReadError
@@ -825,6 +868,9 @@ def convert_rung(rung: RungAst, *, strict: bool = True) -> list[Rung]:
         ``LayoutError`` is its ``__cause__``.
     """
     literal, rung_line = _literal_of(rung, strict=strict)
+    if as_written:
+        locate_held(rung_tokens(literal), rung_line=rung_line)
+        return [literal]
     return _lay_out_literal(literal, rung_line)
 
 
@@ -882,6 +928,10 @@ def convert_literal(rung: RungAst, *, strict: bool = True) -> Rung:
     af_tokens: list[InstructionToken] = []
     plain_rows: list[_ParsedRow] = []
     active_block: _ActiveBlock | None = None
+    #: The last AF instruction or NOP read, for the error of a pin row that no box takes,
+    #: and whether that AF cell held an instruction that ``strict=False`` dropped.
+    above: InstructionToken = ""
+    dropped = False
 
     for index, row in enumerate(rung.rows):
         place: dict[str, int | None] = {"line": row.line, "row": index}
@@ -905,6 +955,7 @@ def convert_literal(rung: RungAst, *, strict: bool = True) -> Rung:
                 active_block = None
 
             if parsed.kind == "block_main":
+                above, dropped = parsed.token, False
                 # Blank-AF rows just above a box with lead slots are those slots' rows.
                 lead_conditions: list[list[ConditionToken]] = []
                 if isinstance(parsed.token, PinnedInstruction):
@@ -918,10 +969,17 @@ def convert_literal(rung: RungAst, *, strict: bool = True) -> Rung:
                 active_block = _start_active_block(parsed, lead_conditions=lead_conditions)
                 continue
 
-            if parsed.kind == "pin":
+            if parsed.kind == "pin" and dropped:
+                # strict=False read the box above as blank, and its pin rows go with it.
                 plain_rows.append(_ParsedRow(conditions=parsed.conditions, kind="blank"))
                 continue
+            if parsed.kind == "pin":
+                # A pinned box takes in or refuses each pin row that follows it, so no box
+                # owns this row.  CLICK can't draw a pin input without its box.
+                raise at(_stray_pin_error(cast(str, parsed.pin_name), above), column=AF_COLUMN)
 
+            if parsed.kind in ("main", "nop") or parsed.dropped:
+                above, dropped = parsed.token, parsed.dropped
             plain_rows.append(parsed)
         except Exception as exc:
             add_location(exc, **place)

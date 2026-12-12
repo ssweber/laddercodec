@@ -290,12 +290,17 @@ def nothing_to_lay_out(net: Network, main: list[int]) -> bool:
     )
 
 
-def trees(net: Network, c: Circuits | None = None) -> list[RungTree]:
+def trees(net: Network, c: Circuits | None = None, *, nop_split: bool = False) -> list[RungTree]:
     """Return the rung's series-parallel trees, one for each CLICK rung it splits into.
 
     ``c`` is ``circuits(net)``, if the caller has it already.  Raises LayoutError for a shape
     CLICK refuses (C0001, C0202).  It also raises it for a shape this layout does not
     handle, such as a contact on the circuits of two box inputs where one of them is a pin.
+
+    No capture shows how CLICK splits a rung that holds a NOP behind a contact, or whose
+    outputs are all NOPs, so the layout raises ``layout-nop-split`` for it.  With
+    *nop_split*, the rung is split as any other rung is.  ``laddercodec.circuits()`` reads a
+    rung that way, because it returns the circuits and draws nothing.
     """
     rail = net.rail
     if c is None:
@@ -351,7 +356,11 @@ def trees(net: Network, c: Circuits | None = None) -> list[RungTree]:
         return []
     root = reduce(rail, c.top, c.main_arcs)
     items = _items(root)
-    if len(items) > 1 and any(net.boxes[net.sinks[i].box].token == "NOP" for i in main):
+    if (
+        len(items) > 1
+        and not nop_split
+        and any(net.boxes[net.sinks[i].box].token == "NOP" for i in main)
+    ):
         # The callers first drop each NOP on the rail's net when the rung has a box that is
         # not such a NOP (``without_rail_nops``).  So this NOP is behind a contact, or every
         # box is a NOP.  No capture shows how CLICK splits either rung.
