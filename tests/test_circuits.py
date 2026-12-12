@@ -35,6 +35,7 @@ from laddercodec import (
     Rung,
     Series,
     Shift,
+    Term,
     Timer,
     check,
     circuits,
@@ -45,6 +46,7 @@ from laddercodec import (
     read_csv,
 )
 from laddercodec.csv.contract import CSV_HEADER
+from tests.tee_grids import flattened, tee_rung, terms_of
 
 # ---------------------------------------------------------------------------
 # Random circuits
@@ -137,33 +139,20 @@ def _used(pins: dict[str, object]) -> dict[str, object]:
     return {name: term for name, term in pins.items() if term is not None}
 
 
-#: The main input's term after a tee: a wire, or a term as a pin's.
-ENABLES = st.one_of(st.just(Series(())), PIN_TERMS)
-
-
-@st.composite
-def _teed_boxes(draw: st.DrawFn) -> Box:
-    """Draw a box with pins whose terms tee off its main input wire."""
-    box = draw(_boxes().filter(lambda b: bool(b.pins)))
-    return Box(box.instruction, box.pins, enable=draw(ENABLES))
-
-
 @st.composite
 def _branches(draw: st.DrawFn, depth: int, *, top: bool = False) -> Branch:
     """Draw a branch whose conditions and outputs read back as drawn.
 
     An inner branch has a condition, or it would join the branch around it.  A branch
     whose only output is a branch would join it too, so a lone output is a box.  At the
-    top, a branch with no conditions has one output, or CLICK would split it.  A box whose
-    pins tee off its main input is a lone output after at least one condition.
+    top, a branch with no conditions has one output, or CLICK would split it.
     """
     conditions = draw(st.lists(SERIAL_TERMS, min_size=0 if top else 1, max_size=3))
     if top and not conditions:
         return Branch((), (draw(_boxes()),))
     inner = _branches(depth - 1) if depth > 0 else _boxes()
-    lone = st.one_of(_boxes(), _teed_boxes())
     outputs = draw(
-        st.one_of(st.tuples(lone), st.lists(st.one_of(_boxes(), inner), min_size=2, max_size=3))
+        st.one_of(st.tuples(_boxes()), st.lists(st.one_of(_boxes(), inner), min_size=2, max_size=3))
     )
     return Branch(conditions, outputs)
 
@@ -197,11 +186,12 @@ def test_circuits_reads_back_what_lay_out_draws(circuit: Circuit) -> None:
     assert circuits(rung) == [circuit]
 
 
-#: Circuits whose one box has pins that tee off its main input wire.
-TEED = st.builds(
-    lambda conditions, box: Circuit(Branch(conditions, (box,))),
-    st.lists(SERIAL_TERMS, min_size=1, max_size=3),
-    _teed_boxes(),
+#: The contacts before a tee, a pinned box with a pin term, and the main input's term
+#: after the tee: a wire, or a term as a pin's.
+TEES = st.tuples(
+    st.lists(SERIAL_TERMS, min_size=1, max_size=3).map(tuple),
+    _boxes().filter(lambda b: bool(b.pins)),
+    st.one_of(st.just(Series(())), PIN_TERMS),
 )
 
 #: The findings that a box whose pins tee off its main input must not get.
@@ -214,14 +204,28 @@ _TEE_FINDINGS = {
 
 
 @RUNS
-@given(TEED)
-def test_circuits_reads_back_pins_that_tee_off_the_main_input(circuit: Circuit) -> None:
-    """``check()`` accepts the tee, and ``circuits()`` reads it back from the drawing and
-    from the decoded drawing."""
-    (rung,) = _drawn(circuit)
+@given(TEES)
+def test_circuits_reads_pins_that_tee_off_the_main_input_as_pins_from_the_rail(
+    tee: tuple[tuple[Term, ...], Box, Term],
+) -> None:
+    """``check()`` accepts the tee.  ``circuits()`` reads it, drawn or decoded, as pins from
+    the rail that each hold a copy of the contacts before the tee.  ``lay_out()`` draws that
+    circuit, and ``circuits()`` reads it back."""
+    conditions, box, after = tee
+    try:
+        rung = tee_rung(conditions, box, after)
+    except LayoutError:
+        assume(False)
+        raise
+    assume(len(rung.conditions) <= 32)
     assert not [f for f in check(rung) if f.code in _TEE_FINDINGS]
-    assert circuits(rung) == [circuit]
-    assert circuits(decode(encode(rung))[0]) == [circuit]
+    want = Circuit(
+        Branch((*conditions, *terms_of(after)), (flattened(conditions, box, after),))
+    )
+    assert circuits(rung) == [want]
+    assert circuits(decode(encode(rung))[0]) == [want]
+    (drawn,) = _drawn(want)
+    assert circuits(drawn) == [want]
 
 
 @RUNS

@@ -609,9 +609,9 @@ def _tree_steps(tree: RungTree, tally: _Tally) -> int:
         count += _block_steps(sub.series, preceded=True)
         if _block_count(sub.series):
             tally.flag("OR shapes")
-    for enable in _enables(branch):
-        count += _block_steps(enable, preceded=True)
-        if _block_count(enable):
+    for after_tee in _after_tees(branch):
+        count += _block_steps(after_tee, preceded=True)
+        if _block_count(after_tee):
             tally.flag("OR shapes")
     for pin in tree.pins.values():
         if not pin.series:
@@ -705,11 +705,11 @@ def _branches(branch: OutputBranch) -> list[OutputBranch]:
     return found
 
 
-def _enables(branch: OutputBranch) -> list[list[Node]]:
+def _after_tees(branch: OutputBranch) -> list[list[Node]]:
     """Return the terms of each main input after a tee inside *branch*, at any depth."""
     found: list[list[Node]] = []
     for item in [branch, *_branches(branch)]:
-        found += [box.enable for box in item.items if isinstance(box, BoxItem) and box.enable]
+        found += [box.after_tee for box in item.items if isinstance(box, BoxItem) and box.after_tee]
     return found
 
 

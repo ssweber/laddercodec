@@ -3,7 +3,8 @@
 This is the reverse of ``build.py``.  ``network()`` reads the grid, ``trees()`` reduces it
 to one series-parallel tree for each CLICK rung, and :func:`circuits` turns each tree into
 a ``Circuit``.  The rows and columns of the grid are dropped.  So are the rows of a pinned
-box's pins, because ``lay_out()`` sets them.
+box's pins, because ``lay_out()`` sets them.  A pin that tees off its box's main input
+reads as a pin from the rail, with its own copy of the contacts before the tee.
 """
 
 from __future__ import annotations
@@ -41,12 +42,13 @@ def circuits(rung: Rung) -> list[Circuit]:
         )
     out: list[Circuit] = []
     seen: Counter[int] = Counter()
+    copies: Counter[int] = Counter()
     for index, tree in enumerate(trees(net, nop_split=True)):
-        reader = _Reader(net, tree, seen)
+        reader = _Reader(net, tree, seen, copies)
         comment = rung.comment if index == 0 else None
-        out.append(Circuit(reader.branch(tree.branch), comment))
+        out.append(Circuit(reader.branch(tree.branch, ()), comment))
     for e in net.edges:
-        if seen[id(e)] != 1:
+        if seen[id(e)] != 1 + copies[id(e)]:
             raise LayoutError(
                 f"row {e.row + 1}, column {CONDITION_COLUMNS[e.col]}: the circuit would hold "
                 f"the contact {seen[id(e)]} times",
@@ -58,11 +60,17 @@ def circuits(rung: Rung) -> list[Circuit]:
 class _Reader:
     """Turns one tree of a network into public circuit types."""
 
-    def __init__(self, net: Network, tree: RungTree, seen: Counter[int]) -> None:
+    def __init__(
+        self, net: Network, tree: RungTree, seen: Counter[int], copies: Counter[int]
+    ) -> None:
         self.net = net
         #: How many times the circuits hold each contact edge, by ``id``.
         self.seen = seen
+        #: How many copies of each contact before a tee the pins hold, by ``id``.
+        self.copies = copies
         self.pins: dict[int, dict[str, Term]] = {}
+        #: The terms of each pin that tees off its box's main input, by box and pin name.
+        self.teed: dict[int, dict[str, list[Node]]] = {}
         for index, pin in tree.pins.items():
             sink = net.sinks[index]
             box = net.boxes[sink.box]
@@ -75,19 +83,33 @@ class _Reader:
                     "no contact, so the circuit can't hold it",
                     code=Code.INPUT_WITHOUT_CONTACT,
                 )
+            if pin.teed:
+                # The box's branch knows the contacts before the tee.
+                self.teed.setdefault(sink.box, {})[name] = pin.series
+                continue
             terms = [self.node(n) for n in pin.series]
             self.pins.setdefault(sink.box, {})[name] = (
                 terms[0] if len(terms) == 1 else Series(terms)
             )
 
-    def branch(self, branch: OutputBranch) -> Branch:
+    def branch(self, branch: OutputBranch, before: tuple[Node, ...]) -> Branch:
+        """Return *branch* as a ``Branch``.  *before* holds the terms from the rail to it.
+
+        A tee splits the conditions of its box's branch.  The terms after the tee rejoin
+        the conditions, so the main input reads as it runs.
+        """
+        before = (*before, *branch.series)
         outputs = [
-            self.branch(item) if isinstance(item, OutputBranch) else self.box(item)
+            self.branch(item, before) if isinstance(item, OutputBranch) else self.box(item, before)
             for item in branch.items
         ]
-        return Branch(tuple(self.node(n) for n in branch.series), tuple(outputs))
+        series = list(branch.series)
+        for item in branch.items:
+            if isinstance(item, BoxItem) and item.after_tee is not None:
+                series += item.after_tee
+        return Branch(tuple(self.node(n) for n in series), tuple(outputs))
 
-    def box(self, item: BoxItem) -> Box:
+    def box(self, item: BoxItem, before: tuple[Node, ...]) -> Box:
         index = self.net.sinks[item.sink].box
         node = self.net.boxes[index]
         token = node.token
@@ -100,11 +122,14 @@ class _Reader:
             )
         if isinstance(token, PinnedInstruction):
             token = _unplaced(token)
-        enable: Term | None = None
-        if item.enable is not None:
-            terms = [self.node(n) for n in item.enable]
-            enable = terms[0] if len(terms) == 1 else Series(terms)
-        return Box(cast(Any, token), self.pins.get(index, {}), enable=enable)
+        pins = self.pins.get(index, {})
+        # A pin that tees off the main input reads as a pin from the rail, with its own copy
+        # of the contacts before the tee.  A CLICK runs both forms the same way.
+        for name, series in self.teed.get(index, {}).items():
+            for edge in _edges(before):
+                self.copies[id(edge)] += 1
+            pins[name] = Series(self.node(n) for n in (*before, *series))
+        return Box(cast(Any, token), pins)
 
     def node(self, node: Node) -> Term:
         if isinstance(node, Leaf):
@@ -122,6 +147,19 @@ class _Reader:
             return Series(self.node(child) for child in node.children)
         assert isinstance(node, ParallelNode), "a box sits only at the end of a branch"
         return Parallel(self.node(child) for child in node.children)
+
+
+def _edges(nodes: tuple[Node, ...]) -> list[object]:
+    """Return the contact edges of *nodes*, at any depth."""
+    found: list[object] = []
+    stack = list(nodes)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, Leaf):
+            found.append(node.edge)
+        elif isinstance(node, (SeriesNode, ParallelNode)):
+            stack.extend(node.children)
+    return found
 
 
 def _unplaced(token: PinnedInstruction) -> PinnedInstruction:

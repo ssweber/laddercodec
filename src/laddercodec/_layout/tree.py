@@ -177,13 +177,13 @@ def reduce(source: object, sink: object, arcs: list[Arc]) -> Node:
 class BoxItem:
     """A box hanging off a net (``sink`` indexes ``Network.sinks``).
 
-    ``enable`` is ``None`` for a box whose pins start at the rail.  For a box whose pins tee
-    off its input wire at the net it hangs off, ``enable`` holds the series terms of the
+    ``after_tee`` is ``None`` for a box whose pins start at the rail.  For a box whose pins tee
+    off its input wire at the net it hangs off, ``after_tee`` holds the series terms of the
     main input after that net.  It is empty when the main input has no contact of its own.
     """
 
     sink: int
-    enable: list[Node] | None = None
+    after_tee: list[Node] | None = None
 
 
 @dataclass
@@ -368,7 +368,7 @@ def _end_net(node: Node) -> object:
 def _split_at_tee(items: list[BoxItem | OutputBranch], sink: int, tee: object) -> bool:
     """Split the series in front of the box of main input *sink* at net *tee*.
 
-    The terms after *tee* become the box's ``enable``.  Return False when the box is not
+    The terms after *tee* become the box's ``after_tee``.  Return False when the box is not
     the only item of a branch whose series runs through *tee*.
     """
     for item in items:
@@ -379,7 +379,7 @@ def _split_at_tee(items: list[BoxItem | OutputBranch], sink: int, tee: object) -
             assert isinstance(box, BoxItem)
             for k, term in enumerate(item.series):
                 if _end_net(term) == tee:
-                    box.enable = item.series[k + 1 :]
+                    box.after_tee = item.series[k + 1 :]
                     item.series = item.series[: k + 1]
                     return True
             return False

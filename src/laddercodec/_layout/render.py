@@ -124,8 +124,8 @@ class _Painter:
         row = max(cursor, self.af_free + lead)
         token_row = row - lead
         tee = net
-        if item.enable is not None:
-            net, _height = self.place_series(item.enable, tee, None, row)
+        if item.after_tee is not None:
+            net, _height = self.place_series(item.after_tee, tee, None, row)
         self.sinks.append(_Sink(net, row))
         self.nets[net].touch(row)
         self.cond_bottom = max(self.cond_bottom, row)

@@ -114,33 +114,18 @@ class Box:
     ``None``.  You may pass a dict.  The box stores the pins as ``(name, term)`` pairs, in
     the instruction's pin order.  A pin that the instruction uses and that ``pins`` leaves
     out is drawn with nothing wired to it.  ``laddercodec.check()`` reports such a pin.
-
-    ``enable`` says where each pin's term starts.  When ``enable`` is ``None``, each pin's
-    term starts at the rail, and the box's main input is the net that the box hangs off.
-    When you pass a term, the pins tee off the box's main input wire at the end of the
-    conditions of the :class:`Branch` that holds the box.  The ``enable`` term and each
-    pin's term start at that point, so ``enable`` is only the part of the main input after
-    the tee.  ``Series(())`` as ``enable`` is a wire, for a main input with no contact after
-    the tee.  A box with ``enable`` needs at least one pin term.  When no contact comes
-    before the tee, the tee is at the rail, and ``lay_out()`` draws the pins from the rail.
     """
 
     instruction: Instruction | Literal["NOP"]
     pins: tuple[tuple[str, Term], ...]
-    enable: Term | None
 
     def __init__(
         self,
         instruction: Instruction | Literal["NOP"],
         pins: Mapping[str, Term] | Iterable[tuple[str, Term]] = (),
-        *,
-        enable: Term | None = None,
     ) -> None:
         object.__setattr__(self, "instruction", instruction)
-        object.__setattr__(self, "enable", enable)
         with Refusals(self) as check:
-            if enable is not None:
-                _check_term(check, "enable", enable, leg=True)
             is_box = isinstance(instruction, Instruction) or (
                 isinstance(instruction, str) and instruction == "NOP"
             )
@@ -160,14 +145,6 @@ class Box:
                 _check_term(check, f"pins[{index}]", term)
             pairs.sort(key=lambda pair: names.index(pair[0]) if pair[0] in names else len(names))
             object.__setattr__(self, "pins", tuple(pairs))
-            if enable is not None and not pairs:
-                check.refuse(
-                    "enable",
-                    says("is given, and the box has no pin term to tee off its input wire"),
-                    Reason.CONFLICT,
-                    code=Code.INVALID_CIRCUIT,
-                    then="Put the term among the Branch's conditions, or pass pins.",
-                )
 
 
 @dataclass(frozen=True, init=False)
@@ -301,11 +278,12 @@ def circuits(rung: Rung) -> list[Circuit]:
       only output.
     - A pinned box's instruction comes back with the default ``pin_rows`` of its class.
       ``lay_out()`` sets the rows of the pins, so they are not part of the circuit.
-    - A box with ``enable`` whose tee has no contact before it comes back with the
-      ``enable`` term among the conditions and no ``enable``, because its pins start at the
-      rail.
     - A ``NOP`` that the rail feeds with no contact is not read when the rung has another
       output.  ``lay_out()`` drops it too.
+    - A box whose pins tee off its main input wire comes back with pins from the rail.
+      Each pin's term starts with its own copy of the contacts before the tee.
+      ``lay_out()`` draws that circuit with each pin on its own path from the rail, and a
+      CLICK runs it the same way as the tee.
 
     For a circuit ``c`` that is already in that form and that ``lay_out(c)`` draws as one
     rung, ``circuits(lay_out(c)[0]) == [c]``.  A wire-only Or leg, ``Series(())``, does not
@@ -317,7 +295,9 @@ def circuits(rung: Rung) -> list[Circuit]:
     as it splits any other rung, although ``lay_out()`` refuses the result
     (``layout-nop-split``).
 
-    Each contact of the rung appears exactly once in the circuits.  Raises
+    Each contact of the rung appears exactly once in the circuits.  The contacts before a
+    tee are the exception.  Each appears once in the main input and once in each pin that
+    tees off after it.  Raises
     :class:`~laddercodec.LayoutError` for a rung whose circuit can't be read that way.  The
     error's ``code`` says why:
 
@@ -328,10 +308,9 @@ def circuits(rung: Rung) -> list[Circuit]:
     - ``no-rail``, ``feeds-no-box``, ``no-coil`` or ``unpowered-box``: a contact or a box
       that no rail reaches, or a contact that feeds no box;
     - ``input-shares-enable`` or ``inputs-share-contacts``: a contact on the circuits of two
-      box inputs, where one of them is a pin.  A box whose pins tee off its main input wire
-      is not one of these.  ``circuits`` returns it with ``enable``;
-    - ``inputs-from-different-branches`` (C000A): the pins of a box start from different
-      places, such as one at the rail and one teed off the box's main input;
+      box inputs, where one of them is a pin, other than the contacts before a tee;
+    - ``inputs-from-different-branches`` (C000A): the pins of a box do not all start at
+      one place, such as one pin at the rail and one teed off the box's main input;
     - ``input-without-contact``: a wire from the rail feeds a pin with no contact;
     - ``invalid-circuit``: a contact that ``decode()`` could not read
       (``UnknownCondition``), or an output that is not an ``Instruction`` or ``"NOP"``;

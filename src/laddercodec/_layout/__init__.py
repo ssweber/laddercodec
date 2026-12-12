@@ -273,13 +273,13 @@ class _Circuit:
 
         The pin rows of a pinned box belong to the layout, not to the circuit.
         """
-        sink, enable = (item, None) if isinstance(item, int) else (item.sink, item.enable)
+        sink, after_tee = (item, None) if isinstance(item, int) else (item.sink, item.after_tee)
         b = self.net.sinks[sink].box
         token = self.net.boxes[b].token
         if isinstance(token, PinnedInstruction):
             token = (type(token).__name__, token.to_csv(), token.pin_labels())
         pins = tuple(sorted(self.pins.get(b, []), key=lambda p: p[0]))
-        teed = None if enable is None else tuple(self.node(n) for n in enable)
+        teed = None if after_tee is None else tuple(self.node(n) for n in after_tee)
         return ("box", token, pins, teed)
 
     def node(self, node: Node) -> object:

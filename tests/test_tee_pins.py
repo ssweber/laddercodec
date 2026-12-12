@@ -5,7 +5,8 @@ wire after contacts that it shares with the main input.  CLICK keeps and runs su
 All pins of one box start from the same place.  CLICK's syntax check refuses a box with
 one pin from the rail and one teed off its main input with C000A ("All inputs of the box
 instruction must originate from the same branch").  It redraws a tee off a bare wire, with
-no contact before the tee, as pins from the rail.
+no contact before the tee, as pins from the rail.  ``circuits()`` reads a tee as pins from
+the rail, each with its own copy of the contacts before the tee.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ from laddercodec import (
     Contact,
     Counter,
     Drum,
-    FieldError,
     LayoutError,
     Parallel,
     Program,
@@ -38,7 +38,9 @@ from laddercodec import (
     steps,
     write_csv,
 )
+from laddercodec._layout import read
 from laddercodec.csv.contract import CSV_HEADER
+from tests.tee_grids import flattened, tee_rung
 
 COUNTER = "count_up(CT1,CTD1,preset=5)"
 DRUM = "event_drum(outputs=[C30],events=[C31],pattern=[[1]],current_step=DS10,completion_flag=C32)"
@@ -64,19 +66,23 @@ def _counter() -> Counter:
     return Counter("count_up", "CT1", "CTD1", "5", down_enabled=True)
 
 
-#: The circuit of the rung in ``TEE_ROWS``: C1 and C2 feed the count input through C3, the
-#: Down input through C5, and the Reset input through C6.
-TEE = Circuit(
-    Branch(
-        (_c("C1"), _c("C2")),
-        (Box(_counter(), {".down": _c("C5"), ".reset": _c("C6")}, enable=_c("C3")),),
-    )
-)
+def _s(*names: str) -> Series:
+    return Series(tuple(_c(name) for name in names))
+
 
 TEE_ROWS = (
     _row("R", "C1", "C2", "T", "C3", af=COUNTER),
     _row("", "", "", "T:C5", af=".down()"),
     _row("", "", "", "C6", af=".reset()"),
+)
+
+#: The circuit that ``circuits()`` reads from ``TEE_ROWS``.  C1, C2 and C3 feed the count
+#: input.  Each pin starts at the rail with its own copy of C1 and C2.
+FLAT = Circuit(
+    Branch(
+        (_c("C1"), _c("C2"), _c("C3")),
+        (Box(_counter(), {".down": _s("C1", "C2", "C5"), ".reset": _s("C1", "C2", "C6")}),),
+    )
 )
 
 
@@ -91,17 +97,30 @@ def test_read_csv_lays_out_a_tee_as_the_tee(tmp_path: Path) -> None:
         ["", "", Tee(_c("C5")), "-"],
         ["", "", _c("C6"), "-"],
     ]
-    assert circuits(rung) == [TEE]
-    assert lay_out(TEE) == [rung]
+
+
+def test_circuits_reads_a_tee_as_pins_from_the_rail(tmp_path: Path) -> None:
+    """``lay_out()`` draws the flat circuit with a path from the rail for each pin, which a
+    CLICK runs the same way as the tee."""
+    (rung,) = read_csv(_csv(tmp_path, *TEE_ROWS))
+    assert circuits(rung) == [FLAT]
+    assert circuits(decode(encode(rung))[0]) == [FLAT]
+    (drawn,) = lay_out(FLAT)
+    assert [list(row[:4]) for row in drawn.conditions] == [
+        [_c("C1"), _c("C2"), _c("C3"), "-"],
+        [_c("C1"), _c("C2"), _c("C5"), "-"],
+        [_c("C1"), _c("C2"), _c("C6"), "-"],
+    ]
+    assert check(drawn) == []
+    assert circuits(drawn) == [FLAT]
 
 
 def test_write_csv_keeps_a_tee(tmp_path: Path) -> None:
-    (rung,) = lay_out(TEE)
+    (rung,) = read_csv(_csv(tmp_path, *TEE_ROWS))
     path = tmp_path / "out.csv"
     write_csv(path, [rung])
     assert read_csv(path) == [rung]
-    [decoded] = decode(encode(rung))
-    assert circuits(decoded) == [TEE]
+    assert decode(encode(rung)) == [rung]
 
 
 def test_a_tee_with_no_contact_of_the_main_input_after_it(tmp_path: Path) -> None:
@@ -113,14 +132,8 @@ def test_a_tee_with_no_contact_of_the_main_input_after_it(tmp_path: Path) -> Non
     )
     (rung,) = read_csv(_csv(tmp_path, *rows))
     assert check(rung) == []
-    want = Circuit(
-        Branch(
-            (_c("C1"),),
-            (Box(_counter(), {".down": _c("C5"), ".reset": _c("C6")}, enable=Series(())),),
-        )
-    )
-    assert circuits(rung) == [want]
-    assert lay_out(want) == [rung]
+    pins = {".down": _s("C1", "C5"), ".reset": _s("C1", "C6")}
+    assert circuits(rung) == [Circuit(Branch((_c("C1"),), (Box(_counter(), pins),)))]
 
 
 def test_a_drum_whose_reset_and_jog_tee_off(tmp_path: Path) -> None:
@@ -134,8 +147,8 @@ def test_a_drum_whose_reset_and_jog_tee_off(tmp_path: Path) -> None:
     (circuit,) = circuits(rung)
     (box,) = circuit.branch.outputs
     assert isinstance(box, Box) and isinstance(box.instruction, Drum)
-    assert (circuit.branch.conditions, box.enable) == ((_c("C1"),), Series(()))
-    assert box.pins == ((".reset", _c("C5")), (".jog", _c("C6")))
+    assert circuit.branch.conditions == (_c("C1"),)
+    assert box.pins == ((".reset", _s("C1", "C5")), (".jog", _s("C1", "C6")))
 
 
 def test_a_tee_off_a_bare_wire_is_pins_from_the_rail(tmp_path: Path) -> None:
@@ -152,39 +165,28 @@ def test_a_tee_off_a_bare_wire_is_pins_from_the_rail(tmp_path: Path) -> None:
     assert circuits(rung) == [Circuit(Branch((_c("C3"),), (box,)))]
 
 
-def test_lay_out_draws_a_tee_at_the_rail_as_pins_from_the_rail() -> None:
-    """With no condition before the box, the pins start at the rail."""
-    pins = {".down": _c("C5"), ".reset": _c("C6")}
-    teed = Circuit(Branch((), (Box(_counter(), pins, enable=_c("C3")),)))
-    plain = Circuit(Branch((_c("C3"),), (Box(_counter(), pins),)))
-    assert lay_out(teed) == lay_out(plain)
-    assert circuits(lay_out(teed)[0]) == [plain]
-
-
 def test_a_tee_whose_main_input_and_pins_have_or_legs() -> None:
-    circuit = Circuit(
-        Branch(
-            (Parallel((_c("C1"), _c("C2"))),),
-            (
-                Box(
-                    _counter(),
-                    {".down": Parallel((_c("C5"), _c("C7"))), ".reset": _c("C6")},
-                    enable=Parallel((_c("C3"), _c("C4"))),
-                ),
-            ),
-        )
-    )
-    (rung,) = lay_out(circuit)
+    conditions = (Parallel((_c("C1"), _c("C2"))),)
+    box = Box(_counter(), {".down": Parallel((_c("C5"), _c("C7"))), ".reset": _c("C6")})
+    after = Parallel((_c("C3"), _c("C4")))
+    rung = tee_rung(conditions, box, after)
     assert check(rung) == []
-    assert circuits(rung) == [circuit]
+    flat = flattened(conditions, box, after)
+    assert circuits(rung) == [Circuit(Branch((*conditions, after), (flat,)))]
 
 
-def test_a_box_with_enable_needs_a_pin_term() -> None:
-    with pytest.raises(FieldError) as caught:
-        Box(_counter(), enable=_c("C3"))
-    assert caught.value.code is Code.INVALID_CIRCUIT
-    with pytest.raises(FieldError):
-        Box(_counter(), {".reset": _c("C6")}, enable="C3")  # type: ignore[arg-type]
+def test_circuits_counts_the_copies_of_the_contacts_before_a_tee(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``circuits()`` expects each contact before a tee once in the main input and once in
+    each pin.  It still refuses a rung whose circuit would hold a contact another number of
+    times."""
+    (rung,) = read_csv(_csv(tmp_path, *TEE_ROWS))
+    monkeypatch.setattr(read, "_edges", lambda nodes: [])
+    with pytest.raises(LayoutError) as caught:
+        circuits(rung)
+    assert caught.value.code is Code.LAYOUT_CANNOT_DRAW
+    assert "the contact 3 times" in str(caught.value)
 
 
 @pytest.mark.parametrize(
@@ -255,8 +257,8 @@ def test_a_box_on_the_tee_net_below_the_pins_is_not_a_tee(tmp_path: Path) -> Non
     assert [f.code for f in check(rung)] == [Code.INPUT_SHARES_ENABLE] * 2
 
 
-def test_steps_names_a_tee_as_an_unmeasured_pin_shape() -> None:
-    (rung,) = lay_out(TEE)
+def test_steps_names_a_tee_as_an_unmeasured_pin_shape(tmp_path: Path) -> None:
+    (rung,) = read_csv(_csv(tmp_path, *TEE_ROWS))
     count = steps(Program("Main Program", 1, [rung]))
     assert "pin shapes" in count.unmeasured
 
