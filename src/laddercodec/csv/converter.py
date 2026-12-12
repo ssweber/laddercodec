@@ -61,6 +61,7 @@ from dataclasses import dataclass, field, fields, is_dataclass, replace
 from typing import Any, TypeVar, cast
 
 from .._layout import LayoutError, drawn
+from ..codes import Code
 from ..decode import Rung
 from ..errors import CsvReadError
 from ..instructions import (
@@ -225,6 +226,18 @@ def _parse_rung_row(row: RowAst, *, strict: bool) -> _ParsedRow:
                 CsvReadError(
                     f"{pin_name}() is not a pin token. Write one of "
                     f"{', '.join(_pin_form(p) for p in sorted(KNOWN_PIN_NAMES))}."
+                ),
+                column=AF_COLUMN,
+            )
+        # Only .jump() takes an argument, which is its step.  No box reads any other
+        # argument, so it would vanish.
+        most = 1 if pin_name == ".jump" else 0
+        if af_node.kwargs or len(af_node.args) > most:
+            raise at(
+                CsvReadError(
+                    f"Could not read {af_node.to_token()!r} as a pin row. Write it as "
+                    f"{_pin_form(pin_name)}.",
+                    code=Code.INVALID_TOKEN,
                 ),
                 column=AF_COLUMN,
             )

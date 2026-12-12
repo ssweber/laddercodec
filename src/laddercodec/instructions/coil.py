@@ -25,6 +25,7 @@ from ..operands.checks import (
     Refusals,
     bank_of,
     check_csv_flag,
+    refuse_unknown_keywords,
     check_out_target,
 )
 from ..operands.message import operand, says
@@ -220,9 +221,7 @@ class Coil(Instruction, AllowsRefusals):
             k, v = seg.split("=", 1)
             kwargs[k.strip()] = v.strip()
 
-        unknown = set(kwargs) - {"oneshot"}
-        if unknown:
-            raise CsvReadError(f"Coil does not support keyword argument(s): {sorted(unknown)}")
+        refuse_unknown_keywords(kind, kwargs, ("oneshot",))
         oneshot = check_csv_flag(kwargs, "oneshot", "Coil.oneshot")
 
         immediate_inner = False

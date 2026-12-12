@@ -16,7 +16,7 @@ from ..binary_helpers import tag_int, tag_value
 from ..codes import Code
 from ..errors import CsvReadError
 from ..model import PinnedInstruction, Reason, check_address
-from ..operands.checks import Constants, Refusals, check_operand
+from ..operands.checks import Constants, Refusals, check_operand, refuse_unknown_keywords
 from ..operands.constants import INT16_MAX, Kind
 from ..operands.message import Op, operand, says
 from ..operands.unchecked import AllowsRefusals
@@ -313,6 +313,7 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Timer:
     """Parse an AF AST call into a Timer."""
+    refuse_unknown_keywords(call.name, call.kwargs, ("preset", "unit"))
     return Timer._read_token(call.to_token())
 
 

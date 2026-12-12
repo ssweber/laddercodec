@@ -22,7 +22,7 @@ from ..codes import Code
 from ..errors import CsvReadError
 from ..model import Address, InstructionType, PinnedInstruction, Reason, check_address
 from ..operands.address import address_above, example_end
-from ..operands.checks import Refusals
+from ..operands.checks import Refusals, refuse_unknown_keywords
 from ..operands.message import Op, says
 from ..operands.unchecked import AllowsRefusals
 from .family import AfInstructionFamilySpec
@@ -130,7 +130,8 @@ class Shift(PinnedInstruction, AllowsRefusals):
         if ".." not in inner:
             raise CsvReadError(f"shift expects a range arg (start..end): {token!r}")
         parts = [p.strip() for p in inner.split("..")]
-        if len(parts) != 2 or not all(parts):
+        # A second argument, as in shift(C1..C8,C9), would end up in the end bit.
+        if len(parts) != 2 or not all(parts) or "," in inner:
             raise CsvReadError(_SHIFT_FORM.format(token=token))
 
         return cls(
@@ -195,6 +196,7 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Shift:
     """Parse an AF AST call into a Shift."""
+    refuse_unknown_keywords(call.name, call.kwargs, ())
     return Shift._read_token(call.to_token())
 
 

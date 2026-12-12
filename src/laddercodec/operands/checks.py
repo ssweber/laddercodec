@@ -36,6 +36,7 @@ from types import TracebackType
 from typing import Any, NamedTuple, TypedDict, TypeVar
 
 from ..codes import Code
+from ..errors import CsvReadError
 from .address import (
     ADDRESS_BANKS,
     Address,
@@ -86,6 +87,7 @@ __all__ = [
     "check_kept_text",
     "check_writable_sd",
     "pointer_refusal",
+    "refuse_unknown_keywords",
     "constant_shape",
     "choice_operand",
     "is_choice",
@@ -969,6 +971,27 @@ def check_csv_flag(kwargs: Mapping[str, str], name: str, field: str) -> bool:
         code=Code.NOT_A_FLAG,
         then=f"Write {name}=1 or {name}=0.",
     )
+
+
+def refuse_unknown_keywords(call: str, written: Collection[str], accepted: Collection[str]) -> None:
+    """Raise ``CsvReadError`` with the code ``invalid-token`` for each keyword in *written*
+    that the CSV call *call* does not accept.
+
+    *accepted* lists the keywords of *call* in the order that the message names them.  A
+    misspelt keyword, such as ``terminaton_code=``, raises instead of being ignored.
+    """
+    unknown = [key for key in written if key not in accepted]
+    if not unknown:
+        return
+    keys = " and ".join(f"{key}=" for key in unknown)
+    shown = f"{call}(...)"
+    if not accepted:
+        message = f"{shown} takes no keywords. Remove {keys}."
+    else:
+        listed = ", ".join(f"{key}=" for key in accepted)
+        them = "it" if len(unknown) == 1 else "them"
+        message = f"{shown} does not accept {keys}. Remove {them}, or use one of its keywords: {listed}."
+    raise CsvReadError(message, code=Code.INVALID_TOKEN)
 
 
 # ---------------------------------------------------------------------------

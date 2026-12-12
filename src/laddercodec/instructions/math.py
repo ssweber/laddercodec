@@ -44,6 +44,7 @@ from ..operands.checks import (
     HEX_MATH_RESULT,
     Refusals,
     check_csv_flag,
+    refuse_unknown_keywords,
     check_writable_sd,
     choice_operand,
     is_choice,
@@ -466,6 +467,7 @@ def parse_af_call(call: AfCall) -> Math:
             f"math expects 2 positional args (expression, dest), got {len(call.args)}"
         )
 
+    refuse_unknown_keywords(call.name, call.kwargs, ("mode", "oneshot"))
     expression, dest = call.args
     mode_arg = call.kwargs.get("mode", "decimal")
     if mode_arg not in ("decimal", "hex", ""):

@@ -20,7 +20,7 @@ from ..binary_helpers import tag_int, tag_value
 from ..codes import Code
 from ..errors import CsvReadError, EncodeError
 from ..model import InstructionType, PinnedInstruction, Reason, check_address
-from ..operands.checks import Constants, Refusals, check_operand
+from ..operands.checks import Constants, Refusals, check_operand, refuse_unknown_keywords
 from ..operands.constants import Kind
 from ..operands.message import Op, operand, says
 from ..operands.unchecked import AllowsRefusals
@@ -306,6 +306,7 @@ def from_tags(
 
 def parse_af_call(call: AfCall) -> Counter:
     """Parse an AF AST call into a Counter."""
+    refuse_unknown_keywords(call.name, call.kwargs, ("preset",))
     return Counter._read_token(call.to_token())
 
 
