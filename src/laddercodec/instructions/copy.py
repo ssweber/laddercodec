@@ -2035,14 +2035,18 @@ class Copy(Instruction, AllowsRefusals):
 
     def _text_convert_csv(self) -> str:
         """Return the ``convert=to_text(...)`` keyword of this Copy, which copies to text."""
-        # Write only the option that this source offers.
-        option = (
-            f"exponential={1 if self.exponential else 0}"
-            if _real_text_source(self.source)
-            else f"suppress_zero={1 if self.suppress_zero else 0}"
-        )
+        # Write the option that this source offers. Also write a set option that the source
+        # does not offer, so that the cell reads back with the same refusal.
+        if _real_text_source(self.source):
+            options = [f"exponential={1 if self.exponential else 0}"]
+            if self.suppress_zero is not None:
+                options.append(f"suppress_zero={1 if self.suppress_zero else 0}")
+        else:
+            options = [f"suppress_zero={1 if self.suppress_zero else 0}"]
+            if self.exponential:
+                options.append("exponential=1")
         code = "none" if self.termination_code == "0" else self.termination_code
-        return f"convert=to_text({option},termination_code={code})"
+        return f"convert=to_text({','.join(options)},termination_code={code})"
 
     def _check_format(self, check: Refusals, kind: str, dest_bank: str) -> None:
         """Refuse a converter the source and destination kinds don't offer."""

@@ -1237,10 +1237,12 @@ currently emit:
     exponential (`1`) numbering.
   - `convert=to_text(suppress_zero=<0|1>,termination_code=<none|$XX>)` for any other
     source, including an integer or hex constant and a DD or DS pointer.
-  - laddercodec writes and reads only the option that CLICK's dialog offers for the
-    source. `suppress_zero` for a DF or real source raises `FieldError`. So does
+  - laddercodec reads only the option that CLICK's dialog offers for the source.
+    `suppress_zero` for a DF or real source raises `FieldError`. So does
     `exponential=1` for any other source. `exponential=0` for any other source is
     accepted and not written.
+  - `read_csv(..., unchecked=True)` keeps a refused option in the `Copy`, and `to_csv()`
+    writes it, so the text is refused again when you read it with checks.
 - A TXT register or pointer copied to TXT takes a termination code with no converter:
   `copy(TXT1,TXT21,termination_code=$0D)`, and for a range
   `blockcopy(TXT1..TXT2,TXT11..TXT12,termination_code=$0D)`.
