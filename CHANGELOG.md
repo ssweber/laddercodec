@@ -27,7 +27,7 @@
 
 ### Changed
 
-- The `CsvReadError` for a keyword that a call does not accept now has the code `invalid-token` in every call. 0.11.0 raised it with no code in the calls that did not ignore the keyword. `send` and `receive` also use `invalid-token` for an argument that they cannot read. So do `call`, `end`, `next`, `break`, `continue`, `return` and `toggle` for a cell they can't read.
+- The `CsvReadError` for a keyword that a call does not accept now has the code `invalid-token` in every call. 0.11.0 raised it with no code in the calls that did not ignore the keyword. `send` and `receive` also use `invalid-token` for an argument that they cannot read. So do `call`, `end`, `next`, `break`, `continue` and `return` for a cell they can't read, and `toggle` for a second argument.
 
 ### Fixed
 
