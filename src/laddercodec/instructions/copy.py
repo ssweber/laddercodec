@@ -2035,8 +2035,8 @@ class Copy(Instruction, AllowsRefusals):
 
     def _text_convert_csv(self) -> str:
         """Return the ``convert=to_text(...)`` keyword of this Copy, which copies to text."""
-        # Write the option that this source offers. Also write a set option that the source
-        # does not offer, so that the cell reads back with the same refusal.
+        # Write the option that this source offers. Also write an option that the source does
+        # not offer when it is on, so that the cell is refused again when read.
         if _real_text_source(self.source):
             options = [f"exponential={1 if self.exponential else 0}"]
             if self.suppress_zero is not None:

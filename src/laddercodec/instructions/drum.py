@@ -646,10 +646,10 @@ class Drum(PinnedInstruction, AllowsRefusals):
                     )
                 else:
                     self._check_timed(check, kind, steps, sizes_ok)
-            self._check_unwritten(check, kind)
+            self._check_not_offered(check, kind)
 
-    def _check_unwritten(self, check: Refusals, kind: str) -> None:
-        """Refuse a unit or an accumulator on an event drum, and a jump step on a drum with the
+    def _check_not_offered(self, check: Refusals, kind: str) -> None:
+        """Refuse a unit or an accumulator on an event drum. Refuse a jump step on a drum with the
         jump off.
 
         These checks run last, so that the refusals before them keep their order."""

@@ -19,7 +19,7 @@
 
 ### Fixed
 
-- `to_csv()` now writes a refused option that a `Copy` to text or an event drum holds, such as `to_text(exponential=1)` from `DS1` or `unit=Tm` on an event drum. 0.11.0 left the option out, so the text read back with no refusal.
+- `to_csv()`, `write_csv()` and `write_bundle()` now write a `Copy` to text or an event drum that `read_csv(..., unchecked=True)` read with an option it does not offer, such as `to_text(exponential=1)` from `DS1` or `unit=Tm` on an event drum. A read with checks refuses that text again. 0.11.0's `to_csv()` left the option out, and its `write_csv()` raised `CsvWriteError`.
 
 ## 0.11.0 (2026-12-09)
 
