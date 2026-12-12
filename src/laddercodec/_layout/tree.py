@@ -312,7 +312,9 @@ def pin_starts(net: Network, c: Circuits) -> dict[int, object | None]:
     return starts
 
 
-def _tee_net(net: Network, c: Circuits, pin: int, shared: set[int], own: list[Arc]) -> object | None:
+def _tee_net(
+    net: Network, c: Circuits, pin: int, shared: set[int], own: list[Arc]
+) -> object | None:
     """Return the net where the pin at sink *pin* tees off its box's main input, or None.
 
     *shared* holds the ``id`` of each of the pin's arcs that a main input uses too, and
@@ -462,9 +464,7 @@ def trees(net: Network, c: Circuits | None = None, *, nop_split: bool = False) -
                 code=Code.INPUTS_FROM_DIFFERENT_BRANCHES,
             )
     tees = {
-        b: found.pop()
-        for b, found in box_starts.items()
-        if len(found) == 1 and rail not in found
+        b: found.pop() for b, found in box_starts.items() if len(found) == 1 and rail not in found
     }
     used = c.used()
     for a in c.arcs:

@@ -41,9 +41,7 @@ from laddercodec import (
 from laddercodec.csv.contract import CSV_HEADER
 
 COUNTER = "count_up(CT1,CTD1,preset=5)"
-DRUM = (
-    "event_drum(outputs=[C30],events=[C31],pattern=[[1]],current_step=DS10,completion_flag=C32)"
-)
+DRUM = "event_drum(outputs=[C30],events=[C31],pattern=[[1]],current_step=DS10,completion_flag=C32)"
 
 
 def _row(marker: str, *cells: str, af: str) -> str:
