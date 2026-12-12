@@ -219,9 +219,7 @@ def test_circuits_reads_pins_that_tee_off_the_main_input_as_pins_from_the_rail(
         raise
     assume(len(rung.conditions) <= 32)
     assert not [f for f in check(rung) if f.code in _TEE_FINDINGS]
-    want = Circuit(
-        Branch((*conditions, *terms_of(after)), (flattened(conditions, box, after),))
-    )
+    want = Circuit(Branch((*conditions, *terms_of(after)), (flattened(conditions, box, after),)))
     assert circuits(rung) == [want]
     assert circuits(decode(encode(rung))[0]) == [want]
     (drawn,) = _drawn(want)
