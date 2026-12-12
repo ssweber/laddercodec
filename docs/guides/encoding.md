@@ -85,7 +85,7 @@ A circuit has no rows or columns. It is built from these parts:
 |---|---|
 | `Series(terms)` | terms in series, from left to right |
 | `Parallel(legs)` | two or more legs, drawn from the top down in the order given |
-| `Box(instruction, pins=(), *, enable=None)` | an `Instruction` or `"NOP"`, the term that feeds each pin it uses, and the main input's term after its pins tee off |
+| `Box(instruction, pins=(), *, enable=None)` | an `Instruction` or `"NOP"`, the term that feeds each pin it uses, and, for pins that tee off the main input wire, the main input's term after the tee |
 | `Branch(conditions=(), outputs=())` | conditions in series, then the boxes and branches that hang off their end |
 | `Circuit(branch, comment=None)` | the branch from the rail, and the rung's comment |
 
@@ -226,7 +226,7 @@ a plainer form:
 - An inner `Branch` with no conditions, or one that is the only output of its branch,
   joins the branch around it.
 - A pinned instruction comes back with the default `pin_rows` of its class.
-- A box with `enable` in a branch with no conditions comes back with the `enable`
+- A box with `enable` whose tee has no contact before it comes back with the `enable`
   term among the conditions and no `enable`. Its pins start at the rail.
 - A `NOP` that the rail feeds with no contact is not read when the rung has another
   output. `lay_out()` drops it too.

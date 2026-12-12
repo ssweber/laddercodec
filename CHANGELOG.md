@@ -8,17 +8,14 @@
 
 ### Breaking changes
 
+- `check()` reports nothing for a box whose pins tee off its main input wire, and `read_csv` lays the rung out. Both now do what a CLICK does. 0.11.0's `check()` reported `input-shares-enable` for each pin, and its `read_csv` kept the rung as written.
+- `check()` reports a box with one pin from the rail and another teed off its main input as `inputs-from-different-branches`, with CLICK's id `C000A` (0.11.0 reported `input-shares-enable` with no CLICK id).
 - `read_csv` and `read_bundle` now raise `CsvReadError` for a pin row that no box above it accepts, such as a `.reset()` row under an `out()` row. 0.11.0 dropped the pin and read the row's contacts as a row with an empty AF cell. Move the pin row under its box.
 
 ### Added
 
-- `circuits(rung)` returns the `Circuit` of each CLICK rung in a `Rung`, the reverse of `lay_out()` ([Read the circuit of a rung](https://pyrung.com/laddercodec/guides/encoding/#read-the-circuit-of-a-rung)). Its `Box` takes `enable=` for pins that tee off the box's main input wire.
+- `circuits(rung)` returns the `Circuit` of each CLICK rung in a `Rung`, the reverse of `lay_out()` ([Read the circuit of a rung](https://pyrung.com/laddercodec/guides/encoding/#read-the-circuit-of-a-rung)). `Box(..., enable=term)` describes a box whose pins tee off its main input wire.
 - `read_csv(..., as_written=True)` and `read_bundle(..., as_written=True)` return each CSV rung as one `Rung`, as the CSV draws it, without CLICK's layout and split.
-
-### Changed
-
-- `check()` accepts a box whose pins tee off its main input wire after contacts they share with it, and `read_csv` lays that rung out. This now does what a CLICK does. 0.11.0 reported `input-shares-enable` for each pin.
-- `check()` reports a box with one pin from the rail and another teed off its main input as `inputs-from-different-branches`, with CLICK's id `C000A`. 0.11.0 reported `input-shares-enable` with no CLICK id.
 
 ## 0.11.0 (2026-12-09)
 

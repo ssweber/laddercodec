@@ -842,8 +842,8 @@ gives:
   each only outside a loop.
 - An OR block of a shape that CLICK did not measure, named `OR shapes`. A rung whose
   outputs have a shape that CLICK did not measure, named `output shapes`. A pin row with
-  no contact, named `pin shapes`. It costs 1, as the rail does. Pins that tee off their
-  box's main input, also named `pin shapes`.
+  no contact, named `pin shapes`. It costs 1, as the rail does. A pin that tees off its
+  box's main input is also named `pin shapes`.
 
 ## Round-trip identity
 

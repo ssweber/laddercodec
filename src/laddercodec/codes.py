@@ -204,7 +204,7 @@ class Code(StrEnum):
     SHARED_INPUT_NET = "shared-input-net"
     """A box input whose net another input shares."""
     INPUTS_FROM_DIFFERENT_BRANCHES = "inputs-from-different-branches"
-    """A box whose pin inputs start from different places. Some start at the rail and some tee off the box's main input wire, or they tee off it at two places."""
+    """A box whose pin inputs do not all start at one place. One pin starts at the rail and another tees off the box's main input wire, or two pins tee off that wire at different points."""
     INPUT_WITHOUT_CONTACT = "input-without-contact"
     """A box input with no contact of its own."""
     INPUT_SHARES_ENABLE = "input-shares-enable"

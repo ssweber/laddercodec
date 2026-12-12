@@ -575,7 +575,7 @@ R,X1,X2,T:X3,-,...,-,"count_up(CT1,CTD1,preset=5)"
 
 Here X1 and X2 feed the count input through X3, Down through X5, and Reset
 through X6. All pins of a box start from the same place, and CLICK refuses a box
-with pins from two places (C000A). `read_csv` keeps a tee as drawn. It redraws a
+with pins from two places (C000A). `read_csv` keeps a tee, and lays it out as it lays out any branch. It redraws a
 tee with no contact before it as pins from the rail, as CLICK's syntax check does.
 
 A pin row belongs to the box above it. Only rows that the box takes in can come
