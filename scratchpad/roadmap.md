@@ -40,7 +40,7 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 **0.12.0 is out.** It was released on 2026-12-12. CHANGELOG entries are stated against it. It adds
 `circuits()` and `read_csv(as_written=True)`, reads and checks pins that tee off their box's main input, and
-refuses every part of a cell that it would drop. pyrung's branch `bob/lc-reader` reads every rung through `circuits()`, and merges once 0.12.0 is on PyPI.
+refuses every part of a cell that it would drop. pyrung's branch `bob/lc-reader` reads every rung through `circuits()`. It merges on a pin to a laddercodec commit, and moves to `laddercodec>=0.12.0` once 0.12.0 is on PyPI.
 
 **First after 0.12.0: a CSV location on `LayoutError`.** Sam approved the public field on 2026-12-12 and
 deferred it to after this release. pyrung quotes the message of a `LayoutError` from `circuits()` and can't
