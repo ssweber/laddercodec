@@ -35,6 +35,7 @@ from ..operands.checks import (
     check_out_target,
     choice_operand,
     is_choice,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import INT16_MAX, Kind
 from ..operands.message import Op, operand, says
@@ -327,7 +328,8 @@ class OutVariant(Instruction, AllowsRefusals):
         if kind == "toggle" and len(parts) > 1:
             raise CsvReadError(
                 f"Could not read {token!r}. toggle takes only the coil's address, such as "
-                "toggle(C1) or toggle(immediate(Y001))."
+                "toggle(C1) or toggle(immediate(Y001)).",
+                code=Code.INVALID_TOKEN,
             )
         kwargs: dict[str, str] = {}
         for seg in parts[1:]:
@@ -346,21 +348,18 @@ class OutVariant(Instruction, AllowsRefusals):
             return cls(kind="toggle", operand=arg)
 
         required = {"on_acc", "on_preset", "unit"}
-        allowed = set(required)
         if kind in _TWO_PHASE:
             required |= {"off_acc", "off_preset"}
-            allowed = set(required)
+            allowed = ("on_acc", "on_preset", "off_acc", "off_preset", "unit")
         else:
-            allowed.add("maintained")
+            allowed = ("on_acc", "on_preset", "unit", "maintained")
+        refuse_unknown_keywords(kind, kwargs, allowed)
         if kind == "debounce":
             # A debounce may leave out one phase; the constructor checks what is given.
             required = {"unit"}
         missing = required - set(kwargs)
         if missing:
             raise CsvReadError(f"{kind} missing keyword argument(s) {sorted(missing)}: {token!r}")
-        unknown = set(kwargs) - allowed
-        if unknown:
-            raise CsvReadError(f"{kind} does not support keyword argument(s): {sorted(unknown)}")
         maintained = check_csv_flag(kwargs, "maintained", "OutVariant.maintained")
 
         return cls(

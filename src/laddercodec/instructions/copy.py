@@ -76,6 +76,7 @@ from ..operands.checks import (
     constant_shape,
     is_choice,
     pointer_refusal,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import (
     REAL_DIGITS,
@@ -1554,7 +1555,14 @@ def _parse_convert_kwarg(raw: str) -> tuple[CopyConvert, dict[str, str]]:
                 raise CsvReadError(f"to_{fmt} options must be keyword arguments: {raw!r}")
             k, v = part.split("=", 1)
             k = k.strip()
-            if fmt == "binary" and k != "termination_code":
+            if k in text_opts:
+                raise CsvReadError(
+                    f"to_{fmt}(...) has {k}= more than once. Keep one, such as {k}={text_opts[k]}.",
+                    code=Code.INVALID_TOKEN,
+                )
+            if fmt == "text":
+                refuse_unknown_keywords("to_text", (k,), _CONVERT_OPTIONS)
+            elif k != "termination_code":
                 raise make_refusal(
                     FieldError,
                     "to_binary",
@@ -3252,24 +3260,24 @@ def _from_tags(
 
 
 #: The keywords that each Copy-family CSV call accepts besides its operands.
-_CSV_KWARGS: dict[str, frozenset[str]] = {
-    "copy": frozenset({"convert", "oneshot", "termination_code"}),
-    "blockcopy": frozenset({"convert", "oneshot", "termination_code"}),
-    "fill": frozenset({"oneshot"}),
-    "pack_bits": frozenset({"oneshot"}),
-    "pack_words": frozenset({"oneshot"}),
-    "pack_text": frozenset({"oneshot", "allow_whitespace"}),
-    "unpack_to_bits": frozenset({"oneshot"}),
-    "unpack_to_words": frozenset({"oneshot"}),
+_CSV_KWARGS: dict[str, tuple[str, ...]] = {
+    "copy": ("convert", "termination_code", "oneshot"),
+    "blockcopy": ("convert", "termination_code", "oneshot"),
+    "fill": ("oneshot",),
+    "pack_bits": ("oneshot",),
+    "pack_words": ("oneshot",),
+    "pack_text": ("allow_whitespace", "oneshot"),
+    "unpack_to_bits": ("oneshot",),
+    "unpack_to_words": ("oneshot",),
 }
+
+#: The options of ``to_text(...)`` in a ``convert=`` keyword.
+_CONVERT_OPTIONS = ("suppress_zero", "exponential", "termination_code")
 
 
 def _refuse_unknown_kwargs(name: str, kwargs: Mapping[str, str]) -> None:
-    """Raise ``CsvReadError`` for a keyword that the CSV call ``name`` does not accept. A
-    misspelt keyword (``terminaton_code=``) is then reported, not silently ignored."""
-    unknown = set(kwargs) - _CSV_KWARGS[name]
-    if unknown:
-        raise CsvReadError(f"{name} does not support keyword argument(s): {sorted(unknown)}")
+    """Raise ``CsvReadError`` for a keyword that the CSV call ``name`` does not accept."""
+    refuse_unknown_keywords(name, kwargs, _CSV_KWARGS[name])
 
 
 def _convert_shown(convert: str | None, text_opts: Mapping[str, str], raw: str) -> str:

@@ -31,7 +31,13 @@ from ..model import (
     normalize_address,
 )
 from ..operands.address import require_text
-from ..operands.checks import Constants, Refusals, check_csv_flag, check_operand
+from ..operands.checks import (
+    Constants,
+    Refusals,
+    check_csv_flag,
+    check_operand,
+    refuse_unknown_keywords,
+)
 from ..operands.constants import INT32_MAX, Kind
 from ..operands.message import Op, from_parts, make_refusal, parts_of, says
 from ..operands.unchecked import AllowsRefusals
@@ -207,9 +213,7 @@ class ForLoop(Instruction, AllowsRefusals):
 
         if len(args) != 1:
             raise CsvReadError(_FOR_FORM.format(token=token))
-        unknown = set(kwargs) - {"oneshot"}
-        if unknown:
-            raise CsvReadError(f"for does not support keyword argument(s): {sorted(unknown)}")
+        refuse_unknown_keywords("for", kwargs, ("oneshot",))
 
         return cls(count=args[0], oneshot=check_csv_flag(kwargs, "oneshot", "ForLoop.oneshot"))
 
@@ -403,7 +407,7 @@ def _check_empty_call(token: str, name: str, label: str) -> None:
     text = token.strip()
     head = f"{name}("
     if not (text.startswith(head) and text.endswith(")") and not text[len(head) : -1].strip()):
-        raise CsvReadError(_empty_call_form(name, label)(text))
+        raise CsvReadError(_empty_call_form(name, label)(text), code=Code.INVALID_TOKEN)
 
 
 SPEC = AfInstructionFamilySpec(

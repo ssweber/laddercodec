@@ -1055,7 +1055,7 @@ def test_txt_into_df_takes_no_converter(
 def test_a_keyword_the_call_does_not_take_is_refused(tmp_path: Path, token: str) -> None:
     """read_csv raises for a keyword that the call does not take, such as a misspelt one,
     instead of dropping it and its value."""
-    with pytest.raises(CsvReadError, match="does not support keyword argument"):
+    with pytest.raises(CsvReadError, match=r"\(\.\.\.\) does not accept "):
         _read_af(tmp_path, token)
 
 

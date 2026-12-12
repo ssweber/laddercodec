@@ -1,7 +1,7 @@
 """Tests that ``to_csv()`` writes an option that the instruction refuses.
 
-A Copy to text and an event drum hold an option that their source or kind does not offer,
-when ``read_csv(..., unchecked=True)`` reads one. ``to_csv()`` writes that option, so that
+A Copy to text, an event drum and a time drum hold an option that their source or kind
+does not offer, when ``read_csv(..., unchecked=True)`` reads one. ``to_csv()`` writes that option, so that
 a checked read of the text refuses it as the first read did.
 """
 
@@ -21,6 +21,10 @@ from laddercodec.operands.unchecked import refusals
 _DRUM = (
     "event_drum(outputs=[C1,C2],events=[C3,C4],pattern=[[1,0],[0,1]],"
     "current_step=DS1,completion_flag=C5{extra})"
+)
+_TIME_DRUM = (
+    "time_drum(outputs=[C1,C2],presets=[10,20],unit=Tms,pattern=[[1,0],[0,1]],"
+    "current_step=DS1,accumulator=TD1,completion_flag=C5{extra})"
 )
 
 
@@ -88,10 +92,25 @@ def _read_unchecked(path: Path):
             _DRUM.format(extra=",unit=Ts,accumulator=TD1"),
             id="unit-and-accumulator-on-an-event-drum",
         ),
+        pytest.param(
+            _DRUM.format(extra=",presets=[1,2]"),
+            _DRUM.format(extra=",presets=[1,2]"),
+            id="presets-on-an-event-drum",
+        ),
+        pytest.param(
+            _DRUM.format(extra=",unit=Ts,presets=[1,2]"),
+            _DRUM.format(extra=",presets=[1,2],unit=Ts"),
+            id="presets-and-unit-on-an-event-drum",
+        ),
+        pytest.param(
+            _TIME_DRUM.format(extra=",events=[X1,C3]"),
+            _TIME_DRUM.format(extra=",events=[X001,C3]"),
+            id="events-on-a-time-drum",
+        ),
     ],
 )
 def test_to_csv_writes_a_refused_option(tmp_path: Path, token: str, written: str) -> None:
-    pins = [".reset()"] if token.startswith("event_drum") else []
+    pins = [".reset()"] if "drum(" in token else []
     [rung] = _read_unchecked(_write(tmp_path / "in.csv", token, *pins))
     held = rung.instructions[0]
     kept = [(error.field, error.code) for error in refusals(held)]
@@ -130,6 +149,16 @@ def test_to_csv_writes_a_refused_option(tmp_path: Path, token: str, written: str
             _DRUM.format(extra=",unit="),
             _DRUM.format(extra=""),
             id="blank-unit-on-an-event-drum",
+        ),
+        pytest.param(
+            _DRUM.format(extra=",presets="),
+            _DRUM.format(extra=""),
+            id="blank-presets-on-an-event-drum",
+        ),
+        pytest.param(
+            _TIME_DRUM.format(extra=",events=[]"),
+            _TIME_DRUM.format(extra=""),
+            id="empty-events-on-a-time-drum",
         ),
     ],
 )

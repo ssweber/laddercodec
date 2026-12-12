@@ -40,6 +40,7 @@ from ..operands.checks import (
     check_csv_flag,
     check_kept_text,
     choice_operand,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import HEX16_MAX, SEARCH_TABLE_BANKS, Kind
 from ..operands.errors import FieldError
@@ -428,13 +429,15 @@ def parse_af_call(call: AfCall) -> Search:
     if len(call.args) != 1:
         raise CsvReadError(f"search expects 1 positional arg (expression), got {len(call.args)}")
 
+    refuse_unknown_keywords(call.name, call.kwargs, ("result", "found", "continuous", "oneshot"))
     expr = call.args[0]
     # A blank expression leaves the table, the operator and the value blank. The Search
     # refuses each of them as missing.
     parts = ("", "", "", "")
     if expr.strip():
-        # DOTALL: a text value may hold a line break.
-        m = re.fullmatch(r"(.+?)\.\.(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+)", expr, re.DOTALL)
+        # DOTALL: a text value may hold a line break. The value may be blank, so that
+        # 'DS1..DS10 >=' reads as >= with a blank value, which the Search refuses as missing.
+        m = re.fullmatch(r"(.+?)\.\.(.+?)\s*(==|!=|>=|<=|>|<)\s*(.*)", expr, re.DOTALL)
         if not m:
             raise CsvReadError(
                 f"Could not read the search expression {expr!r}. Write the table, an operator "

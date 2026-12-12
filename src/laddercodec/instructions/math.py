@@ -47,6 +47,7 @@ from ..operands.checks import (
     check_writable_sd,
     choice_operand,
     is_choice,
+    refuse_unknown_keywords,
 )
 from ..operands.constants import INT16_MAX, INT16_MIN
 from ..operands.message import make_refusal, says, wrong_type
@@ -466,6 +467,7 @@ def parse_af_call(call: AfCall) -> Math:
             f"math expects 2 positional args (expression, dest), got {len(call.args)}"
         )
 
+    refuse_unknown_keywords(call.name, call.kwargs, ("mode", "oneshot"))
     expression, dest = call.args
     mode_arg = call.kwargs.get("mode", "decimal")
     if mode_arg not in ("decimal", "hex", ""):

@@ -674,6 +674,20 @@ All tokens are compact canonical function-style strings:
 - no extra whitespace
 - dot pins as `.name(...)`
 
+`read_csv` reads every keyword in a cell, or refuses the cell. It raises `CsvReadError`
+with the code `invalid-token` in these cases:
+
+- a keyword that the call does not accept, such as `foo=` or `unit=` in `count_up(...)`
+- a keyword written twice, such as `oneshot=1,oneshot=0`
+- an option that `to_text(...)` does not accept
+- an argument in a pin row other than the step of `.jump(DS1)`, such as `.reset(C1)`
+- a positional argument in a drum call, such as `X1` in `event_drum(X1,...)`
+
+A drum call accepts the keywords of all three drum kinds. A list that the drum's kind
+does not use, such as `presets=` on an event drum, raises `FieldError` with the code
+`option-not-offered`. `read_csv(..., unchecked=True)` keeps that list in the drum, and
+`write_csv` writes it.
+
 String rendering:
 
 - A text constant, such as a Copy source or a compare side, is written as typed:

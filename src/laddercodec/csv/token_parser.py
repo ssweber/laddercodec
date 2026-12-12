@@ -6,6 +6,7 @@ import re
 from collections.abc import Callable
 from typing import Literal, cast
 
+from ..codes import Code
 from ..errors import CsvReadError
 from ..instructions.comparison import split_comparison
 from ..model import OPERAND_RE
@@ -390,11 +391,13 @@ def parse_af_token(token: str) -> AfNode:
         return AfCall(name=text, args=tuple(), known=False, raw=text)
 
     name = m.group(1)
+    known = name in KNOWN_AF_NAMES
     args_src = m.group(2).strip()
     segments = _split_top_level_csv_like(args_src, name)
 
     positional: list[str] = []
     kwargs: dict[str, str] = {}
+    written: dict[str, str] = {}  # each keyword's value as written, for a refusal
     in_kwargs = False
     for seg in segments:
         # The arguments of a raw(...) token are field specs such as ``rows=3`` and ``60a5=1``.
@@ -403,8 +406,16 @@ def parse_af_token(token: str) -> AfNode:
         if eq_idx >= 0:
             in_kwargs = True
             key = seg[:eq_idx].strip()
-            val = _decode_af_string_literal(seg[eq_idx + 1 :].strip())
-            kwargs[key] = val
+            if key in written and known:
+                # The node holds one value per keyword, so a second one would replace the first.
+                # A call with an unknown name is refused later for its name.
+                raise CsvReadError(
+                    f"{name}(...) has {key}= more than once. Keep one, such as "
+                    f"{key}={written[key]}.",
+                    code=Code.INVALID_TOKEN,
+                )
+            written[key] = seg[eq_idx + 1 :].strip()
+            kwargs[key] = _decode_af_string_literal(written[key])
         else:
             if in_kwargs:
                 raise CsvReadError(f"Positional arg after keyword arg in AF token: {token!r}")
@@ -413,7 +424,7 @@ def parse_af_token(token: str) -> AfNode:
     return AfCall(
         name=name,
         args=tuple(positional),
-        known=name in KNOWN_AF_NAMES,
+        known=known,
         kwargs=kwargs,
         raw=text,
     )

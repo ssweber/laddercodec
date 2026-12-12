@@ -190,6 +190,12 @@ class CsvReadError(LaddercodecError):
       ``from_csv_token()`` of ``Email``, ``Home``, ``PositionMove`` and ``VelocityMove``
       raises it with this code for a ``raw(...)`` token whose ``rows=`` and ``sub=`` state a
       height other than the box's.
+    - ``read_csv``, ``read_bundle`` and each ``from_csv_token()`` raise it for an AF token
+      with a keyword that its call does not accept, such as ``count_up(...,unit=Tms)``, or
+      with a keyword written twice.  They also raise it for a drum call with a positional
+      argument, such as ``event_drum(X1,...)``.  ``read_csv`` and ``read_bundle`` also raise
+      it for a pin row with an argument that no box reads, such as ``.reset(C1)``.  Its
+      ``code`` is then ``invalid-token``.
     - ``read_csv`` and ``read_bundle`` raise it for a rung that needs more than the 32 rows
       of a CLICK rung, in strict and in relaxed mode.  Its ``code`` is then
       ``layout-too-tall``, its ``click_id`` is ``None``, and its location is the rung's

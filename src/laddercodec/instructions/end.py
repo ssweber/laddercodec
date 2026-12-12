@@ -9,6 +9,7 @@ import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
+from ..codes import Code
 from ..errors import CsvReadError
 from ..model import Instruction
 from ..operands.unchecked import AllowsRefusals
@@ -44,7 +45,7 @@ class End(Instruction, AllowsRefusals):
         """Build the End that *token* names. :func:`parse_af_call` calls this."""
         token = token.strip()
         if not re.fullmatch(r"end\(\s*\)", token):
-            raise CsvReadError(_END_FORM.format(token))
+            raise CsvReadError(_END_FORM.format(token), code=Code.INVALID_TOKEN)
         return cls()
 
     def to_csv(self) -> str:

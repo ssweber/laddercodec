@@ -41,7 +41,15 @@ from ..operands.address import (
     parse_address,
 )
 from ..operands.banks import BIT_BANKS, XY_BANKS
-from ..operands.checks import Constants, Refusals, check_operand, choice_operand, is_choice
+from ..operands.checks import (
+    Constants,
+    Refusals,
+    check_operand,
+    choice_operand,
+    is_choice,
+    refuse_arguments,
+    refuse_unknown_keywords,
+)
 from ..operands.constants import INT16_MAX, Kind
 from ..operands.message import Op, Rule, from_parts, operand, parts_of, says, shown
 from ..operands.unchecked import AllowsRefusals
@@ -821,13 +829,15 @@ class Drum(PinnedInstruction, AllowsRefusals):
         )
         if self.kind == "event_drum":
             events_str = listed("events", ",".join(self.events))
-            # An event drum has no unit or accumulator. Write one that was read, so that the
-            # cell reads back with the same refusal.
+            # An event drum has no presets, unit or accumulator. Write one that was read, so
+            # that the cell reads back with the same refusal.
             extra = "".join(
                 f",{name}={value}"
                 for name, value in (("unit", self.unit), ("accumulator", self.accumulator))
                 if isinstance(value, str) and value
             )
+            if self.presets:  # neither () nor a blank ""
+                extra = f",presets=[{','.join(self.presets)}]{extra}"
             return (
                 f"event_drum(outputs={outputs_str},"
                 f"events={events_str},"
@@ -847,6 +857,8 @@ class Drum(PinnedInstruction, AllowsRefusals):
                 f"completion_flag={self.completion_flag})"
             )
         presets_str = listed("presets", ",".join(self.presets))
+        # A time drum has no events. Write a list that was read, as above.
+        events = f",events=[{','.join(self.events)}]" if self.events else ""
         return (
             f"time_drum(outputs={outputs_str},"
             f"presets={presets_str},"
@@ -854,7 +866,7 @@ class Drum(PinnedInstruction, AllowsRefusals):
             f"pattern={pattern_str},"
             f"current_step={self.current_step},"
             f"accumulator={self.accumulator},"
-            f"completion_flag={self.completion_flag})"
+            f"completion_flag={self.completion_flag}{events})"
         )
 
     def cell_params(self) -> dict:
@@ -1139,6 +1151,19 @@ def from_tags(
 # ---------------------------------------------------------------------------
 
 
+#: The keywords of a drum's CSV call.  The pins set the jog and the jump.
+_CSV_KEYWORDS = (
+    "outputs",
+    "presets",
+    "events",
+    "unit",
+    "pattern",
+    "current_step",
+    "accumulator",
+    "completion_flag",
+)
+
+
 def _list_arg(call: AfCall, key: str, parse: Callable[[str], _L]) -> _L:
     """Return the list in keyword *key* of *call*, read with *parse*.
 
@@ -1153,7 +1178,13 @@ def parse_af_call(call: AfCall) -> Drum:
 
     Raise ``CsvReadError`` if the call lacks a keyword it needs, such as ``unit`` or a
     time & event drum's ``accumulator``.  A value that the Drum refuses raises the Drum's
-    ``FieldError``.  The Drum refuses a blank value, such as ``unit=``, as missing."""
+    ``FieldError``.  The Drum refuses a blank value, such as ``unit=``, as missing.
+
+    Every kind reads each keyword of a drum call.  The Drum refuses a list that the kind
+    does not use, such as ``presets=`` on an event drum, and an unchecked read keeps it.
+    Any other keyword, and any positional argument, raises ``CsvReadError``."""
+    refuse_arguments(call.name, call.args)
+    refuse_unknown_keywords(call.name, call.kwargs, _CSV_KEYWORDS)
     outputs = _list_arg(call, "outputs", _parse_simple_list)
     # A cell that is not 0 or 1 stays text, which the Drum refuses.
     pattern = cast("tuple[tuple[int, ...], ...]", _list_arg(call, "pattern", _parse_pattern))
@@ -1164,6 +1195,8 @@ def parse_af_call(call: AfCall) -> Drum:
         return Drum(
             kind="event_drum",
             outputs=outputs,
+            # The Drum refuses presets on an event drum.
+            presets=_list_arg(call, "presets", _parse_simple_list),
             events=_list_arg(call, "events", _parse_simple_list),
             pattern=pattern,
             current_step=current_step,
@@ -1205,6 +1238,8 @@ def parse_af_call(call: AfCall) -> Drum:
         kind="time_drum",
         outputs=outputs,
         presets=_list_arg(call, "presets", _parse_simple_list),
+        # The Drum refuses events on a time drum.
+        events=_list_arg(call, "events", _parse_simple_list),
         pattern=pattern,
         current_step=current_step,
         completion_flag=completion_flag,

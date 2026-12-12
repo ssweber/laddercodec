@@ -2391,7 +2391,7 @@ def _call_keywords(call: str, inner: str) -> dict[str, str]:
         key, value = (seg[:eq].strip(), seg[eq + 1 :].strip()) if eq >= 0 else ("", seg)
         refused = _argument_refusal(call, seg, key, value, kwargs)
         if refused is not None:
-            raise CsvReadError(refused)
+            raise CsvReadError(refused, code=Code.INVALID_TOKEN)
         kwargs[key] = value
     return kwargs
 
