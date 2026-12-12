@@ -164,7 +164,7 @@ class _Painter:
         return row + 1
 
     def place_pin(self, circuit: PinCircuit, start: int, row: int) -> int:
-        """Place a pin's circuit from net ``start`` on ``row``; return its height."""
+        """Place a pin's circuit from net ``start`` on ``row``, and return its height."""
         net, height = self.place_series(circuit.series, start, None, row)
         self.sinks.append(_Sink(net, row))
         self.nets[net].touch(row)

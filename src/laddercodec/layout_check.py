@@ -719,8 +719,8 @@ def _layout_findings(
             what = "a box above this one hangs off its main input's circuit"
         elif rule.code is Code.INPUTS_FROM_DIFFERENT_BRANCHES:
             what = (
-                "the pins of this box start from different places: some from the rail and "
-                "some teed off the box's main input, or teed off it at two places"
+                "the pins of this box start from different places, such as one from the "
+                "rail and one teed off the box's main input"
             )
         else:
             what = "a pin of this box shares its net with another box's input"
