@@ -86,6 +86,8 @@ class Finding:
           ``NOP``, with a main input above the pin, or with the pinned box's own main input
           (C000A, as for another box's main input below the pin, on a net that is not the
           pinned box's main input net).
+        - ``"inputs-from-different-branches"`` on any box but a counter with one pin from
+          the rail and one teed off its main input (C000A, as for that counter).
         - ``"no-rail"`` or ``"feeds-no-box"`` on a loop of contacts, and ``"no-coil"`` when
           all of its paths end in such a loop.
 

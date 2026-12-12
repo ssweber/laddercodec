@@ -563,8 +563,20 @@ circuit, they are the terms in the `Box`'s `pins`. The tokens are:
 - `.jump(step)`
 - `.jog()`
 
-Pin rows are independent left-rail paths, not AND-chained through the parent
-output row conditions.
+A pin row starts at the left rail, so the main input's contacts do not feed it. A
+pin row may instead tee off its box's main input wire, after contacts that the two
+share:
+
+```csv
+R,X1,X2,T:X3,-,...,-,"count_up(CT1,CTD1,preset=5)"
+,,,T:X5,-,...,-,.down()
+,,,X6,-,...,-,.reset()
+```
+
+Here X1 and X2 feed the count input through X3, Down through X5, and Reset
+through X6. All pins of a box start from the same place, and CLICK refuses a box
+with pins from two places (C000A). `read_csv` keeps a tee as drawn. It redraws a
+tee with no contact before it as pins from the rail, as CLICK's syntax check does.
 
 A pin row belongs to the box above it. Only rows that the box takes in can come
 between them: blank-AF rows, the box's other pin rows, and the `NOP` row of

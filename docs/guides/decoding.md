@@ -465,6 +465,7 @@ shape with that CLICK id. [Error codes](codes.md) lists every code.
 | `unwired-input` | a timer's or counter's reset whose row holds nothing (no contact, no wire, no vertical into it), at its AF cell | `C0202` |
 | `output-above-box-inputs` | a box above a box with a used pin row (a `.reset()` row and the like), off the pinned box's main input's net or off a net that the main input's circuit runs through, such as the net between `X001` and `X003` when the two feed a timer in series, once per group of boxes that share nets | `C000A` |
 | `shared-input-net` | another box's main input below a pin, on the pin's net, where that net is the pin's own (not its box's main input's net), once per group of boxes that share nets | `C000A` |
+| `inputs-from-different-branches` | a box with one pin from the rail and another that tees off the box's main input wire, or pins that tee off it at two places, at the box's AF cell | `C000A` |
 | `input-without-contact` | a timer's or drum's reset whose contacts are all on the main input's circuit | `C0205` (timer), `C0212` (drum) |
 | `undecoded-rung` | an undecoded marker, at its AF cell ([Rungs that don't decode](#rungs-that-dont-decode)); CLICK never sees one | none |
 | `layout-too-tall` | a rung that needs more than 32 rows, with every row that a box spans counted; CLICK can't hold one | none |
@@ -480,6 +481,21 @@ their pins' contacts. CLICK does the same on the two shapes captured: a bridge
 with an output above a retentive timer on its net, and a timer's reset on an
 output's net. Whether CLICK does so on other shapes is not captured. One example
 is a reset teed off its box's main input, with another box below on that net.
+
+A pin may tee off its box's main input wire after contacts that it shares with the main
+input, as in this counter:
+
+```
+R,X1,X2,T:X3,-,...,-,"count_up(CT1,CTD1,preset=5)"
+,,,T:X5,-,...,-,.down()
+,,,X6,-,...,-,.reset()
+```
+
+`check()` reports nothing for it, because CLICK keeps and runs it. All pins of a box
+must start from the same place, either all at the rail or all at one tee. A box with
+pins from two places gets `inputs-from-different-branches`. That finding has
+`captured=True` only on a counter with one pin from the rail and one teed off its main
+input.
 
 C000A has `captured=False` in these cases:
 
@@ -521,7 +537,8 @@ These shapes are also reported with `captured=False`:
 
 - an unpowered box
 - a pin circuit that shares contacts with a main input (`input-shares-enable`) or
-  another pin (`inputs-share-contacts`) but has some of its own
+  another pin (`inputs-share-contacts`) but has some of its own, other than a pin that
+  tees off its box's main input
 - a pin circuit that is not series-parallel
 
 Those codes are provisional. They may be renamed or dropped once CLICK's response
@@ -825,7 +842,8 @@ gives:
   each only outside a loop.
 - An OR block of a shape that CLICK did not measure, named `OR shapes`. A rung whose
   outputs have a shape that CLICK did not measure, named `output shapes`. A pin row with
-  no contact, named `pin shapes`. It costs 1, as the rail does.
+  no contact, named `pin shapes`. It costs 1, as the rail does. Pins that tee off their
+  box's main input, also named `pin shapes`.
 
 ## Round-trip identity
 

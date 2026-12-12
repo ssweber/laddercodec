@@ -100,6 +100,13 @@ then each pin in its fixed order.
     redrawn to `(1, 2, 3)`. A non-retentive on_delay stays at `pin_rows=(1,)` with legs
     below it.
 13. `pin_rows` is each slot's row minus the token row; the box ends on its last slot's row.
+14. A pin starts at the rail, or it tees off its box's main input wire after contacts that
+    the two share. CLICK keeps and runs the tee. The pins of one box all start at the rail or
+    all tee off one net. That net is the end of the conditions of the box's branch, and
+    `circuits()` reads the main input's contacts after it as `Box.enable`. The layout draws
+    the tee in the net's column, with the first contact after it on that column, as it draws
+    any branch (rule 2). A tee off a bare wire, with no contact before it, is pins from the
+    rail. CLICK's check redraws `R,-,T` over `,,-` that way.
 
 ## Rungs with no layout
 
@@ -111,6 +118,7 @@ as drawn. These are the shapes:
 - a contact that a wire shorts (C0002)
 - a box above a box with a used pin on its main input's circuit, or another box's input on a
   pin's net (C000A)
+- a box whose pins start from different places (C000A)
 - a pin with no contact of its own (C0205, C0212)
 
 CLICK pastes and saves these rungs and refuses them only at its check. A rung of wires alone,
@@ -130,7 +138,8 @@ Three more shapes are kept as drawn, with no capture of CLICK's check on them:
   its own as well. Each pin's circuit is drawn on rows of its own, so a layout would draw the
   contact once per input. `check()` reports the later pin. The finding is
   `input-without-contact` when all its contacts are the other pin's (a pin with no contact of
-  its own). Otherwise it is `inputs-share-contacts` or `input-shares-enable`.
+  its own). Otherwise it is `inputs-share-contacts` or `input-shares-enable`. A pin that
+  tees off its box's main input (rule 14) is not one of these shapes.
 - A rung that would split (rule 9) and holds a `NOP` behind a contact, or whose outputs are
   all `NOP`s. CLICK's splits are known only for rungs of coils or Copy boxes, and for rungs
   whose `NOP` the rail feeds with no contact (rule 8).
@@ -144,7 +153,7 @@ wires alone. CLICK wires it through AF, so that it decodes as wires into a `NOP`
 `check()` reports the rungs CLICK's syntax check refuses by these rules. A shape no capture
 shows is reported with `captured=False`.
 
-14. `check()` reports these contact shapes:
+15. `check()` reports these contact shapes:
     - A contact whose input no line connects to the rail is C0202 at that contact, the
       first of each such group.
     - A path from the rail that reaches no box is C0202 at its last contact, and C0003
@@ -155,17 +164,17 @@ shows is reported with `captured=False`.
       alone, or on a net that a coil shares, does not count.
     - A contact whose two sides a wire joins (a contact in parallel with a wire-only
       leg) is C0002.
-15. A pin whose row holds nothing (no contact, no wire, no vertical into it) is C0202 at
+16. A pin whose row holds nothing (no contact, no wire, no vertical into it) is C0202 at
     its AF cell, with the row counted from 1. The captured pins are a timer's and a
     counter's reset in a rung whose rail reaches a box. A pin whose row holds a contact
     or a wire that no rail or contact reaches is also C0202 at its AF cell. That case is
     not captured.
-16. A circuit into the main inputs that is not series-parallel is C0001, the rung's last
+17. A circuit into the main inputs that is not series-parallel is C0001, the rung's last
     finding. `check()` reports no C000A for the rung, and no finding about a pin's
     contacts. The rung captured has an output above a retentive timer on its net, whose
     reset has no contact of its own. For it, `check()` also drops C0212, C000A on a pin's
     net and the findings with no code.
-17. Two boxes are paired on a net that the rail reaches through a contact, not on the rail
+18. Two boxes are paired on a net that the rail reaches through a contact, not on the rail
     itself, when one has a used pin (a retentive timer, a counter, a shift, a drum) and one
     of these holds:
     - the other box's main input is above the pinned box, on the pinned box's main
@@ -181,13 +190,18 @@ shows is reported with `captured=False`.
     a pin on a net of the pin's own. These are not captured: a `NOP` as the other box, a
     pinned box above, a pin's net shared with a pin or with a main input above the pin, and
     a box below on a reset teed off the main input.
-18. The boxes of a C000A group get no finding about their pins' contacts. The rung captured
-    has a timer's reset on an output's net, a C0205 shape by rule 19. `check()` drops every
+19. The boxes of a C000A group get no finding about their pins' contacts. The rung captured
+    has a timer's reset on an output's net, a C0205 shape by rule 20. `check()` drops every
     other pin finding of the group too, including C0212 and the findings with no code.
-19. A timer's or drum's reset whose contacts are all on a main input's circuit (a reset
+20. A timer's or drum's reset whose contacts are all on a main input's circuit (a reset
     teed off the main input) is C0205 for a timer and C0212 for a drum. A box's own inputs
     on one net pair it with no box. A box below the pinned box on its main input's net is
     paired only through such a reset.
+21. A box whose pins start from different places (rule 14) is `inputs-from-different-branches`,
+    C000A at the box's AF cell. Only pins with a contact of their own count. The captured
+    shape is a counter with one pin from the rail and one teed off its main input. Other
+    mixes, such as pins teed off two nets, are not captured. A box in a group of rule 18 gets
+    no second C000A finding.
 
 ## Building from a circuit
 
@@ -201,7 +215,9 @@ straight from it, and `trees()` and `render()` draw it as they draw a grid's net
   gives each that number as its row. The tree orders OR legs and output items by row, so
   they keep the order the caller wrote. The builder doesn't factor or sort anything.
 - **Boxes.** A box takes a slot for each of its rows. A pinned box marks the slots of the
-  pins it uses, and each pin term starts on the rail. A used pin with no term gets a net
+  pins it uses, and each pin term starts on the rail. A box with `enable` puts the tee at
+  the net where its branch's conditions end. Its pin terms start on that net, and its
+  `enable` term runs from that net to the main input. A used pin with no term gets a net
   that nothing reaches, so it is drawn blank and `check()` reports it (C0202).
 - **Wire legs.** For each `Series(())` leg of a `Parallel`, the builder adds an edge whose
   contact is the marker `WIRE_LEG`. `render()` draws that edge as `-` on a row of its own.
@@ -231,6 +247,9 @@ into public parts:
   becomes the `Branch`'s conditions.
 - The reader puts the circuit of each pin input in the box's `pins`, under the pin's
   name. A pin fed by one term gets that term, and a pin fed by more gets a `Series`.
+- When the pins tee off the main input, the reader splits the branch's conditions at the
+  tee. The terms after the tee become the box's `enable`, or `Series(())` when there are
+  none.
 - The reader resets the box's instruction to the default `pin_rows` of its class,
   because `lay_out()` sets the rows again.
 
@@ -267,15 +286,15 @@ For the next capture round:
 
 - An output above a pinned box on one net reached through a branch (`C1,T:C2 -> out(Y1)`
   above a retentive on_delay on C1's net, Reset C3). This is the shape of C000A with the
-  output behind a contact of its own. The box inputs share no net, so rule 17 does not
+  output behind a contact of its own. The box inputs share no net, so rule 18 does not
   report it, and `read_csv` lays it out.
 - A box on the net of a reset with no contact of its own (a drum's Reset teed off its main
-  input, `copy(...)` below on that net). `check()` reports C000A alone, by rules 17 and 18,
+  input, `copy(...)` below on that net). `check()` reports C000A alone, by rules 18 and 19,
   with `captured=False`. CLICK may accept the rung, or report C0212 or C0205 as well.
 - A bridge whose timer reset tees off its own main input. Does CLICK report C0205 with
-  C0001 (rule 16)?
+  C0001 (rule 17)?
 - A pin other than a timer's or counter's reset with nothing wired to it (a shift's clock,
-  a drum's jog, a counter's down). `check()` reports C0202 by rule 15, not captured. A pin
+  a drum's jog, a counter's down). `check()` reports C0202 by rule 16, not captured. A pin
   row that holds a wire no rail or contact reaches is not captured either.
 - A rung with two groups of boxes that share nets. Does CLICK print C000A once, or once per
   group?
@@ -283,6 +302,12 @@ For the next capture round:
   (`C1 -> out(Y1)`, an unwired `NOP` row, `C2 -> out(Y2)`). `read_csv` drops the `NOP`, then
   splits the rung in two. No capture shows CLICK's check doing both on one rung.
 - A contact that two pins share. What code does CLICK give it, if it refuses it?
+- Pins of one box that start from different places, other than a counter's pins from the
+  rail and from a tee (rule 21). Examples are pins teed off two nets, and a drum or a shift
+  with pins from both places. `check()` reports C000A with `captured=False`.
+- A pin that tees off another pin's wire, or off a net inside an OR block of the main
+  input. `check()` reports `input-shares-enable` or `inputs-share-contacts` with
+  `captured=False`, and `read_csv` keeps the rung as drawn.
 - A `NOP` reached only by contacts that also reach a coil. `check()` reports nothing, as
   for a `NOP` on a coil's net. These were probed and not captured:
   - C1 splits with a wire to the `NOP` and C2 to a coil

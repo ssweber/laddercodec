@@ -121,7 +121,8 @@ class Box:
     term (``enable``) and each pin's term then start at that net.  That net is the end of
     the conditions of the :class:`Branch` that holds the box.  ``Series(())`` as ``enable``
     is a wire, for a main input with no contact after the tee.  A box with ``enable``
-    needs at least one pin term, and it should be the only output of its branch.
+    needs at least one pin term.  In a branch with no conditions the tee is at the rail,
+    and ``lay_out()`` draws the pins from the rail.
     """
 
     instruction: Instruction | Literal["NOP"]
@@ -300,6 +301,8 @@ def circuits(rung: Rung) -> list[Circuit]:
       only output.
     - A pinned box's instruction comes back with the default ``pin_rows`` of its class.
       ``lay_out()`` sets the rows of the pins, so they are not part of the circuit.
+    - A box with ``enable`` in a branch with no conditions comes back with the ``enable``
+      term among the conditions and no ``enable``, because its pins start at the rail.
     - A ``NOP`` that the rail feeds with no contact is not read when the rung has another
       output.  ``lay_out()`` drops it too.
 
@@ -324,7 +327,10 @@ def circuits(rung: Rung) -> list[Circuit]:
     - ``no-rail``, ``feeds-no-box``, ``no-coil`` or ``unpowered-box``: a contact or a box
       that no rail reaches, or a contact that feeds no box;
     - ``input-shares-enable`` or ``inputs-share-contacts``: a contact on the circuits of two
-      box inputs, where one of them is a pin;
+      box inputs, where one of them is a pin.  Pins that tee off their box's main input
+      wire share its contacts before the tee, and ``circuits`` reads them as ``enable``;
+    - ``inputs-from-different-branches`` (C000A): the pins of a box start from different
+      places, such as one at the rail and one teed off the box's main input;
     - ``input-without-contact``: a wire from the rail feeds a pin with no contact;
     - ``invalid-circuit``: a contact that ``decode()`` could not read
       (``UnknownCondition``), or an output that is not an ``Instruction`` or ``"NOP"``;
