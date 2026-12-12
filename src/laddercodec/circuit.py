@@ -114,18 +114,32 @@ class Box:
     ``None``.  You may pass a dict.  The box stores the pins as ``(name, term)`` pairs, in
     the instruction's pin order.  A pin that the instruction uses and that ``pins`` leaves
     out is drawn with nothing wired to it.  ``laddercodec.check()`` reports such a pin.
+
+    ``enable`` says where each pin's term starts.  When ``enable`` is ``None``, each pin's
+    term starts at the rail, and the box's main input is the net that the box hangs off.
+    When you pass a term, the pins tee off the box's main input wire.  The main input's
+    term (``enable``) and each pin's term then start at that net.  That net is the end of
+    the conditions of the :class:`Branch` that holds the box.  ``Series(())`` as ``enable``
+    is a wire, for a main input with no contact after the tee.  A box with ``enable``
+    needs at least one pin term, and it should be the only output of its branch.
     """
 
     instruction: Instruction | Literal["NOP"]
     pins: tuple[tuple[str, Term], ...]
+    enable: Term | None
 
     def __init__(
         self,
         instruction: Instruction | Literal["NOP"],
         pins: Mapping[str, Term] | Iterable[tuple[str, Term]] = (),
+        *,
+        enable: Term | None = None,
     ) -> None:
         object.__setattr__(self, "instruction", instruction)
+        object.__setattr__(self, "enable", enable)
         with Refusals(self) as check:
+            if enable is not None:
+                _check_term(check, "enable", enable, leg=True)
             is_box = isinstance(instruction, Instruction) or (
                 isinstance(instruction, str) and instruction == "NOP"
             )
@@ -145,6 +159,14 @@ class Box:
                 _check_term(check, f"pins[{index}]", term)
             pairs.sort(key=lambda pair: names.index(pair[0]) if pair[0] in names else len(names))
             object.__setattr__(self, "pins", tuple(pairs))
+            if enable is not None and not pairs:
+                check.refuse(
+                    "enable",
+                    says("is given, and the box has no pin term to tee off its input wire"),
+                    Reason.CONFLICT,
+                    code=Code.INVALID_CIRCUIT,
+                    then="Put the term among the Branch's conditions, or pass pins.",
+                )
 
 
 @dataclass(frozen=True, init=False)

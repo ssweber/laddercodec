@@ -20,7 +20,7 @@ from ..instructions.comparison import CompareContact
 from ..instructions.contact import Contact
 from ..model import Instruction, PinnedInstruction
 from .network import Network
-from .tree import Leaf, Node, OutputBranch, ParallelNode, RungTree, SeriesNode, trees
+from .tree import BoxItem, Leaf, Node, OutputBranch, ParallelNode, RungTree, SeriesNode, trees
 
 if TYPE_CHECKING:
     from ..decode import Rung
@@ -82,13 +82,13 @@ class _Reader:
 
     def branch(self, branch: OutputBranch) -> Branch:
         outputs = [
-            self.branch(item) if isinstance(item, OutputBranch) else self.box(item.sink)
+            self.branch(item) if isinstance(item, OutputBranch) else self.box(item)
             for item in branch.items
         ]
         return Branch(tuple(self.node(n) for n in branch.series), tuple(outputs))
 
-    def box(self, sink: int) -> Box:
-        index = self.net.sinks[sink].box
+    def box(self, item: BoxItem) -> Box:
+        index = self.net.sinks[item.sink].box
         node = self.net.boxes[index]
         token = node.token
         if not (isinstance(token, Instruction) or (isinstance(token, str) and token == "NOP")):
@@ -100,7 +100,11 @@ class _Reader:
             )
         if isinstance(token, PinnedInstruction):
             token = _unplaced(token)
-        return Box(cast(Any, token), self.pins.get(index, {}))
+        enable: Term | None = None
+        if item.enable is not None:
+            terms = [self.node(n) for n in item.enable]
+            enable = terms[0] if len(terms) == 1 else Series(terms)
+        return Box(cast(Any, token), self.pins.get(index, {}), enable=enable)
 
     def node(self, node: Node) -> Term:
         if isinstance(node, Leaf):

@@ -22,7 +22,17 @@ from ..model import Instruction, PinnedInstruction
 from ..operands.unchecked import stored_cell_rows
 from .network import GridCell, Network, cell_of, network, without_rail_nops
 from .render import render, render_rows
-from .tree import LayoutError, Leaf, Node, Out, OutputBranch, RungTree, SeriesNode, trees
+from .tree import (
+    BoxItem,
+    LayoutError,
+    Leaf,
+    Node,
+    Out,
+    OutputBranch,
+    RungTree,
+    SeriesNode,
+    trees,
+)
 
 __all__ = [
     "LayoutError",
@@ -245,29 +255,32 @@ class _Circuit:
     def __init__(self, net: Network, tree: RungTree) -> None:
         self.net = net
         self.leaves: list[int] = []  # ``id`` of each contact edge, once per appearance
-        self.pins: dict[int, list[tuple[int, object]]] = {}
+        self.pins: dict[int, list[tuple[int, bool, object]]] = {}
         for i, pin in tree.pins.items():
             sink = net.sinks[i]
             series = tuple(self.node(n) for n in pin.series)
-            self.pins.setdefault(sink.box, []).append((sink.slot, series))
+            self.pins.setdefault(sink.box, []).append((sink.slot, pin.teed, series))
 
     def branch(self, branch: OutputBranch) -> object:
         items = tuple(
-            self.branch(item) if isinstance(item, OutputBranch) else self.box(item.sink)
+            self.branch(item) if isinstance(item, OutputBranch) else self.box(item)
             for item in branch.items
         )
         return ("branch", tuple(self.node(n) for n in branch.series), items)
 
-    def box(self, sink: int) -> object:
+    def box(self, item: BoxItem | int) -> object:
         """Return a box with its pin circuits and without its rows.
 
         The pin rows of a pinned box belong to the layout, not to the circuit.
         """
+        sink, enable = (item, None) if isinstance(item, int) else (item.sink, item.enable)
         b = self.net.sinks[sink].box
         token = self.net.boxes[b].token
         if isinstance(token, PinnedInstruction):
             token = (type(token).__name__, token.to_csv(), token.pin_labels())
-        return ("box", token, tuple(sorted(self.pins.get(b, []), key=lambda p: p[0])))
+        pins = tuple(sorted(self.pins.get(b, []), key=lambda p: p[0]))
+        teed = None if enable is None else tuple(self.node(n) for n in enable)
+        return ("box", token, pins, teed)
 
     def node(self, node: Node) -> object:
         if isinstance(node, Leaf):

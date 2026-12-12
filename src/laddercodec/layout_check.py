@@ -26,6 +26,7 @@ from ._layout.tree import (
     Leaf,
     circuits,
     nothing_to_lay_out,
+    pin_starts,
     reachable,
     reduce,
 )
@@ -452,6 +453,13 @@ _SHARED_NET_LIKE = _Rule(
     False,
     "a box's main input below the pin, on a net of the pin's own",
 )
+_APART = _Rule(Code.INPUTS_FROM_DIFFERENT_BRANCHES, "C000A", True)
+_APART_LIKE = _Rule(
+    Code.INPUTS_FROM_DIFFERENT_BRANCHES,
+    "C000A",
+    False,
+    "a counter with one pin from the rail and one teed off its main input",
+)
 _PIN_SHARES = _Rule(Code.INPUT_SHARES_ENABLE, None, False)
 _PIN_SHARES_PIN = _Rule(Code.INPUTS_SHARE_CONTACTS, None, False)
 _UNPOWERED = _Rule(Code.UNPOWERED_BOX, None, False)
@@ -695,11 +703,23 @@ def _layout_findings(
         add(_C0001, None, "the circuit is not series-parallel")
         return out
 
+    main_used = {id(a) for a in c.main_arcs}
+    starts = pin_starts(net, c)
+    groups = _c000a(net, c)
+    grouped = {b for _, _, group in groups for b in group}
+    for b, rule in _apart(net, c, starts, unpowered, main_used):
+        if b not in grouped:
+            groups.append((b, rule, {b}))
     in_shared: set[int] = set()
-    for b, rule, group in _c000a(net, c):
+    for b, rule, group in sorted(groups, key=lambda g: net.boxes[g[0]].row):
         in_shared |= group
         if rule.code is Code.OUTPUT_ABOVE_BOX_INPUTS:
             what = "a box above this one hangs off its main input's circuit"
+        elif rule.code is Code.INPUTS_FROM_DIFFERENT_BRANCHES:
+            what = (
+                "the pins of this box start from different places: some from the rail and "
+                "some teed off the box's main input, or teed off it at two places"
+            )
         else:
             what = "a pin of this box shares its net with another box's input"
         add(rule, (net.boxes[b].row, AF_X), what)
@@ -708,8 +728,8 @@ def _layout_findings(
     # all belong to another pin therefore has none of its own.  CLICK's check on such a pair
     # is not known.  A box in a C000A group gets no finding for its pins.  Where a timer's
     # reset is on an output's net, CLICK reports C000A alone, and check() drops every pin
-    # finding of the group to match.
-    main_used = {id(a) for a in c.main_arcs}
+    # finding of the group to match.  A pin that tees off its own box's main input wire
+    # shares the contacts before the tee with that main input, and CLICK accepts that.
     pin_used: set[int] = set()
     for i in c.pins:
         if i in unpowered:
@@ -727,7 +747,7 @@ def _layout_findings(
             captured = bool(mine) and not shared_pin
             rule = _pin_rule(box.token, s.slot, box.main, as_captured=captured)
             add(rule, (s.row, AF_X), "the pin has no contact of its own")
-        elif shared:
+        elif shared and starts[i] is None:
             add(_PIN_SHARES, (s.row, AF_X), "the pin's circuit shares contacts with a main input")
         elif shared_pin:
             add(
@@ -923,6 +943,39 @@ def _c000a(net: Network, c: Circuits) -> list[tuple[int, _Rule, set[int]]]:
             seen.add(root)
             found.append((p, rule, {b for b in range(len(net.boxes)) if find(b) == root}))
     return sorted(found, key=lambda f: net.boxes[f[0]].row)
+
+
+def _apart(
+    net: Network,
+    c: Circuits,
+    starts: dict[int, object | None],
+    unpowered: set[int],
+    main_used: set[int],
+) -> list[tuple[int, _Rule]]:
+    """Return each box whose pins start from different places, with the rule for it.
+
+    CLICK's text for it is "All inputs of the box instruction must originate from the same
+    branch".  A pin starts at the rail or at the net where it tees off its box's main input
+    (``pin_starts``).  Only a pin with a contact of its own counts.  CLICK refuses a counter
+    with one pin from the rail and one teed off its main input with C000A.  The other
+    shapes, such as pins teed off two different nets, are not captured.
+    """
+    found: dict[int, set[object]] = {}
+    for i in c.pins:
+        start = starts[i]
+        if i in unpowered or start is None:
+            continue
+        if all(id(a) in main_used for a in c.pin_arcs[i]):
+            continue
+        found.setdefault(net.sinks[i].box, set()).add(start)
+    out: list[tuple[int, _Rule]] = []
+    for b, places in found.items():
+        if len(places) < 2:
+            continue
+        counter = isinstance(net.boxes[b].token, Counter)
+        captured = counter and len(places) == 2 and net.rail in places
+        out.append((b, _APART if captured else _APART_LIKE))
+    return out
 
 
 def _reduces(source: object, sink: object, arcs: list[Arc]) -> bool:

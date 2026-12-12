@@ -121,6 +121,10 @@ class _Builder:
             True,
             *(label is not None for label in token.pin_labels()),
         )
+        # Pins that tee off the main input start at the net that the box hangs off.
+        tee = 0
+        if box.enable is not None:
+            tee, net = net, self.term(box.enable, net, None)
         self.sinks.append(Sink(net, self.next_row(), index, lead))
         self.boxes.append(BoxNode(token, index, tuple(range(len(used))), used, lead))
         pins = dict(box.pins)
@@ -131,7 +135,7 @@ class _Builder:
             term = pins.get(name)
             # A used pin with no term gets a net that nothing reaches.  The layout draws its
             # row blank, as it does for such a pin in a grid.
-            end = self.new_net() if term is None else self.term(term, 0, None)
+            end = self.new_net() if term is None else self.term(term, tee, None)
             self.sinks.append(Sink(end, self.next_row(), index, slot))
 
 

@@ -203,10 +203,12 @@ class Code(StrEnum):
     """A box above a lower box that uses an input row, such as a ``.reset()`` row, where the upper box's main input is on the lower box's main input circuit. That is the lower box's main input net, or a net that its main input circuit runs through from the rail. The rail reaches that net through a contact."""
     SHARED_INPUT_NET = "shared-input-net"
     """A box input whose net another input shares."""
+    INPUTS_FROM_DIFFERENT_BRANCHES = "inputs-from-different-branches"
+    """A box whose pin inputs start from different places. Some start at the rail and some tee off the box's main input wire, or they tee off it at two places."""
     INPUT_WITHOUT_CONTACT = "input-without-contact"
     """A box input with no contact of its own."""
     INPUT_SHARES_ENABLE = "input-shares-enable"
-    """A box input whose circuit shares contacts with an enable."""
+    """A box input whose circuit shares contacts with an enable. A pin that tees off its own box's main input wire after the shared contacts does not count."""
     INPUTS_SHARE_CONTACTS = "inputs-share-contacts"
     """A box input whose circuit shares contacts with another box input."""
     UNPOWERED_BOX = "unpowered-box"
@@ -317,6 +319,7 @@ CLICK_IDS: dict[Code, tuple[str, ...]] = {
     Code.UNWIRED_INPUT: ("C0202",),
     Code.OUTPUT_ABOVE_BOX_INPUTS: ("C000A",),
     Code.SHARED_INPUT_NET: ("C000A",),
+    Code.INPUTS_FROM_DIFFERENT_BRANCHES: ("C000A",),
     Code.INPUT_WITHOUT_CONTACT: ("C0205", "C0212"),
     Code.UNPOWERED_BOX: ("C0202",),
     Code.SHORTED_CONTACT: ("C0002",),
