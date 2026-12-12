@@ -38,7 +38,17 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 
 ## Next steps
 
-**0.11.0 is out.** It was released on 2026-12-09. CHANGELOG entries are stated against it. It adds
+**0.12.0 is out.** It was released on 2026-12-12. CHANGELOG entries are stated against it. It adds
+`circuits()` and `read_csv(as_written=True)`, reads and checks pins that tee off their box's main input, and
+refuses every part of a cell that it would drop. pyrung's import now reads every rung through `circuits()`.
+
+**First after 0.12.0: a CSV location on `LayoutError`.** Sam approved the public field on 2026-12-12 and
+deferred it to after this release. pyrung quotes the message of a `LayoutError` from `circuits()` and can't
+tell whether its numbers are CSV places or places in the drawing of the rung. Give the error the CSV file,
+line, row and column of an `as_written` rung, as `CsvLocation` does for read errors. A box taller than its
+rows makes the drawing's rows differ from the CSV's.
+
+**0.11.0 is out.** It was released on 2026-12-09. It adds
 `steps()` and the `too-many-steps` finding, and the constructors refuse values that their CSV text or blob
 would drop. pyrung's full gate passed on it, with pyrung's own step count moved onto `steps()`. pyrung's branch
 merges once 0.11.0 is on PyPI.

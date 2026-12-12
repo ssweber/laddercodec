@@ -4,7 +4,9 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
-## Unreleased
+## 0.12.0 (2026-12-12)
+
+`circuits()` reads each rung of a CSV back into a `Circuit`, the reverse of `lay_out()`. `check()` and `read_csv` accept a box whose pins tee off its main input, as a CLICK does. `read_csv` refuses every keyword, argument or option in a cell that it would otherwise drop, and `to_csv()` writes every option an unchecked read keeps. Some cells that 0.11.0 read now raise, so read Breaking changes before you upgrade.
 
 ### Breaking changes
 
