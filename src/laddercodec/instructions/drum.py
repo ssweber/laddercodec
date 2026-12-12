@@ -47,6 +47,7 @@ from ..operands.checks import (
     check_operand,
     choice_operand,
     is_choice,
+    refuse_arguments,
     refuse_unknown_keywords,
 )
 from ..operands.constants import INT16_MAX, Kind
@@ -828,13 +829,15 @@ class Drum(PinnedInstruction, AllowsRefusals):
         )
         if self.kind == "event_drum":
             events_str = listed("events", ",".join(self.events))
-            # An event drum has no unit or accumulator. Write one that was read, so that the
-            # cell reads back with the same refusal.
+            # An event drum has no presets, unit or accumulator. Write one that was read, so
+            # that the cell reads back with the same refusal.
             extra = "".join(
                 f",{name}={value}"
                 for name, value in (("unit", self.unit), ("accumulator", self.accumulator))
                 if isinstance(value, str) and value
             )
+            if self.presets:  # neither () nor a blank ""
+                extra = f",presets=[{','.join(self.presets)}]{extra}"
             return (
                 f"event_drum(outputs={outputs_str},"
                 f"events={events_str},"
@@ -854,6 +857,8 @@ class Drum(PinnedInstruction, AllowsRefusals):
                 f"completion_flag={self.completion_flag})"
             )
         presets_str = listed("presets", ",".join(self.presets))
+        # A time drum has no events. Write a list that was read, as above.
+        events = f",events=[{','.join(self.events)}]" if self.events else ""
         return (
             f"time_drum(outputs={outputs_str},"
             f"presets={presets_str},"
@@ -861,7 +866,7 @@ class Drum(PinnedInstruction, AllowsRefusals):
             f"pattern={pattern_str},"
             f"current_step={self.current_step},"
             f"accumulator={self.accumulator},"
-            f"completion_flag={self.completion_flag})"
+            f"completion_flag={self.completion_flag}{events})"
         )
 
     def cell_params(self) -> dict:
@@ -1177,7 +1182,8 @@ def parse_af_call(call: AfCall) -> Drum:
 
     Every kind reads each keyword of a drum call.  The Drum refuses a list that the kind
     does not use, such as ``presets=`` on an event drum, and an unchecked read keeps it.
-    Any other keyword raises ``CsvReadError``."""
+    Any other keyword, and any positional argument, raises ``CsvReadError``."""
+    refuse_arguments(call.name, call.args)
     refuse_unknown_keywords(call.name, call.kwargs, _CSV_KEYWORDS)
     outputs = _list_arg(call, "outputs", _parse_simple_list)
     # A cell that is not 0 or 1 stays text, which the Drum refuses.

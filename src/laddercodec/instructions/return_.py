@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
+from ..codes import Code
 from ..errors import CsvReadError
 from ..model import Instruction
 from ..operands.unchecked import AllowsRefusals
@@ -75,7 +76,7 @@ def from_tags(
 def parse_af_call(call: AfCall) -> Return:
     """Parse an AF AST call into a Return."""
     if call.args or call.kwargs:
-        raise CsvReadError("return expects no arguments")
+        raise CsvReadError("return expects no arguments", code=Code.INVALID_TOKEN)
     return Return()
 
 

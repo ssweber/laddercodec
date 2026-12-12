@@ -391,6 +391,7 @@ def parse_af_token(token: str) -> AfNode:
         return AfCall(name=text, args=tuple(), known=False, raw=text)
 
     name = m.group(1)
+    known = name in KNOWN_AF_NAMES
     args_src = m.group(2).strip()
     segments = _split_top_level_csv_like(args_src, name)
 
@@ -405,8 +406,9 @@ def parse_af_token(token: str) -> AfNode:
         if eq_idx >= 0:
             in_kwargs = True
             key = seg[:eq_idx].strip()
-            if key in written:
+            if key in written and known:
                 # The node holds one value per keyword, so a second one would replace the first.
+                # A call with an unknown name is refused later for its name.
                 raise CsvReadError(
                     f"{name}(...) has {key}= more than once. Keep one, such as "
                     f"{key}={written[key]}.",
@@ -422,7 +424,7 @@ def parse_af_token(token: str) -> AfNode:
     return AfCall(
         name=name,
         args=tuple(positional),
-        known=name in KNOWN_AF_NAMES,
+        known=known,
         kwargs=kwargs,
         raw=text,
     )

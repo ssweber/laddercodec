@@ -70,7 +70,7 @@ class Call(Instruction, AllowsRefusals):
         token = token.strip()
         m = re.fullmatch(r'call\("([^"]*)"\)', token)
         if not m:
-            raise CsvReadError(_CALL_FORM.format(token))
+            raise CsvReadError(_CALL_FORM.format(token), code=Code.INVALID_TOKEN)
         return cls(subroutine=m.group(1))
 
     def to_csv(self) -> str:

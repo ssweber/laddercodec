@@ -18,7 +18,7 @@ from laddercodec.csv.converter import af_node_to_token
 from laddercodec.csv.token_parser import parse_af_token
 from laddercodec.instructions import Drum, Search
 from laddercodec.operands.unchecked import refusals, unchecked
-from tests.csv.test_blank_args import EVENT_DRUM, RECEIVE, SEND, TIME_DRUM
+from tests.csv.test_blank_args import EVENT_DRUM, RECEIVE, SEND, TIME_DRUM, TIME_EVENT_DRUM
 from tests.csv.test_locations import AF, GOOD, _wired, _write
 
 
@@ -60,6 +60,46 @@ def test_a_keyword_the_instruction_never_has_raises(read: Any, token: str, keywo
     assert f"does not accept {keyword}" in str(raised.value) or (
         f"takes no keywords. Remove {keyword}" in str(raised.value)
     )
+
+
+@pytest.mark.parametrize("read", [_read, _read_unchecked], ids=["checked", "unchecked"])
+@pytest.mark.parametrize(
+    ("drum", "args"),
+    [(EVENT_DRUM, "X1"), (TIME_DRUM, "X1,X2"), (TIME_EVENT_DRUM, "X9")],
+    ids=["event", "time", "time-event"],
+)
+def test_a_positional_argument_in_a_drum_call_raises(read: Any, drum: str, args: str) -> None:
+    """A drum call takes only keywords, so the reader has no field for ``X1``."""
+    name, rest = drum.split("(", 1)
+    with pytest.raises(CsvReadError) as raised:
+        read(f"{name}({args},{rest}")
+    assert raised.value.code is Code.INVALID_TOKEN
+    shown = " and ".join(args.split(","))
+    assert str(raised.value) == f"{name}(...) takes only keywords. Remove {shown}."
+
+
+@pytest.mark.parametrize("read", [_read, _read_unchecked], ids=["checked", "unchecked"])
+@pytest.mark.parametrize(
+    "token",
+    [
+        "end(foo=1)",
+        "next(foo=1)",
+        "break(foo=1)",
+        "continue(foo=1)",
+        "return(foo=1)",
+        'call("S",foo=1)',
+        "toggle(C1,foo=1)",
+    ],
+)
+def test_a_keyword_in_a_call_with_no_keywords_raises(read: Any, token: str) -> None:
+    with pytest.raises(CsvReadError) as raised:
+        read(token)
+    assert raised.value.code is Code.INVALID_TOKEN
+
+
+def test_an_unknown_call_is_refused_for_its_name_before_a_repeated_keyword() -> None:
+    with pytest.raises(CsvReadError, match="as an instruction. Check its name"):
+        _read("nonsense(1,a=1,a=2)")
 
 
 #: Each case is a token with a keyword given twice, and the message's first value.

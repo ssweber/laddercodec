@@ -87,6 +87,7 @@ __all__ = [
     "check_kept_text",
     "check_writable_sd",
     "pointer_refusal",
+    "refuse_arguments",
     "refuse_unknown_keywords",
     "constant_shape",
     "choice_operand",
@@ -994,6 +995,16 @@ def refuse_unknown_keywords(call: str, written: Collection[str], accepted: Colle
             f"{shown} does not accept {keys}. Remove {them}, or use one of its keywords: {listed}."
         )
     raise CsvReadError(message, code=Code.INVALID_TOKEN)
+
+
+def refuse_arguments(call: str, args: Collection[str]) -> None:
+    """Raise ``CsvReadError`` with the code ``invalid-token`` when the CSV call *call*, which
+    takes only keywords, has a positional argument in *args*."""
+    if args:
+        raise CsvReadError(
+            f"{call}(...) takes only keywords. Remove {' and '.join(args)}.",
+            code=Code.INVALID_TOKEN,
+        )
 
 
 # ---------------------------------------------------------------------------

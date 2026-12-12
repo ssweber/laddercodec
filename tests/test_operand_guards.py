@@ -487,7 +487,7 @@ BANK_NAMES_ALLOWED: dict[Key, int] = {
 }
 
 VALUE_ERROR_ALLOWED: dict[Key, int] = {
-    ("call.py", "CsvReadError(_CALL_FORM.format(token))"): 1,
+    ("call.py", "CsvReadError(_CALL_FORM.format(token), code=Code.INVALID_TOKEN)"): 1,
     ("coil.py", "CsvReadError(_COIL_FORM.format(token=token))"): 3,
     (
         "coil.py",
@@ -581,9 +581,9 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
         "drum.py",
         "CsvReadError(f('{val!r} is not a pattern. Write one bracketed row of 0s and 1s per step, such as [[1,0],[0,1]].'))",
     ): 1,
-    ("end.py", "CsvReadError(_END_FORM.format(token))"): 1,
+    ("end.py", "CsvReadError(_END_FORM.format(token), code=Code.INVALID_TOKEN)"): 1,
     ("forloop.py", "CsvReadError(_FOR_FORM.format(token=token))"): 2,
-    ("forloop.py", "CsvReadError(_empty_call_form(name, label)(text))"): 1,
+    ("forloop.py", "CsvReadError(_empty_call_form(name, label)(text), code=Code.INVALID_TOKEN)"): 1,
     ("math.py", "CsvReadError(f(\"math mode must be 'decimal' or 'hex', got {mode_arg!r}\"))"): 1,
     (
         "math.py",
@@ -601,14 +601,14 @@ VALUE_ERROR_ALLOWED: dict[Key, int] = {
     ): 1,
     (
         "out_variant.py",
-        'CsvReadError(f("Could not read {token!r}. toggle takes only the coil\'s address, such as toggle(C1) or toggle(immediate(Y001))."))',
+        'CsvReadError(f("Could not read {token!r}. toggle takes only the coil\'s address, such as toggle(C1) or toggle(immediate(Y001))."), code=Code.INVALID_TOKEN)',
     ): 1,
     ("raw.py", "CsvReadError(f('Not {article} {class_name} token: {token.strip()!r}'))"): 1,
     (
         "raw.py",
         "CsvReadError(f('Could not read {token.strip()!r} as {name}, because {name} would write other bytes for it. Read it with RawInstruction.from_csv_token(), or write the token that {name}.to_csv() writes.'))",
     ): 1,
-    ("return_.py", "CsvReadError('return expects no arguments')"): 1,
+    ("return_.py", "CsvReadError('return expects no arguments', code=Code.INVALID_TOKEN)"): 1,
     ("send_receive.py", "CsvReadError(f('{call.name} needs a {name}= keyword'))"): 1,
     (
         "send_receive.py",

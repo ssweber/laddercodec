@@ -681,10 +681,12 @@ with the code `invalid-token` in these cases:
 - a keyword written twice, such as `oneshot=1,oneshot=0`
 - an option that `to_text(...)` does not accept
 - an argument in a pin row other than the step of `.jump(DS1)`, such as `.reset(C1)`
+- a positional argument in a drum call, such as `X1` in `event_drum(X1,...)`
 
-A drum call accepts every drum keyword. A list that the drum's kind does not use, such
-as `presets=` on an event drum, raises `FieldError` with the code `option-not-offered`.
-`read_csv(..., unchecked=True)` keeps that list in the drum.
+A drum call accepts the keywords of all three drum kinds. A list that the drum's kind
+does not use, such as `presets=` on an event drum, raises `FieldError` with the code
+`option-not-offered`. `read_csv(..., unchecked=True)` keeps that list in the drum, and
+`write_csv` writes it.
 
 String rendering:
 

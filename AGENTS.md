@@ -89,7 +89,8 @@ src/laddercodec/
 │   │                     #   check_out_target with per-field Constants; check_kept_text (Copy, Compare, Search);
 │   │                     #   check_flag (re-exported by model.py); check_csv_flag (a CSV 0/1 keyword:
 │   │                     #   Coil, Copy family); refuse_unknown_keywords (a CSV keyword
-│   │                     #   that its call does not accept); bank_of (the bank that check_operand accepts, or None);
+│   │                     #   that its call does not accept); refuse_arguments (a positional
+│   │                     #   argument in a call of keywords only); bank_of (the bank that check_operand accepts, or None);
 │   │                     #   is_choice (whether a value, hashable or not, is one of a set) and
 │   │                     #   choice_operand (the value as a refusal of a choice names it);
 │   │                     #   Refusals: collects every refusal of one construction (Timer, Coil)

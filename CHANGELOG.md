@@ -12,11 +12,11 @@
 - `check()` reports a box with one pin from the rail and another teed off its main input as `inputs-from-different-branches`, with CLICK's id `C000A`. 0.11.0 reported `input-shares-enable` with no CLICK id. If your code matches on `input-shares-enable`, match `inputs-from-different-branches` too.
 - `read_csv` and `read_bundle` now raise `CsvReadError` for a pin row that no box above it accepts, such as a `.reset()` row under an `out()` row. 0.11.0 dropped the pin and read the row's contacts as a row with an empty AF cell. Move the pin row under its box.
 - `read_csv` and `read_bundle` now raise `CsvReadError` with the code `invalid-token` for a keyword that a call does not accept, such as `foo=` in `on_delay(...)` or `unit=` in `count_up(...)`. 0.11.0 ignored such a keyword in a timer, counter, drum, Search, Math or `to_text(...)`. Remove the keyword.
-- `read_csv` and `read_bundle` now raise `CsvReadError` with the code `invalid-token` for a keyword written twice in one call, such as `oneshot=1,oneshot=0`. 0.11.0 kept the last value. Keep one of them.
-- `read_csv` now raises `FieldError` with the code `option-not-offered` for `presets=` on an event drum and for `events=` on a time drum. `read_csv(..., unchecked=True)` keeps the list in the drum. 0.11.0 dropped the list. Remove it.
-- `read_csv` and `read_bundle` now raise `CsvReadError` with the code `invalid-token` for a pin row with an argument that no box reads, such as `.reset(C1)` or `.jump(DS1,DS2)`. 0.11.0 ignored the argument. Write `.reset()`, or give `.jump()` one step.
-- `read_csv` reads a Search with a blank value, such as `search(DS1..DS10 >= ,...)`, as its operator and a blank value, and raises `AddressError` with the code `blank-field`. 0.11.0 read `>=` there as `>` with the value `=`, and `<=` as `<` with the value `=`. It raised `CsvReadError` for a blank value after any other operator. Write the value.
-- `read_csv` now raises `CsvReadError` for `shift(...)` with a second argument, such as `shift(C1..C8,C9)`. 0.11.0 read `C8,C9` as the end bit, and a checked read then raised `AddressError`. Write one range.
+- `read_csv` and `read_bundle` now raise `CsvReadError` with the code `invalid-token` for a keyword written twice in one call, such as `oneshot=1,oneshot=0`. 0.11.0 kept the last value in each call other than `send` and `receive`. Keep one of them.
+- `read_csv` and `read_bundle` now raise `FieldError` with the code `option-not-offered` for `presets=` on an event drum and for `events=` on a time drum. An unchecked read keeps the list, and 0.11.0 dropped it. Remove the list.
+- `read_csv` and `read_bundle` now raise `CsvReadError` with the code `invalid-token` for an argument that nothing reads, such as `X1` in `event_drum(X1,...)`, `C1` in `.reset(C1)` or `DS2` in `.jump(DS1,DS2)`. 0.11.0 ignored the argument. Remove it.
+- `read_csv` and `read_bundle` now raise `AddressError` with the code `blank-field` for a Search with no value after its operator, such as `search(DS1..DS10 >= ,...)`. 0.11.0 read `>=` or `<=` with no value as `>` or `<` with the value `=`, and raised `CsvReadError` after any other operator. Write the value.
+- `read_csv` and `read_bundle` now raise `CsvReadError` for `shift(...)` with a second argument or a keyword, such as `shift(C1..C8,C9)` or `shift(C1..C8,foo=1)`. 0.11.0 read the text after the comma as part of the end bit, and a checked read then raised `AddressError`. Write one range.
 
 ### Added
 
@@ -25,7 +25,7 @@
 
 ### Changed
 
-- The `CsvReadError` for a keyword that a call does not accept now has the code `invalid-token` in every call, and its message lists the keywords that the call accepts. In 0.11.0 the copy calls, the coils, `for`, `debounce`, `flasher` and `timed` raised it with no code. `send` and `receive` raised it with no code for each argument that they could not read, and now use `invalid-token` for those too.
+- The `CsvReadError` for a keyword that a call does not accept now has the code `invalid-token` in every call. 0.11.0 raised it with no code in the calls that did not ignore the keyword. `send` and `receive` also use `invalid-token` for an argument that they cannot read.
 
 ### Fixed
 

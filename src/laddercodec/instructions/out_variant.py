@@ -328,7 +328,8 @@ class OutVariant(Instruction, AllowsRefusals):
         if kind == "toggle" and len(parts) > 1:
             raise CsvReadError(
                 f"Could not read {token!r}. toggle takes only the coil's address, such as "
-                "toggle(C1) or toggle(immediate(Y001))."
+                "toggle(C1) or toggle(immediate(Y001)).",
+                code=Code.INVALID_TOKEN,
             )
         kwargs: dict[str, str] = {}
         for seg in parts[1:]:

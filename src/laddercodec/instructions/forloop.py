@@ -407,7 +407,7 @@ def _check_empty_call(token: str, name: str, label: str) -> None:
     text = token.strip()
     head = f"{name}("
     if not (text.startswith(head) and text.endswith(")") and not text[len(head) : -1].strip()):
-        raise CsvReadError(_empty_call_form(name, label)(text))
+        raise CsvReadError(_empty_call_form(name, label)(text), code=Code.INVALID_TOKEN)
 
 
 SPEC = AfInstructionFamilySpec(
