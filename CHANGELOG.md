@@ -4,6 +4,17 @@
      changed for the user and what they must do, in two or three short sentences.
      Breaking changes may be longer. State each entry against the last release. -->
 
+## Unreleased
+
+### Breaking changes
+
+- `read_csv` and `read_bundle` now raise `CsvReadError` for a pin row that no box above it accepts, such as a `.reset()` row under an `out()` row. 0.11.0 dropped the pin and read the row's contacts as a row with an empty AF cell. Move the pin row under its box.
+
+### Added
+
+- `circuits(rung)` returns the `Circuit` of each CLICK rung in a `Rung`, the reverse of `lay_out()` ([Read the circuit of a rung](https://pyrung.com/laddercodec/guides/encoding/#read-the-circuit-of-a-rung)).
+- `read_csv(..., as_written=True)` and `read_bundle(..., as_written=True)` return each CSV rung as one `Rung`, as the CSV draws it, without CLICK's layout and split.
+
 ## 0.11.0 (2026-12-09)
 
 `steps()` estimates a project's program steps, and `check()` reports a project over CLICK's 8,000-step limit. The instruction classes refuse more values that CLICK cannot hold. `write_csv` runs three to four times faster, and `read_csv` and `check()` take about half the time or less. Some errors change class or code, so read Breaking changes before you upgrade.

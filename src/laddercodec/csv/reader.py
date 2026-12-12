@@ -36,11 +36,17 @@ def allowed_codes(allow: Iterable[str] | None, *, unchecked: bool, caller: str) 
 
 
 def read_rungs(
-    path: Path, *, strict: bool, unchecked: bool, allow: frozenset[Code] = frozenset()
+    path: Path,
+    *,
+    strict: bool,
+    unchecked: bool,
+    allow: frozenset[Code] = frozenset(),
+    as_written: bool = False,
 ) -> list[Rung]:
     """Parse the CSV file at *path* and return its rungs, as ``read_csv`` documents.
 
-    *allow* is the set that :func:`allowed_codes` returns.  Do not emit the
+    *allow* is the set that :func:`allowed_codes` returns.  With *as_written*, return each
+    CSV rung as drawn, with no layout and no split.  Do not emit the
     ``RefusedFieldWarning`` of an instruction that holds refusals.  The caller calls
     :func:`~laddercodec.refused.warn_refused` when *unchecked* is True, so that the warning
     names the line that called ``read_csv`` or ``read_bundle``.
@@ -54,7 +60,7 @@ def read_rungs(
         keeping = _unchecked(allow=allow)
     with located_in_file(path), keeping:
         for rung in ast.rungs:
-            converted = convert_rung(rung, strict=strict)
+            converted = convert_rung(rung, strict=strict, as_written=as_written)
             # Check each CSV rung before the next one is read, so that the first bad rung
             # raises first, as it does by default.
             for drawn in converted:

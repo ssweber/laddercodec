@@ -104,6 +104,7 @@ def read_bundle(
     strict: bool = True,
     unchecked: bool = False,
     allow: Iterable[str] = (),
+    as_written: bool = False,
 ) -> Project:
     """Read the bundle in *directory* and return it as a ``Project``.
 
@@ -123,7 +124,7 @@ def read_bundle(
     ``read_bundle`` ignores every other file.
 
     ``read_bundle`` reads each file as :func:`~laddercodec.read_csv` reads it, with the
-    same *strict*, *unchecked* and *allow*.  When *unchecked* is ``True``, each
+    same *strict*, *unchecked*, *allow* and *as_written*.  When *unchecked* is ``True``, each
     ``RefusedFieldWarning`` names its program.
 
     *allow* lists the codes of the refusals that you accept in every file, such as
@@ -161,7 +162,9 @@ def read_bundle(
     names = _subroutine_names(sub_paths)
 
     def read(path: Path) -> list[Rung]:
-        return read_rungs(path, strict=strict, unchecked=unchecked, allow=codes)
+        return read_rungs(
+            path, strict=strict, unchecked=unchecked, allow=codes, as_written=as_written
+        )
 
     main = Program(MAIN_PROGRAM_NAME, 1, read(main_path))
     subroutines = [

@@ -78,8 +78,11 @@ PAGES: tuple[ReferencePage, ...] = (
         slug="layout",
         title="Layout API",
         tier="Stable Core",
-        summary="Build a rung from its circuit, and lay it out as CLICK's syntax check draws it.",
-        symbols=("lay_out", "Circuit", "Branch", "Box", "Series", "Parallel", "Term"),
+        summary=(
+            "Build a rung from its circuit, lay it out as CLICK's syntax check draws it, and "
+            "read the circuit of a rung back."
+        ),
+        symbols=("lay_out", "circuits", "Circuit", "Branch", "Box", "Series", "Parallel", "Term"),
     ),
     ReferencePage(
         slug="instructions",

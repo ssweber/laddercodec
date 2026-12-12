@@ -25,6 +25,7 @@ def read_csv(
     strict: bool = True,
     unchecked: bool = False,
     allow: Iterable[str] = (),
+    as_written: bool = False,
 ) -> list[Rung]:
     """Read any Click Ladder CSV and return one ``Rung`` per CLICK rung.
 
@@ -46,11 +47,17 @@ def read_csv(
     hold more rungs than the CSV.  A rung that ``laddercodec.check()`` reports
     is read as written.
 
+    With *as_written*, ``read_csv`` returns one ``Rung`` for each rung of the CSV, as the
+    CSV draws it.  It lays nothing out and splits nothing.  Each pin row sits on its
+    box's input row, and a tall box gets the blank rows of its height.  Such a rung can
+    need more than the 32 rows of a CLICK rung, because ``read_csv`` does not check its
+    height.  ``laddercodec.circuits()`` reads its circuit.
+
     Instruction tokens (e.g. ``X001``, ``out(Y001)``) are parsed into
     ``Contact`` / ``Coil`` objects; wire tokens remain as strings.
 
     When *strict* is ``False``, unsupported AF instructions are silently
-    replaced with blank tokens instead of raising.
+    replaced with blank tokens instead of raising.  Their pin rows become blank rows.
 
     When *unchecked* is ``True``, an instruction whose values its checks refuse
     is read as written, the same way ``decode()`` reads a stored instruction.
@@ -100,7 +107,9 @@ def read_csv(
     ``allow=None`` reads as no codes.
     """
     codes = allowed_codes(allow, unchecked=unchecked, caller="read_csv")
-    rungs = read_rungs(Path(path), strict=strict, unchecked=unchecked, allow=codes)
+    rungs = read_rungs(
+        Path(path), strict=strict, unchecked=unchecked, allow=codes, as_written=as_written
+    )
     if unchecked:
         warn_refused(rungs)
     return rungs
