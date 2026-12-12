@@ -14,7 +14,7 @@
 
 ### Added
 
-- `circuits(rung)` returns the `Circuit` of each CLICK rung in a `Rung`, the reverse of `lay_out()` ([Read the circuit of a rung](https://pyrung.com/laddercodec/guides/encoding/#read-the-circuit-of-a-rung)). `Box(..., enable=term)` describes a box whose pins tee off its main input wire.
+- `circuits(rung)` returns the `Circuit` of each CLICK rung in a `Rung`, the reverse of `lay_out()` ([Read the circuit of a rung](https://pyrung.com/laddercodec/guides/encoding/#read-the-circuit-of-a-rung)).
 - `read_csv(..., as_written=True)` and `read_bundle(..., as_written=True)` return each CSV rung as one `Rung`, as the CSV draws it, without CLICK's layout and split.
 
 ## 0.11.0 (2026-12-09)

@@ -102,11 +102,11 @@ then each pin in its fixed order.
 13. `pin_rows` is each slot's row minus the token row; the box ends on its last slot's row.
 14. A pin starts at the rail, or it tees off its box's main input wire after contacts that
     the two share. CLICK keeps and runs the tee. The pins of one box all start at the rail or
-    all tee off one net. That net is the end of the conditions of the box's branch, and
-    `circuits()` reads the main input's contacts after it as `Box.enable`. The layout draws
-    the tee in the net's column, with the first contact after it on that column, as it draws
-    any branch (rule 2). A tee off a bare wire, with no contact before it, is pins from the
-    rail. CLICK's check redraws `R,-,T` over `,,-` that way.
+    all tee off one net. The tree splits the box's branch at that net, and `BoxItem.after_tee`
+    holds the main input's terms after it. The layout draws the tee in the net's column, with
+    the first contact after it on that column, as it draws any branch (rule 2). A tee off a
+    bare wire, with no contact before it, is pins from the rail. CLICK's check redraws
+    `R,-,T` over `,,-` that way. A `Circuit` has no tee (see Reading a circuit).
 
 ## Rungs with no layout
 
@@ -215,9 +215,7 @@ straight from it, and `trees()` and `render()` draw it as they draw a grid's net
   gives each that number as its row. The tree orders OR legs and output items by row, so
   they keep the order the caller wrote. The builder doesn't factor or sort anything.
 - **Boxes.** A box takes a slot for each of its rows. A pinned box marks the slots of the
-  pins it uses, and each pin term starts on the rail. A box with `enable` puts the tee at
-  the net where its branch's conditions end. Its pin terms start on that net, and its
-  `enable` term runs from that net to the main input. A used pin with no term gets a net
+  pins it uses, and each pin term starts on the rail. A used pin with no term gets a net
   that nothing reaches, so it is drawn blank and `check()` reports it (C0202).
 - **Wire legs.** For each `Series(())` leg of a `Parallel`, the builder adds an edge whose
   contact is the marker `WIRE_LEG`. `render()` draws that edge as `-` on a row of its own.
@@ -247,15 +245,17 @@ into public parts:
   becomes the `Branch`'s conditions.
 - The reader puts the circuit of each pin input in the box's `pins`, under the pin's
   name. A pin fed by one term gets that term, and a pin fed by more gets a `Series`.
-- When the pins tee off the main input, the reader splits the branch's conditions at the
-  tee. The terms after the tee become the box's `enable`, or `Series(())` when there are
-  none.
+- A pin that tees off its box's main input becomes a pin from the rail. Its term starts
+  with a copy of the terms from the rail to the tee. The main input's terms after the tee
+  (`after_tee`) rejoin the conditions of the box's branch. `lay_out()` of the result draws
+  each pin on its own path from the rail, and a CLICK runs that rung the same way.
 - The reader resets the box's instruction to the default `pin_rows` of its class,
   because `lay_out()` sets the rows again.
 
 The reader raises `LayoutError` for a contact in `bypassed` (`shorted-contact`, C0002).
-It also raises for a contact that the trees hold twice or not at all
-(`layout-cannot-draw`). A wire-only leg that `lay_out()` drew beside one contact bypasses
+It also raises for a contact that the circuits hold twice or not at all
+(`layout-cannot-draw`). A contact before a tee is expected once more for each pin that
+copies it. A wire-only leg that `lay_out()` drew beside one contact bypasses
 that contact. Beside contacts in series, the leg's wire joins the nets between them, and
 `trees()` raises `not-series-parallel` (C0001).
 

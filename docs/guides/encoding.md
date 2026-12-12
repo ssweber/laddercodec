@@ -85,7 +85,7 @@ A circuit has no rows or columns. It is built from these parts:
 |---|---|
 | `Series(terms)` | terms in series, from left to right |
 | `Parallel(legs)` | two or more legs, drawn from the top down in the order given |
-| `Box(instruction, pins=(), *, enable=None)` | an `Instruction` or `"NOP"`, the term that feeds each pin it uses, and, for pins that tee off the main input wire, the main input's term after the tee |
+| `Box(instruction, pins=())` | an `Instruction` or `"NOP"`, and the term that feeds each pin it uses |
 | `Branch(conditions=(), outputs=())` | conditions in series, then the boxes and branches that hang off their end |
 | `Circuit(branch, comment=None)` | the branch from the rail, and the rung's comment |
 
@@ -97,37 +97,6 @@ with the code `invalid-circuit`.
 A pinned box takes the term for each pin by the pin's name, such as
 `Box(timer, {".reset": Contact("X002")})` for a retentive `Timer`. `lay_out()` puts
 each pin on the row that CLICK gives it.
-
-Each pin's term starts at the rail. To have the pins tee off the box's main input
-wire instead, pass the main input's term after the tee as `enable`:
-
-```python
-from laddercodec import Box, Branch, Circuit, Contact, Counter
-
-counter = Counter("count_up", "CT1", "CTD1", "5", down_enabled=True)
-circuit = Circuit(
-    Branch(
-        conditions=(Contact("X001"), Contact("X002")),
-        outputs=(
-            Box(counter, {".down": Contact("X005"), ".reset": Contact("X006")},
-                enable=Contact("X003")),
-        ),
-    )
-)
-```
-
-X001 and X002 feed the count input through X003, Down through X005, and Reset
-through X006. In CSV, this rung is:
-
-```text
-R,X001,X002,T:X003,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,"count_up(CT1,CTD1,preset=5)"
-,,,T:X005,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,.down()
-,,,X006,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,.reset()
-```
-
-The pins tee off at the end of the conditions of the `Branch` that holds the box.
-Pass `enable=Series(())` when the main input has no contact after the tee. A box
-with `enable` needs a term for at least one pin.
 
 If outputs meet only at the rail, CLICK makes one rung of each. `lay_out()` does the
 same and puts the comment on the first rung. So `len(lay_out(circuit))` is the
@@ -226,14 +195,45 @@ a plainer form:
 - An inner `Branch` with no conditions, or one that is the only output of its branch,
   joins the branch around it.
 - A pinned instruction comes back with the default `pin_rows` of its class.
-- A box with `enable` whose tee has no contact before it comes back with the `enable`
-  term among the conditions and no `enable`. Its pins start at the rail.
 - A `NOP` that the rail feeds with no contact is not read when the rung has another
   output. `lay_out()` drops it too.
 
 The example's circuit is already in that form, so `circuits()` returns it unchanged.
 For any circuit `c` in that form that `lay_out(c)` draws as one rung,
 `circuits(lay_out(c)[0]) == [c]`.
+
+A box whose pins tee off its main input wire comes back with pins from the rail.
+Each pin's term starts with its own copy of the contacts before the tee. Take this
+rung:
+
+```text
+R,X001,X002,T:X003,-,...,-,"count_up(CT1,CTD1,preset=5)"
+,,,T:X005,-,...,-,.down()
+,,,X006,-,...,-,.reset()
+```
+
+`circuits()` returns this circuit for it:
+
+```python
+counter = Counter("count_up", "CT1", "CTD1", "5", down_enabled=True)
+x1, x2 = Contact("X001"), Contact("X002")
+Circuit(
+    Branch(
+        conditions=(x1, x2, Contact("X003")),
+        outputs=(
+            Box(counter, {
+                ".down": Series((x1, x2, Contact("X005"))),
+                ".reset": Series((x1, x2, Contact("X006"))),
+            }),
+        ),
+    )
+)
+```
+
+Each contact of the rung appears exactly once in the circuits, except the contacts
+before a tee. Each of those appears once in the main input and once in each pin.
+`lay_out()` draws this circuit with a path from the rail for each pin, and a CLICK
+runs it the same way as the tee.
 
 A rung that holds no circuit, such as a rung with only a comment, returns `[]`.
 `circuits()` raises `LayoutError` for a rung that it can't read as a circuit, such as a
