@@ -3,7 +3,7 @@
 **IMPORTANT: Don't use `cd` before commands. The working directory is already set to the project root.**
 **IMPORTANT: Always use `make` commands, not direct `uv run` commands.**
 
-This file provides guidance to coding agents working in this repository.
+GitHub issues track current work. Read the issue with `gh issue view N`. The pull request that finishes it says `Closes #N`. Treat `scratchpad/roadmap.md` as historical notes.
 
 ## Project Overview
 
