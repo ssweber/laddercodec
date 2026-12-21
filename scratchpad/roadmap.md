@@ -1,8 +1,13 @@
-# laddercodec roadmap
+# laddercodec roadmap archive
 
-This file is the only statement of what laddercodec still has to do. Work that crosses repos is written once,
-in the ecosystem plan (`ssweber.github.io/plan/README.md`). Items here link to it and don't repeat it. When an
-item lands, delete it.
+[GitHub issues](https://github.com/ssweber/laddercodec/issues) track current work. Read the issue and
+check the current code before picking up an old report. Keep decisions, examples and shelved
+cases here for reference. The priorities, status reports and instructions below describe the
+earlier workflow. Follow `AGENTS.md` and `.claude/bob/profile.md` for new work.
+
+References to the plan use the [December snapshot](https://github.com/ssweber/ssweber.github.io/tree/6bc9539708bc930dd5705e2df980a7413eefeb7f/plan).
+
+## Reading the old entries
 
 Each item says what it needs. **nothing** means code only. **CLICK** means the CLICK software, through the
 sandbox runner or Sam. **PLC** means a real PLC. **Sam** means his judgment. **another repo** means a change
@@ -24,13 +29,10 @@ Written 2026-11-15, after 0.4.0, from the post-release plan and Sam's rulings on
 - **Builds.** Multi-branch jobs run as BOB arcs. Each branch gets a worktree and a builder, a fresh reviewer
   checks it, and CI is the gate. BOB comes from the shared `bob` plugin (`ssweber/bob`). This repo's settings
   are in `.claude/bob/`.
-- **Arc folders stay out of git** (`../laddercodec-wt/buildbot/jobs/`). When an arc closes, move its open items
-  here. Then the folder can go. `run.py worktree rm` deletes each job folder in which nothing has changed for
-  14 days (`jobs_keep_days`), unless the folder holds a file named `KEEP`. Put one in a folder that this file
-  cites.
+- **Arc folders stay out of git** (`../laddercodec-wt/buildbot/jobs/`). Preserve every folder this file
+  cites with a `KEEP` file.
 - **No provenance.** Code, tests and user docs say what a rule is, never where it came from. CLICK's own error
-  ids in messages, such as "(OBJ-023)", stay, because CLICK shows them to the user. Write what is still in
-  doubt here as a question.
+  ids in messages, such as "(OBJ-023)", stay, because CLICK shows them to the user.
 - **Less code first.** Deletion and consolidation come before new features. Line count is not a target. Do
   what is prudent.
 - **Scope.** laddercodec refuses what CLICK's editor refuses. It also refuses what breaks the encoding or

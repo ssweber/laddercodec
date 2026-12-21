@@ -11,9 +11,14 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
   `refactor/`, `docs/`), which makes `../laddercodec-wt/<name>` from `origin/main`.
 - `<jobs>` is `../laddercodec-wt/buildbot/jobs`: one folder per job (`BRIEF.md`, `HANDOFF.md`,
   `REVIEW.md`, `PR.md`) and the arc's `LEDGER.md`.
-- Open work is in `scratchpad/roadmap.md`, the one roadmap. Fold rulings and leftovers into it,
-  not into side notes. An item labelled **Sam** or **PLC** there waits on the user. An item
-  labelled **CLICK** waits on the sandbox runner or the user.
+- GitHub issues track open work. Read the issue before starting. Search for an existing issue
+  before opening one. End each new issue with a check under "Done when". The pull request
+  that finishes the work says `Closes #N`.
+- Treat `scratchpad/roadmap.md` as historical notes. Keep its rulings and examples. Check old
+  reports against current main before acting on them. Leave shelved cases on the shelf.
+- Sam approved the first issue for this workflow (#241) on 2026-12-21.
+- Say what blocks the issue. **Sam** or **PLC** means it waits on the user.
+  **CLICK** means it waits on the sandbox runner or the user.
 
 ## Correctness contract (put in every builder and reviewer brief)
 
@@ -31,7 +36,7 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
 - Everything you write (code, tests, docs, comments, commit messages, PR text) says what a
   CLICK rule is. It never says where the rule came from. Leave out DLL names or addresses, Help
   page ids, question ids, dated dialog checks and private report names. CLICK's own error ids
-  (OBJ-nnn, C0nnn) are fine. Put what is still in doubt in `scratchpad/roadmap.md`. The DLL
+  (OBJ-nnn, C0nnn) are fine. Put a blocking question in its issue. The DLL
   verifier's brief lives outside git (`<jobs>/dllqa/VERIFY_BRIEF.md`), and its tooling is in
   `../laddercodec-wt/buildbot/tools/click-v4/`.
 - The encoder writes bytes from verified formulas. A change to an encoded byte layout or to a
@@ -50,7 +55,7 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
 - A fine edge of the format (a byte, a boundary value, a refused form) gets a test.
 - Field rules (what a CLICK dialog refuses, the OBJ-xxx errors) raise on construction or on
   encode. Syntax Check rules (C-codes) do not raise, because CLICK still saves the project.
-  They belong to `check()` or to pyrung, as the roadmap says.
+  They belong to `check()` or to pyrung.
 - A CSV states the circuit, not keypresses. Refuse a value whose meaning CLICK's dialog would
   change (hex Math `DH1 + 7`). Never rewrite it silently.
 - Zero runtime dependencies. Use `make` commands only. Follow the shell hygiene in the root
