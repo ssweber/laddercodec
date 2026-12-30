@@ -16,6 +16,7 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
   that finishes the work says `Closes #N`.
 - Treat `scratchpad/roadmap.md` as historical notes. Keep its rulings and examples. Check old
   reports against current main before acting on them. Leave shelved cases on the shelf.
+- Sam approved the first issue for this workflow (#241) on 2026-12-21.
 - Say what blocks the issue. **Sam** or **PLC** means it waits on the user.
   **CLICK** means it waits on the sandbox runner or the user.
 
