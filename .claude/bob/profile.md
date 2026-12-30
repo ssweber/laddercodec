@@ -66,6 +66,8 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
   message alone when its only fault is punctuation, because tests compare the text. Rewrite one
   only when it is false, names nothing, uses a name from inside the code, or doesn't say what the
   user can do.
+  An input that only an odd Python caller can make, such as `Contact(5)`, gets a plain
+  `FieldError` with a short message and no example.
 - The repo is public, so nothing private goes into it. Scrub user names, local paths and the
   PLC's address from runner output before you copy it in. Never commit Sam's work programs, even
   one that shows a bug: write a synthetic test instead. The PLC's address and the work programs
