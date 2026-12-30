@@ -16,7 +16,6 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
   that finishes the work says `Closes #N`.
 - Treat `scratchpad/roadmap.md` as historical notes. Keep its rulings and examples. Check old
   reports against current main before acting on them. Leave shelved cases on the shelf.
-- Sam approved the first issue for this workflow (#241) on 2026-12-21.
 - Say what blocks the issue. **Sam** or **PLC** means it waits on the user.
   **CLICK** means it waits on the sandbox runner or the user.
 
@@ -58,8 +57,20 @@ release is the user's, PR text) apply as written. This file adds laddercodec's.
   They belong to `check()` or to pyrung.
 - A CSV states the circuit, not keypresses. Refuse a value whose meaning CLICK's dialog would
   change (hex Math `DH1 + 7`). Never rewrite it silently.
-- Zero runtime dependencies. Use `make` commands only. Follow the shell hygiene in the root
+- Zero runtime dependencies. Where there is a `make` command, use it. Follow the shell hygiene in the root
   AGENTS.md: inline no multi-line content in shell commands.
+- A raise or warn message keeps the `Class.field:` prefix, says what happened, then says what to
+  do, with a concrete example: "Write the count as digits only, such as 10." Write "Could not
+  read ... Write it as ..." and not "Cannot parse". Drop bytes that the user can't act on. A
+  message does not explain where CLICK differs. That goes in a code comment or the docs. Leave a
+  message alone when its only fault is punctuation, because tests compare the text. Rewrite one
+  only when it is false, names nothing, uses a name from inside the code, or doesn't say what the
+  user can do.
+- The repo is public, so nothing private goes into it. Scrub user names, local paths and the
+  PLC's address from runner output before you copy it in. Never commit Sam's work programs, even
+  one that shows a bug: write a synthetic test instead. The PLC's address and the work programs
+  stay out without exception. Sam has ruled that folder paths and his own public names may stay
+  in captures and fixtures, so don't scrub the committed ones or ask him about them.
 - Every PR carries its CHANGELOG line (Unreleased) when users see a change. How to write it:
   - State the change against the last release, not against `main`. The last release is the
     newest tag, `v0.12.0` at the time of writing. Read its code or docs with

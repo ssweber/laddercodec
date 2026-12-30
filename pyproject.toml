@@ -71,6 +71,8 @@ bump = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/laddercodec"]
+# The agent rule files sit beside the code and are not part of the package.
+exclude = ["AGENTS.md", "CLAUDE.md"]
 
 [tool.uv]
 required-version = ">=0.13.8"
